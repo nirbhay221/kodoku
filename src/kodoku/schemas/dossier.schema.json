@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kodoku.dev/schemas/dossier.schema.json",
+  "title": "Kodoku dossier",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "organ", "repo", "status", "status_reasons", "stages_done",
+               "commit", "license", "inventory", "not_analyzed", "dependencies", "rules",
+               "entities", "workflows", "interfaces", "code_security", "obsolete", "open_questions"],
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "lines"],
+      "properties": {
+        "file": {"type": "string", "minLength": 1},
+        "lines": {
+          "type": "array",
+          "prefixItems": [{"type": "integer", "minimum": 1}, {"type": "integer", "minimum": 1}],
+          "items": false,
+          "minItems": 2
+        }
+      }
+    },
+    "sources": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/source"}}
+  },
+  "properties": {
+    "schema_version": {"const": 1},
+    "organ": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"},
+    "repo": {"type": "string"},
+    "status": {"enum": ["complete", "incomplete", "unreachable"]},
+    "status_reasons": {"type": "array", "items": {"type": "string"}},
+    "stages_done": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"enum": ["fetch", "license", "inventory", "index", "deps", "assess", "verify"]}
+    },
+    "commit": {"oneOf": [{"type": "string", "pattern": "^[0-9a-f]{40}$"}, {"type": "null"}]},
+    "license": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["detected", "files", "declared_in_jar", "matches_declared"],
+      "properties": {
+        "detected": {"type": "array", "items": {"type": "string"}},
+        "files": {"type": "array", "items": {"type": "string"}},
+        "other_license_files": {"type": "array", "items": {"type": "string"}},
+        "declared_in_jar": {"type": ["string", "null"]},
+        "matches_declared": {"type": ["boolean", "null"]}
+      }
+    },
+    "inventory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["files_total", "files_indexed", "by_language", "symlinks", "submodules"],
+      "properties": {
+        "files_total": {"type": "integer", "minimum": 0},
+        "files_indexed": {"type": "integer", "minimum": 0},
+        "by_language": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+        "parse_error_files": {"type": "integer", "minimum": 0},
+        "definitions": {"type": "integer", "minimum": 0},
+        "symlinks": {"type": "array", "items": {"type": "string"}},
+        "submodules": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "not_analyzed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "reason"],
+        "properties": {
+          "file": {"type": "string"},
+          "reason": {"enum": ["unsupported-language", "binary", "too-large", "vendored", "minified", "excluded-by-jar", "undecodable-path", "parser-failed"]}
+        }
+      }
+    },
+    "dependencies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scanner", "outcome", "manifests", "packages"],
+      "properties": {
+        "scanner": {"type": ["string", "null"]},
+        "outcome": {"enum": ["scanned", "no-manifests", "no-packages", "scanner-missing", "scanner-error"]},
+        "detail": {"type": "string"},
+        "manifests": {"type": "array", "items": {"type": "string"}},
+        "packages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "version", "ecosystem", "source", "vulns"],
+            "properties": {
+              "name": {"type": "string"},
+              "version": {"type": "string"},
+              "ecosystem": {"type": "string"},
+              "source": {"type": "string"},
+              "vulns": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "aliases"],
+                  "properties": {
+                    "id": {"type": "string"},
+                    "aliases": {"type": "array", "items": {"type": "string"}},
+                    "summary": {"type": "string"},
+                    "max_severity": {"type": "string"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "purpose": {"type": "string"},
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "ears", "sources", "confidence", "evidence"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Z0-9]+-R-[0-9]{3,}$"},
+          "ears": {"type": "string", "minLength": 10},
+          "sources": {"$ref": "#/$defs/sources"},
+          "confidence": {"enum": ["high", "medium", "low"]},
+          "evidence": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["code", "test", "docs"]}}
+        }
+      }
+    },
+    "entities": {"type": "array"},
+    "workflows": {"type": "array"},
+    "interfaces": {"type": "array"},
+    "code_security": {"type": "array"},
+    "obsolete": {"type": "array"},
+    "open_questions": {"type": "array"}
+  }
+}

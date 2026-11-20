@@ -1,0 +1,43 @@
+# Drain: tasks
+
+- [x] 1. Project skeleton
+  - Python 3.12 package `kodoku`, `pyproject.toml`, test setup with pytest and Hypothesis.
+  - _Requirements: 7_
+- [x] 2. Schemas
+  - `src/kodoku/schemas/jar.schema.json` and `src/kodoku/schemas/dossier.schema.json`.
+  - _Requirements: 1.1, 7.1_
+- [x] 3. Jar loader
+  - Validate, clone into bare repos without checkout, pin SHA, read license, mark unreachable organs.
+  - Rejects duplicate YAML keys, YAML aliases, duplicate ids or repos, non-https or credentialed URLs, unsafe exclude patterns.
+  - _Requirements: 1.1 to 1.4_
+- [ ] 4. Index builder
+  - [x] tree-sitter for Python, PHP, Java, JavaScript, Ruby: classes, functions, methods with line ranges. Unsupported, binary, vendored, minified, oversized and excluded files listed with a reason.
+  - [ ] Routes, database tables (SQL and migrations) and message handlers.
+  - _Requirements: 3.1, 3.3_
+- [x] 5. Dependency scan
+  - Manifests copied into a numbered sandbox, OSV-Scanner v2.7.0 with resolution and call analysis off, findings mapped back to organ paths.
+  - _Requirements: 6.1, 6.2_
+- [ ] 6. Assessor agent
+  - Tools `search_index`, `read_excerpt`, `list_tests`, `read_docs`. Prompts for rules, entities, workflows, interfaces, code security, obsolete parts, open questions.
+  - _Requirements: 3.2, 4.1 to 4.4, 5.1 to 5.3, 6.3, 6.4_
+- [ ] 7. Citation verifier
+  - [x] Checker for file + line range at the pinned commit; rejects symlinks, submodules, missing files and bad ranges.
+  - [ ] Wire it to reject assessor rules.
+  - _Requirements: 4.5_
+- [ ] 8. Parallel runner
+  - [x] One worker per organ, partial dossiers on failure, a run never overwrites an earlier run.
+  - [ ] Per-organ time budget for the assessor.
+  - _Requirements: 2.1 to 2.3_
+- [ ] 9. Renderers
+  - [x] Dossier Markdown.
+  - [ ] Kiro requirements per organ (needs assessor rules).
+  - _Requirements: 7.2, 7.3_
+- [ ] 10. Fixture organ and property tests
+  - [x] Hostile fixture repo (symlinks, submodules, Windows-illegal and non-UTF-8 names, binary, vendored, minified, CRLF, broken syntax); property test for citations; determinism test.
+  - [ ] Known-rule fixture to measure extraction recall and precision.
+  - _Requirements: 4.2, 4.5, 7.1, 7.4_
+- [ ] 11. First real run
+  - [x] Deterministic stages on all 7 crisis organs; two runs produce identical dossiers.
+  - [ ] Assessor on Person Finder, Ushahidi v2 and SMSSync; review dossiers by hand.
+- [ ] 12. Hook
+  - Kiro hook: a change to a file in `jar/` starts Drain for new organs.

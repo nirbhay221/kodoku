@@ -1,0 +1,39 @@
+# The first jar: crisis response software that served in real disasters.
+# Commits are pinned during the first Drain run.
+field: crisis-response
+organs:
+  - id: personfinder
+    repo: https://github.com/google/personfinder
+    license: Apache-2.0
+    status: archived 2024
+    role: missing-person registry and record matching
+  - id: ushahidi-v2
+    repo: https://github.com/ushahidi/Ushahidi_Web
+    license: LGPL (repo license file)
+    status: abandoned for v3
+    role: crowd reports, categories, verification, map
+  - id: smssync
+    repo: https://github.com/ushahidi/SMSSync
+    license: LGPL-3.0
+    status: no pushes since 2021
+    role: SMS gateway for reports from people without internet
+  - id: crisismap
+    repo: https://github.com/googlearchive/googlecrisismap
+    license: Apache-2.0
+    status: archived 2021
+    role: layered emergency maps
+  - id: swiftriver
+    repo: https://github.com/ushahidi/SwiftRiver
+    license: AGPL-3.0
+    status: no pushes since 2013
+    role: filtering high-volume message streams into verified items
+  - id: aidr
+    repo: https://github.com/qcri-social/AIDR
+    license: AGPL-3.0
+    status: no pushes since 2018
+    role: classifying disaster messages (trapped, injured, damage)
+  - id: vesuvius
+    repo: https://github.com/sahana/vesuvius
+    license: MIT
+    status: no pushes since 2015
+    role: hospital patient locator for mass casualties

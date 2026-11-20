@@ -1,0 +1,33 @@
+# Judge: tasks
+
+- [ ] 1. Plan schema
+  - `schemas/plan.schema.json`.
+  - _Requirements: 8.1_
+- [ ] 2. Dossier loader
+  - Validate all dossiers; report incomplete and unreachable organs.
+  - _Requirements: 1.1, 1.2_
+- [ ] 3. Capability grouping
+  - Cluster rules and workflows into capabilities; mark overlaps with per-organ comparison.
+  - _Requirements: 2.1 to 2.3_
+- [ ] 4. Fate decisions
+  - fuse / keep / drop with reasons, evidence, and lost-rule lists for dropped organs.
+  - _Requirements: 3.1 to 3.3_
+- [ ] 5. Shared data model
+  - Entity set, field mappings, conflicts with resolutions.
+  - _Requirements: 4.1 to 4.3_
+- [ ] 6. AI placement
+  - Mode and reason per capability; human confirmation where records could be merged, deleted or exposed.
+  - _Requirements: 5.1 to 5.3_
+- [ ] 7. Baseline gap check
+  - Check organs against `.kiro/steering/security.md`; carry vulnerabilities and code security findings.
+  - _Requirements: 6.1 to 6.3_
+- [ ] 8. Critic loop
+  - Separate critic agent, objection records, three-round limit.
+  - _Requirements: 7.1 to 7.3_
+- [ ] 9. Approval
+  - Markdown rendering, draft/approved status, human edits as decision records, Raise gate.
+  - _Requirements: 8.1 to 8.4_
+- [ ] 10. Fixture and property tests
+  - Two overlapping fixture organs with a known plan; properties listed in the design.
+- [ ] 11. First real plan
+  - Judge the crisis jar dossiers from Drain task 11. Review by hand.
