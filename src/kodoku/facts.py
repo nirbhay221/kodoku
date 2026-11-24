@@ -317,7 +317,7 @@ def _column(path: str, text: str, code: str, start: int, end: int) -> dict | Non
     ctype = " ".join(text[a:stop.start() if stop else end].split())
     rest = code[a:end]
     f = {"name": _unquote(m.group()), "type": ctype, "file": path, "line": _line_of(text, start),
-         "not_null": bool(re.search(r"\bNOT\s+NULL\b|\bPRIMARY\s+KEY\b", rest, re.I)),
+         "not_null": bool(re.search(r"\bNOT\s+NULL\b|\bPRIMARY\s+KEY\b|^\s*(small|big)?serial\b", rest, re.I)),
          "generated": bool(re.search(r"\bAUTO_?INCREMENT\b|\bGENERATED\b|^\s*(small|big)?serial\b", rest, re.I))}
     if d := re.compile(r"\bDEFAULT\s+", re.I).search(code, a, end):
         next_clause = _COLUMN_END.search(code, d.end(), end)
@@ -487,6 +487,11 @@ def sql_entities(path: str, text: str, skipped: list[dict] | None = None,
             skip(pos, f"temporary table {name} is not part of the data model")
             continue
         opened = re.compile(r"\s*\(").match(code, m.end())
+        like = re.compile(rf"\s+LIKE\s+({_NAME})", re.I).match(code, m.end())
+        if like and changes is not None:
+            changes.append({"op": "create-like", "table": name, "like": _unquote(text[like.start(1):like.end(1)].split(".")[-1]),
+                            **_cite(lines, path, _line_of(text, pos))})
+            continue
         if not opened:
             skip(pos, f"table {name} has no column list (LIKE or AS SELECT)")
             continue

@@ -1121,3 +1121,34 @@ end
     got = {x["name"]: (x.get("default"), x["required"]) for x in t["fields"]}
     assert got == {"a": (5, False), "c": (None, True)}
     assert [u["line"] for u in unread] == [a(":b,")]  # b was never created
+
+
+# --- found by the real-database check (MariaDB 12.3, Postgres 19), 2026-11-23
+
+def test_postgres_serial_is_not_null():
+    fx = whole("db/migrations/002-ways.up.sql", "CREATE TABLE ways (\n  id SERIAL,\n  big BIGSERIAL,\n  lat float\n);\n")
+    [t] = fx.data_model
+    assert {c["name"]: c["not_null"] for c in t["fields"]} == {"id": True, "big": True, "lat": False}
+
+
+def test_create_table_like_copies_the_columns_at_that_point():
+    from kodoku import facts as F
+    fx = F.Facts()
+    F.extract("sql/upgrade1.sql", b"CREATE TABLE roles (\n  id int NOT NULL,\n  name varchar(9)\n);\n", fx)
+    F.extract("sql/upgrade2.sql", b"CREATE TABLE IF NOT EXISTS `roles_old` LIKE `roles`;\n"
+                                  b"ALTER TABLE roles ADD COLUMN later int;\n", fx)
+    F.extract("sql/upgrade3.sql", b"CREATE TABLE ghost LIKE nowhere;\n", fx)
+    F.finish(fx)
+    model = {t["name"]: (t["file"], t["line"], [(c["name"], c["not_null"]) for c in t["fields"]]) for t in fx.data_model}
+    assert model["roles_old"] == ("sql/upgrade2.sql", 1, [("id", True), ("name", False)])
+    assert [c for c, _ in model["roles"][2]] == ["id", "name", "later"]
+    assert "ghost" not in model
+    assert [(s["file"], s["line"]) for s in fx.skipped if "ghost" in s["reason"]] == [("sql/upgrade3.sql", 1)]
+
+
+def test_of_several_histories_of_one_table_the_most_complete_wins():
+    old = step("create", "t", "api/resources/update-to-1.4.sql", fields=[f("id"), f("name")])
+    new = step("create", "t", "api/resources/org/liquibase/schema-2.5.xml", fields=[f("id"), f("name"), f("uuid")])
+    [t], _ = schema.resolve([], [old, new], lambda table, s: False)
+    assert names(t) == ["id", "name", "uuid"]
+    assert t["also_declared"] == ["api/resources/update-to-1.4.sql:1"]

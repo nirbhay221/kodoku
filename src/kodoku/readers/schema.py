@@ -189,6 +189,16 @@ def resolve(entities: list[dict], changes: list[dict], alter: Callable[[dict, di
             added[key[1]][s["column"]["name"].lower()] = s["column"]
         elif op in ("drop", "rename"):
             added[key[1]].pop(s.get("column_name", "").lower(), None)
+        if op == "create-like":
+            here = states.get((key[0], s["like"].lower()))
+            if here is None:
+                unread.append({"file": s["file"], "line": s["line"],
+                               "reason": f"table {s['table']} is LIKE {s['like']}, which this history has not created"})
+                continue
+            states[key] = {"name": s["table"], "source": "replayed", "file": s["file"], "line": s["line"],
+                           "quote": s["quote"], "fields": [dict(f) for f in here["fields"]],
+                           "primary_key": list(here["primary_key"]), "steps_applied": 0}
+            continue
         if op == "create":
             states[key] = {"name": s["table"], "source": "replayed", "file": s["file"], "line": s["line"],
                            "quote": s["quote"], "fields": [dict(f) for f in s["fields"]],
@@ -246,8 +256,12 @@ def resolve(entities: list[dict], changes: list[dict], alter: Callable[[dict, di
     for name, options in sorted(candidates.items()):
         best_rank = min(r for r, _ in options)
         # Several copies at the same rank: the last one in file order wins and the others stay listed.
-        best = [e for _, e in sorted([o for o in options if o[0] == best_rank],
-                                     key=lambda o: (natural(o[1]["file"]), o[1]["line"]))][-1]
+        # Several replayed histories (an old SQL upgrade path and a newer Liquibase one): the one with the
+        # most columns wins, since a table gains columns over its life far more often than it loses them.
+        tied = sorted([o for o in options if o[0] == best_rank], key=lambda o: (natural(o[1]["file"]), o[1]["line"]))
+        if best_rank == 1:
+            tied = sorted(tied, key=lambda o: len(o[1]["fields"]))  # stable: file order breaks equal counts
+        best = tied[-1][1]
         item = {"name": best["name"], "source": "dump" if best_rank == 0 else "dump+history" if best_rank == 1.5 else best["source"],
                 "file": best["file"], "line": best["line"], "quote": best["quote"],
                 "fields": [{**f, "file": f.get("file", best["file"])} for f in best["fields"]],
