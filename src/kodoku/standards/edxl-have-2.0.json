@@ -1,0 +1,734 @@
+{
+ "id": "edxl-have-2.0",
+ "title": "EDXL Hospital AVailability Exchange 2.0",
+ "status": "current",
+ "source": "https://docs.oasis-open.org/emergency/edxl-have/v2.0/edxl-have-v2.0.html",
+ "source_sha256": "646cb439fc69ddec454e85cd6060695e0643976702d328c5f37c1259005180a4",
+ "note": "Read from the specification's element tables. required is null where the table itself is unclear.",
+ "records": {
+  "HAVE": {
+   "HAVE": {
+    "type": "xs:complexType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "organizationInformation": {
+    "type": "OrganizationInformationType [xpil:OrganisationDetailsType]",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "reportingPeriod": {
+    "type": "edxl-ct:TimePeriodType",
+    "required": false,
+    "usage": "OPTIONAL, MAY be used once and only once"
+   },
+   "facility": {
+    "type": "FacilityType",
+    "required": true,
+    "usage": "REQUIRED , MAY be used more than once"
+   },
+   "remarks": {
+    "type": "edxl-ct:RemarksType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used more than once"
+   }
+  },
+  "FacilityType": {
+   "FacilityType": {
+    "type": "xs:complexType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once."
+   },
+   "name": {
+    "type": "FreeTextType [LimitedString (restriction base: xs:string)]",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "kind": {
+    "type": "FacilityKindType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "reportingPeriod": {
+    "type": "edxl-ct:TimePeriodType",
+    "required": false,
+    "usage": "OPTIONAL, MAY be used once and only once"
+   },
+   "lastUpdate": {
+    "type": "edxl-ct:EDXLDateTimeType",
+    "required": false,
+    "usage": "OPTIONAL, MAY be used once and only once"
+   },
+   "organizationInformation": {
+    "type": "xpil:OrganisationDetailsType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "geoLocation": {
+    "type": "GeoLocationType (restriction base: edxl-gsf:EDXLGeoLocationType)",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "status": {
+    "type": "StatusType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "services": {
+    "type": "ServicesType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "futureServices": {
+    "type": "FutureServicesType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used more than once"
+   },
+   "activityInPeriod": {
+    "type": "ActivityInPeriodType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used more than once"
+   },
+   "operations": {
+    "type": "OperationsType",
+    "required": false,
+    "usage": "OPTIONAL, MAY be used more than once"
+   },
+   "resourceInformation": {
+    "type": "ResourceInformationType",
+    "required": false,
+    "usage": "OPTIONAL, MAY be used more than once"
+   },
+   "staffing": {
+    "type": "ResourceInformationType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used more than once"
+   },
+   "emergencyDepartment": {
+    "type": "EmergencyDepartmentType",
+    "required": false,
+    "usage": "OPTIONAL, MAY be used once and only once"
+   },
+   "traumaCenter": {
+    "type": "TraumaCenterType",
+    "required": false,
+    "usage": "OPTIONAL, MAY be used once and only once"
+   },
+   "remarks": {
+    "type": "edxl-ct:RemarksType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once and only once"
+   }
+  },
+  "BedCapacityType": {
+   "BedCapacityType": {
+    "type": "xs:complexType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "availableCount": {
+    "type": "xs:integer",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "baselineCount": {
+    "type": "xs:integer",
+    "required": false,
+    "usage": "OPTIONAL, MAY be used once and only once"
+   },
+   "remarks": {
+    "type": "edxl-ct:RemarksType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once and only once"
+   }
+  },
+  "StabilityType": {
+   "StabilityType": {
+    "type": "xs:simpleType (restriction base: xs:string)",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   }
+  },
+  "OffLoadKind": {
+   "OffLoadKind": {
+    "type": "xs:simpleType (restriction base: xs:token)",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   }
+  },
+  "OffloadStateKind": {
+   "ElementOffloadStateKind": {
+    "type": "xs:simpleType (restriction base: xs:token)",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "OffloadStateKind": {
+    "type": "xs:simpleType (restriction base: xs:token)",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   }
+  },
+  "OffloadType": {
+   "OffloadType": {
+    "type": "xs:complexType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "kind": {
+    "type": "OffloadKind [xs:simpleType (restriction base: xs:token)]",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "offloadMinutes": {
+    "type": "xs:integer",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "offloadColourCode": {
+    "type": "ColourStatusType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once and only once"
+   },
+   "remarks": {
+    "type": "edxl-ct:RemarksType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once and only once"
+   }
+  },
+  "OrganizationInformationType": {
+   "OrganizationInformationType": {
+    "type": "xs:complexType [xpil:OrganisationDetailsType]",
+    "required": true,
+    "usage": "REQUIRED , MUST be used more than once"
+   }
+  },
+  "StatusType": {
+   "StatusType": {
+    "type": "xs:complexType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "isOK": {
+    "type": "xs:boolean",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "colourStatus": {
+    "type": "ColourStatusType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once and only once"
+   },
+   "stability": {
+    "type": "StabilityType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once and only once"
+   },
+   "remarks": {
+    "type": "edxl-ct:RemarksType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once and only once"
+   },
+   "comments": {
+    "type": "FreeTextType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once and only once"
+   }
+  },
+  "ServiceType": {
+   "ServiceType": {
+    "type": "xs:complexType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "name": {
+    "type": "FreeTextType [LimitedString (restriction base: xs:string)]",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "code": {
+    "type": "xs:simpleType (restriction base: ServiceCodeDefaultType)",
+    "required": true,
+    "usage": "REQUIRED , must be used once and only once"
+   },
+   "status": {
+    "type": "StatusType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "externalCode": {
+    "type": "edxl-ct:ValueKeyType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be more than once"
+   },
+   "bedCapacity": {
+    "type": "BedCapacityType",
+    "required": false,
+    "usage": "OPTIONAL , MUST be used once and only once"
+   },
+   "capacity": {
+    "type": "CapacityType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once and only once"
+   },
+   "remarks": {
+    "type": "edxl-ct:RemarksType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once and only once"
+   }
+  },
+  "ResourceInformationType": {
+   "ResourceInformationType": {
+    "type": "xs:complexType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "status": {
+    "type": "StatusType",
+    "required": true,
+    "usage": "REQUIRED, MUST be used once and only once."
+   },
+   "needs": {
+    "type": "ResourceQuantityType",
+    "required": false,
+    "usage": "OPTIONAL , MUST be used once and only once"
+   },
+   "resourceNeed": {
+    "type": "ResourceQuantityType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once and only once"
+   },
+   "offers": {
+    "type": "ResourceQuantityType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once and only once"
+   },
+   "resourceOffer": {
+    "type": "ResourceQuantityType",
+    "required": true,
+    "usage": "REQUIRED , MAY be used more than once"
+   },
+   "remarks": {
+    "type": "edxl-ct:RemarksType",
+    "required": false,
+    "usage": "OPTIONAL , MUST be used once and only once"
+   }
+  },
+  "ResourceQuantityType": {
+   "ResourceQuantityType": {
+    "type": "xs:complexType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "resourceKind": {
+    "type": "edxl-ct:ValueKeyType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "quantity": {
+    "type": "xs:double",
+    "required": false,
+    "usage": "OPTIONAL , MUST be used once and only once"
+   },
+   "resourceSize": {
+    "type": "ext:ParameterNameType",
+    "required": true,
+    "usage": "REQUIRED , MAY be used once and only once"
+   },
+   "remarks": {
+    "type": "edxl-ct:RemarksType",
+    "required": false,
+    "usage": "OPTIONAL , MUST be used once and only once"
+   }
+  },
+  "ColourStatusType": {
+   "ColourStatusType": {
+    "type": "xs:complexType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once and only once"
+   },
+   "colourCode": {
+    "type": "ColourCodeDefaultType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "statusDescription": {
+    "type": "FreeTextType [LimitedString (restriction base: xs:string)]",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once and only once"
+   }
+  },
+  "ServiceCodeDefaultType": {
+   "ServiceCodeDefaultType": {
+    "type": "xs:simpleType (restriction base: edxl-ct:ValueType)",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   }
+  },
+  "CapacityType": {
+   "CapacityType": {
+    "type": "xs:complexType",
+    "required": true,
+    "usage": "REQUIRED , MAY be used once and only once"
+   },
+   "capacity": {
+    "type": "ext:ParameterValueType",
+    "required": false,
+    "usage": "OPTIONAL , MUST be used once and only once"
+   },
+   "capacityURI": {
+    "type": "edxl-ct:ValueListURIType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once and only once"
+   }
+  },
+  "TriageCountType": {
+   "TriageCountType": {
+    "type": "xs:complexType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once and only once"
+   },
+   "code": {
+    "type": "TriageColourCodeType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once and only once"
+   },
+   "count": {
+    "type": "xs:int",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once and only once"
+   },
+   "alternateCodeValue": {
+    "type": "edxl-ct:ValueKeyType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once more than once"
+   },
+   "remarks": {
+    "type": "edxl-ct:RemarksType",
+    "required": false,
+    "usage": "OPTIONAL , MUST be used once and only once"
+   }
+  },
+  "ActivityInPeriodType": {
+   "ActivityInPeriodType": {
+    "type": "xs:complexType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once and only once"
+   },
+   "reportingPeriod": {
+    "type": "edxl-ct:TimePeriodType",
+    "required": false,
+    "usage": "OPTIONAL, MAY be used once and only once"
+   },
+   "admissions": {
+    "type": "xs:int",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "discharges": {
+    "type": "xs:int",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "deaths": {
+    "type": "xs:int",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "remarks": {
+    "type": "edxl-ct:RemarksType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once and only once"
+   }
+  },
+  "TriageColourCodeType": {
+   "TriageColourCodeType": {
+    "type": "xs:simpleType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   }
+  },
+  "FreeTextType": {
+   "FreeTextType": {
+    "type": "LimitedString",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "defaultText": {
+    "type": "LimitedString",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "alternateText": {
+    "type": "AlternateTextType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used more than once"
+   }
+  },
+  "AlternateTextType": {
+   "AlternateTextType": {
+    "type": "xs:complexType",
+    "required": null,
+    "usage": "See Usage for elements of type AlternateTextType."
+   }
+  },
+  "FacilityOperationKind": {
+   "ElementFacilityOperationKind": {
+    "type": "xs:simpleType (restriction base: xs:token)",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "FacilityOperationKind": {
+    "type": "xs:simpleType (restriction base: xs:token)",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   }
+  },
+  "OperationType": {
+   "OperationType": {
+    "type": "xs:complexType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "kind": {
+    "type": "FacilityOperationKind",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "name": {
+    "type": "FreeTextType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "status": {
+    "type": "StatusType",
+    "required": true,
+    "usage": "REQURED , MUST be used once and only once"
+   },
+   "remarks": {
+    "type": "edxl-ct:RemarksType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once and only once"
+   }
+  },
+  "ColourCodeDefaultType": {
+   "ColourCodeDefaultType": {
+    "type": "xs:simpleType (restriction base: edxl-ct:EDXLStringType)",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   }
+  },
+  "FacilityKindType": {
+   "FacilityKindType": {
+    "type": "xs:simpleType (restriction base: edxl-ct:EDXLStringType)",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   }
+  },
+  "TraumaCenterLevelKind": {
+   "TraumaCenterLevelKind": {
+    "type": "xs:simpleType (restriction base: xs:token)",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   }
+  },
+  "LimitedString": {
+   "LimitedString": {
+    "type": "xs:simpleType (restriction base: xs:string)",
+    "required": false,
+    "usage": "OPTIONAL , MUST be used once and only once"
+   }
+  },
+  "GeoLocationType": {
+   "GeoLocationType": {
+    "type": "xs:complexType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "wgs84Location": {
+    "type": "xs:complexType (extension base: edxl-gsf:EDXLGeoLocationType)",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "geoLocationExtended": {
+    "type": "xs:complexType (extension base: edxl-gsf:EDXLGeoLocationType)",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used more than once"
+   }
+  },
+  "TrafficStatusKind": {
+   "TrafficStatusKind": {
+    "type": "xs:simpleType (restriction base: xs:token)",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   }
+  },
+  "OffloadInfoType": {
+   "OffloadInfoType": {
+    "type": "xs:complexType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "offload": {
+    "type": "OffloadType",
+    "required": true,
+    "usage": "REQUIRED , MAY be used more than once"
+   }
+  },
+  "EmergencyDepartmentType": {
+   "EmergencyDepartmentType": {
+    "type": "xs:complexType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "status": {
+    "type": "StatusType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "offloadInfo": {
+    "type": "OffloadInfoType",
+    "required": false,
+    "usage": "OPTIONAL, MAY be used once and only once"
+   },
+   "traffic": {
+    "type": "TrafficType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once and only once"
+   },
+   "triageCapacity": {
+    "type": "TriageCapacityType",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once and only once"
+   }
+  },
+  "TriageCapacityType": {
+   "TriageCapacityType": {
+    "type": "xs:complexType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   }
+  },
+  "TrafficType": {
+   "TrafficType": {
+    "type": "xs:complexType",
+    "required": true,
+    "usage": "REQUIRED, MUST be used once and only once"
+   },
+   "status": {
+    "type": "TrafficStatusKind",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "colourStatus": {
+    "type": "ColourStatusType",
+    "required": true,
+    "usage": "REQUIRED, MUST be used once and only once"
+   },
+   "reason": {
+    "type": "FreeTextType [LimitedString (restriction base: xs:string)]",
+    "required": false,
+    "usage": "OPTIONAL , MAY be used once and only once"
+   },
+   "remarks": {
+    "type": "edxl-ct:RemarksType",
+    "required": false,
+    "usage": "OPTIONAL, MUST be used once and only once"
+   }
+  },
+  "TraumaCenterLevelType": {
+   "TraumaCenterLevelType": {
+    "type": "xs:complexType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "serviceLevel": {
+    "type": "TraumaCenterLevelKind",
+    "required": true,
+    "usage": "REQUIRED MUST be used once and only once"
+   },
+   "status": {
+    "type": "StatusType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "remarks": {
+    "type": "edxl-ct:RemarksType",
+    "required": false,
+    "usage": "OPTIONAL, MUST be used once and only once"
+   }
+  },
+  "ServicesType": {
+   "ServicesType": {
+    "type": "xs:complexType",
+    "required": true,
+    "usage": "REQUIRED, MUST be used once and only once"
+   },
+   "service": {
+    "type": "ServiceType",
+    "required": true,
+    "usage": "REQUIRED , MAY be used more than once"
+   },
+   "remarks": {
+    "type": "edxl-ct:RemarksType",
+    "required": false,
+    "usage": "OPTIONAL, MAY be used once and only once"
+   }
+  },
+  "FutureServicesType": {
+   "FutureServicesType": {
+    "type": "xs:complexType",
+    "required": true,
+    "usage": "REQUIRED , MAY be used more than once"
+   },
+   "service": {
+    "type": "ServiceType",
+    "required": false,
+    "usage": "OPTIONAL, MUST be used once and only once"
+   },
+   "reportingPeriod": {
+    "type": "edxl-ct:TimePeriodType",
+    "required": true,
+    "usage": "REQUIRED , MUST be used once and only once"
+   },
+   "remarks": {
+    "type": "edxl-ct:RemarksType",
+    "required": false,
+    "usage": "OPTIONAL, MAY be used once and only once"
+   }
+  },
+  "OperationsType": {
+   "OperationsType": {
+    "type": "xs:complexType",
+    "required": true,
+    "usage": "REQUIRED, MUST be used once and only once"
+   },
+   "operation": {
+    "type": "OperationType",
+    "required": true,
+    "usage": "REQUIRED, MUST used once and only once"
+   },
+   "remarks": {
+    "type": "edxl-ct:RemarksType",
+    "required": false,
+    "usage": "OPTIONAL, MAY be used once and only once"
+   }
+  },
+  "TraumaCenterType": {
+   "TraumaCenterType": {
+    "type": "xs:complexType",
+    "required": true,
+    "usage": "REQUIRED, MUST be used once and only once"
+   },
+   "adult": {
+    "type": "TraumaCenterLevelType",
+    "required": true,
+    "usage": "REQUIRED, MUST be used once and only once"
+   },
+   "pediatric": {
+    "type": "TraumaCenterLevelType",
+    "required": null,
+    "usage": "OPTIONAL REQUIRED, MUST MAY be used once and only"
+   }
+  }
+ }
+}

@@ -1,33 +1,33 @@
 # Judge: tasks
 
-- [ ] 1. Plan schema
-  - `schemas/plan.schema.json`.
+- [x] 1. Plan schema
+  - `src/kodoku/schemas/plan.schema.json`.
   - _Requirements: 8.1_
-- [ ] 2. Dossier loader
-  - Validate all dossiers; report incomplete and unreachable organs.
+- [x] 2. Dossier loader
+  - Refuses to plan if any dossier fails its schema; incomplete and unreachable organs listed with their limits in `organ_inputs`.
   - _Requirements: 1.1, 1.2_
-- [ ] 3. Capability grouping
-  - Cluster rules and workflows into capabilities; mark overlaps with per-organ comparison.
+- [x] 3. Capability grouping
+  - Judge agent proposes capabilities; code checks every rule ID, marks overlap, and requires a per-organ comparison where organs overlap.
   - _Requirements: 2.1 to 2.3_
-- [ ] 4. Fate decisions
-  - fuse / keep / drop with reasons, evidence, and lost-rule lists for dropped organs.
+- [x] 4. Fate decisions
+  - One fate per organ; fuse targets need two or more organs and a new name; unreachable organs can only be dropped; every rule is covered or listed as lost, never both.
   - _Requirements: 3.1 to 3.3_
-- [ ] 5. Shared data model
-  - Entity set, field mappings, conflicts with resolutions.
+- [x] 5. Shared data model
+  - Every field of every kept or fused entity mapped to an existing shared field or marked unmapped; conflicts name real organs.
   - _Requirements: 4.1 to 4.3_
-- [ ] 6. AI placement
-  - Mode and reason per capability; human confirmation where records could be merged, deleted or exposed.
+- [x] 6. AI placement
+  - `ai` is refused when a capability touches personal records or cites rules that merge, delete or expose records.
   - _Requirements: 5.1 to 5.3_
-- [ ] 7. Baseline gap check
-  - Check organs against `.kiro/steering/security.md`; carry vulnerabilities and code security findings.
+- [x] 7. Baseline gap check
+  - Baseline items parsed from `.kiro/steering/security.md` (BL-01...). Every raised target checked against every item, exactly once; gaps need a fix. Vulnerabilities, code security problems and license notes carried by code.
   - _Requirements: 6.1 to 6.3_
-- [ ] 8. Critic loop
-  - Separate critic agent, objection records, three-round limit.
+- [x] 8. Critic loop
+  - Separate critic agent with its own prompt, find-only, objections must cite real IDs and real plan targets, at most three rounds, every objection answered changed or kept.
   - _Requirements: 7.1 to 7.3_
-- [ ] 9. Approval
-  - Markdown rendering, draft/approved status, human edits as decision records, Raise gate.
+- [x] 9. Approval
+  - LangGraph `interrupt()` with a SQLite checkpointer; `kodoku answer` approves, rejects, edits (recorded as human decision records) or sends the plan back with a note. Approval refused while checks fail. Approval stores the plan hash; `require_approved` refuses unapproved or changed plans.
   - _Requirements: 8.1 to 8.4_
-- [ ] 10. Fixture and property tests
-  - Two overlapping fixture organs with a known plan; properties listed in the design.
+- [x] 10. Fixture and property tests
+  - Two overlapping fixture organs plus an unreachable one, a known good plan, 25 broken variants each caught by a named check, and full flows for approve, edit, revise, reject and failure.
 - [ ] 11. First real plan
-  - Judge the crisis jar dossiers from Drain task 11. Review by hand.
+  - Judge the crisis jar dossiers after Drain task 11. Review by hand. Needs a go-ahead because it costs money.

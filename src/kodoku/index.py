@@ -32,7 +32,7 @@ EXTENSIONS = {
 
 VENDORED_DIRS = {
     "node_modules", "vendor", "vendors", "third_party", "third-party", "thirdparty",
-    "bower_components", "jspm_packages",
+    "bower_components", "jspm_packages", "3rd", "3rdparty", "3rd-party",
 }
 
 _GRAMMARS = {

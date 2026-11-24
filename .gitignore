@@ -6,3 +6,7 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 .hypothesis/
+
+# state written when the reference organ is run in place
+reference/live/
+reference/heartbeat/

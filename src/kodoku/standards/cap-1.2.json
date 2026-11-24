@@ -1,0 +1,358 @@
+{
+ "id": "cap-1.2",
+ "title": "Common Alerting Protocol 1.2",
+ "status": "current",
+ "source": "https://docs.oasis-open.org/emergency/cap/v1.2/CAP-v1.2.xsd",
+ "source_sha256": "b7798ef25868b068c97b268bda02d067c7d4ba9373adc5638bf37105804ee723",
+ "note": "",
+ "records": {
+  "alert": {
+   "identifier": {
+    "type": "string",
+    "required": true,
+    "repeated": false
+   },
+   "sender": {
+    "type": "string",
+    "required": true,
+    "repeated": false
+   },
+   "sent": {
+    "type": "string",
+    "required": true,
+    "repeated": false,
+    "pattern": "\\d\\d\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d[-,+]\\d\\d:\\d\\d"
+   },
+   "status": {
+    "type": "string",
+    "required": true,
+    "repeated": false,
+    "choices": [
+     "Actual",
+     "Exercise",
+     "System",
+     "Test",
+     "Draft"
+    ]
+   },
+   "msgType": {
+    "type": "string",
+    "required": true,
+    "repeated": false,
+    "choices": [
+     "Alert",
+     "Update",
+     "Cancel",
+     "Ack",
+     "Error"
+    ]
+   },
+   "source": {
+    "type": "string",
+    "required": false,
+    "repeated": false
+   },
+   "scope": {
+    "type": "string",
+    "required": true,
+    "repeated": false,
+    "choices": [
+     "Public",
+     "Restricted",
+     "Private"
+    ]
+   },
+   "restriction": {
+    "type": "string",
+    "required": false,
+    "repeated": false
+   },
+   "addresses": {
+    "type": "string",
+    "required": false,
+    "repeated": false
+   },
+   "code": {
+    "type": "string",
+    "required": false,
+    "repeated": true
+   },
+   "note": {
+    "type": "string",
+    "required": false,
+    "repeated": false
+   },
+   "references": {
+    "type": "string",
+    "required": false,
+    "repeated": false
+   },
+   "incidents": {
+    "type": "string",
+    "required": false,
+    "repeated": false
+   },
+   "info": {
+    "type": "record",
+    "required": false,
+    "repeated": true
+   }
+  },
+  "info": {
+   "language": {
+    "type": "language",
+    "required": false,
+    "repeated": false
+   },
+   "category": {
+    "type": "string",
+    "required": true,
+    "repeated": true,
+    "choices": [
+     "Geo",
+     "Met",
+     "Safety",
+     "Security",
+     "Rescue",
+     "Fire",
+     "Health",
+     "Env",
+     "Transport",
+     "Infra",
+     "CBRNE",
+     "Other"
+    ]
+   },
+   "event": {
+    "type": "string",
+    "required": true,
+    "repeated": false
+   },
+   "responseType": {
+    "type": "string",
+    "required": false,
+    "repeated": true,
+    "choices": [
+     "Shelter",
+     "Evacuate",
+     "Prepare",
+     "Execute",
+     "Avoid",
+     "Monitor",
+     "Assess",
+     "AllClear",
+     "None"
+    ]
+   },
+   "urgency": {
+    "type": "string",
+    "required": true,
+    "repeated": false,
+    "choices": [
+     "Immediate",
+     "Expected",
+     "Future",
+     "Past",
+     "Unknown"
+    ]
+   },
+   "severity": {
+    "type": "string",
+    "required": true,
+    "repeated": false,
+    "choices": [
+     "Extreme",
+     "Severe",
+     "Moderate",
+     "Minor",
+     "Unknown"
+    ]
+   },
+   "certainty": {
+    "type": "string",
+    "required": true,
+    "repeated": false,
+    "choices": [
+     "Observed",
+     "Likely",
+     "Possible",
+     "Unlikely",
+     "Unknown"
+    ]
+   },
+   "audience": {
+    "type": "string",
+    "required": false,
+    "repeated": false
+   },
+   "eventCode": {
+    "type": "record",
+    "required": false,
+    "repeated": true
+   },
+   "effective": {
+    "type": "string",
+    "required": false,
+    "repeated": false,
+    "pattern": "\\d\\d\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d[-,+]\\d\\d:\\d\\d"
+   },
+   "onset": {
+    "type": "string",
+    "required": false,
+    "repeated": false,
+    "pattern": "\\d\\d\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d[-,+]\\d\\d:\\d\\d"
+   },
+   "expires": {
+    "type": "string",
+    "required": false,
+    "repeated": false,
+    "pattern": "\\d\\d\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d[-,+]\\d\\d:\\d\\d"
+   },
+   "senderName": {
+    "type": "string",
+    "required": false,
+    "repeated": false
+   },
+   "headline": {
+    "type": "string",
+    "required": false,
+    "repeated": false
+   },
+   "description": {
+    "type": "string",
+    "required": false,
+    "repeated": false
+   },
+   "instruction": {
+    "type": "string",
+    "required": false,
+    "repeated": false
+   },
+   "web": {
+    "type": "anyURI",
+    "required": false,
+    "repeated": false
+   },
+   "contact": {
+    "type": "string",
+    "required": false,
+    "repeated": false
+   },
+   "parameter": {
+    "type": "record",
+    "required": false,
+    "repeated": true
+   },
+   "resource": {
+    "type": "record",
+    "required": false,
+    "repeated": true
+   },
+   "area": {
+    "type": "record",
+    "required": false,
+    "repeated": true
+   }
+  },
+  "eventCode": {
+   "valueName": {
+    "type": "string",
+    "required": true,
+    "repeated": false
+   },
+   "value": {
+    "type": "string",
+    "required": true,
+    "repeated": false
+   }
+  },
+  "parameter": {
+   "valueName": {
+    "type": "string",
+    "required": true,
+    "repeated": false
+   },
+   "value": {
+    "type": "string",
+    "required": true,
+    "repeated": false
+   }
+  },
+  "resource": {
+   "resourceDesc": {
+    "type": "string",
+    "required": true,
+    "repeated": false
+   },
+   "mimeType": {
+    "type": "string",
+    "required": true,
+    "repeated": false
+   },
+   "size": {
+    "type": "integer",
+    "required": false,
+    "repeated": false
+   },
+   "uri": {
+    "type": "anyURI",
+    "required": false,
+    "repeated": false
+   },
+   "derefUri": {
+    "type": "string",
+    "required": false,
+    "repeated": false
+   },
+   "digest": {
+    "type": "string",
+    "required": false,
+    "repeated": false
+   }
+  },
+  "area": {
+   "areaDesc": {
+    "type": "string",
+    "required": true,
+    "repeated": false
+   },
+   "polygon": {
+    "type": "string",
+    "required": false,
+    "repeated": true
+   },
+   "circle": {
+    "type": "string",
+    "required": false,
+    "repeated": true
+   },
+   "geocode": {
+    "type": "record",
+    "required": false,
+    "repeated": true
+   },
+   "altitude": {
+    "type": "decimal",
+    "required": false,
+    "repeated": false
+   },
+   "ceiling": {
+    "type": "decimal",
+    "required": false,
+    "repeated": false
+   }
+  },
+  "geocode": {
+   "valueName": {
+    "type": "string",
+    "required": true,
+    "repeated": false
+   },
+   "value": {
+    "type": "string",
+    "required": true,
+    "repeated": false
+   }
+  }
+ }
+}

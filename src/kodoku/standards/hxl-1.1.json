@@ -1,0 +1,232 @@
+{
+ "id": "hxl-1.1",
+ "title": "Humanitarian Exchange Language 1.1 core hashtags",
+ "status": "retired 2026-01-31",
+ "source": "https://web.archive.org/web/20251121135859/https://hxlstandard.org/standard/1-1final/dictionary/",
+ "source_sha256": "1ca23c43bf4ee702f0e4ce530068f981aa0fd0d145f917b0b453ca01a01092ba",
+ "note": "OCHA stopped supporting HXL on 2026-01-31. Use for reading old data, not as a target for new work.",
+ "records": {
+  "hashtag": {
+   "adm1": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "Top-level subnational administrative area (e.g. a governorate in Syria). Since HXL 1.0."
+   },
+   "adm2": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "Second-level subnational administrative area (e.g. a subdivision in Bangladesh). Since HXL 1.0."
+   },
+   "adm3": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "Third-level subnational administrative area (e.g. a subdistrict in Afghanistan). Since HXL 1.0."
+   },
+   "adm4": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "Fourth-level subnational administrative area (e.g. a barangay in the Philippines). Since HXL 1.0."
+   },
+   "adm5": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "Fifth-level subnational administrative area (e.g. a ward of a city). Since HXL 1.0."
+   },
+   "country": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "Country (often left implied in a dataset). Also sometimes known as admin level 0. Since HXL 1.0."
+   },
+   "geo": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "Geodetic geometry information (points, lines, shapes). Use for latitude and longitude, as well as bounds information. Since HXL 1.0."
+   },
+   "loc": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "Any general location, such as a village, camp, or clinic. Since HXL 1.0."
+   },
+   "region": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "A broad, supra- or cross-national geographical region (e.g. Sahel, Horn of Africa, Central Asia, Caribbean). Not to be confused with \u201cregion\u201d used as the name of a subnational area ( #adm1 ) in some countries. Since HXL 1.0."
+   },
+   "affected": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "Number of people or households affected by an emergency. Subset of #population ; superset of #inneed . Since HXL 1.0."
+   },
+   "beneficiary": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "General (non-numeric) information about a person or group meant to benefit from aid activities, e.g. \u201clactating women\u201d. Since HXL 1.0."
+   },
+   "inneed": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "Number of people or households in need of humanitarian assistance. Subset of #affected ; superset of #targeted . Since HXL 1.0."
+   },
+   "population": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "General population number for an area or location, regardless of their specific humanitarian needs. Since HXL 1.0."
+   },
+   "reached": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "Number of people or households reached with humanitarian assistance. Subset of #targeted . Since HXL 1.0."
+   },
+   "respondee": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "Descriptive information, such as name, identifier, or traits, for a single respondee (person, household, etc.) in survey-style data. Since HXL 1.1."
+   },
+   "targeted": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "Number of people or households targeted for humanitarian assistance. Subset of #inneed ; superset of #reached . Since HXL 1.0."
+   },
+   "access": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "Accessiblity and constraints on access to a market, distribution point, facility, etc. Since HXL 1.1."
+   },
+   "activity": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "A programme, project, or other activity. This hashtag applies to all levels; use the attributes +activity , +project , or +programme to distinguish different hierarchical levels. Since HXL 1.0."
+   },
+   "capacity": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "The response capacity of the entity being described (e.g. \u201c25 beds\u201d). Since HXL 1.0."
+   },
+   "contact": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "Contact information for the subject of a data record (e.g. an activity). Since HXL 1.0."
+   },
+   "frequency": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "The frequency with which something occurs. Since HXL 1.1."
+   },
+   "indicator": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "A general hashtag for an indicator being tracked. See also #output , #capacity , #need , #impact , #severity , #affected , #inneed , #targeted , and #reached for more-specific indicator-related hashtags. Since HXL 1.0."
+   },
+   "item": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "Physical things provided, stored, shipped, available, used, etc. Since HXL 1.1."
+   },
+   "need": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "A(n) (unfulfilled) need for an affected person, household, group, or population. Since HXL 1.1."
+   },
+   "operations": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "Information that affects humanitarian operations, such as a restriction on movement or road closure. Since HXL 1.0."
+   },
+   "org": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "An organisation contributing to a humanitarian emergency response, e.g. a local government, community-based organisation, NGO, agency, donor, or law-enforcement or military unit. Use #group for organisations that are not part of the emergen"
+   },
+   "output": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "An output indicator (e.g. \u201cnumber of water-purification kits distributed\u201d). A more-specific alternative to #indicator , especially for 3W-style activity reports. Since HXL 1.0."
+   },
+   "sector": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "A humanitarian cluster or sector. Since HXL 1.0."
+   },
+   "service": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "A service used or needed by an affected person, household, group, or population. Since HXL 1.1."
+   },
+   "subsector": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "A humanitarian subsector. Since HXL 1.0."
+   },
+   "channel": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "The detailed method of delivering aid (e.g. smartcard vs mobile transfer). More specific than #modality . Since HXL 1.1."
+   },
+   "currency": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "Name or ISO 4217 currency code for all financial #value cells in the row (e.g. \u201cEUR\u201d). Typically used together with #value in financial or cash data. Since HXL 1.1."
+   },
+   "modality": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "The means by which an aid activity is accomplished. For cash transfers, values might include \u201ccash\u201d, \u201cvouchers\u201d, \u201cin-kind\u201d, etc. May also be used for other types of modalities in other contexts. Since HXL 1.1."
+   },
+   "value": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "A monetary value, such as the price of goods in a market, a project budget, or the amount of cash transferred to beneficiaries. May be used together with #currency in financial or cash data. Since HXL 1.1."
+   },
+   "cause": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "The cause of an event, crisis, etc. Since HXL 1.0."
+   },
+   "crisis": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "A humanitarian emergency. Since HXL 1.0."
+   },
+   "event": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "An individual event or incident within a crisis/emergency, such as a (localised) flood, bridge collapse, or conflict. Since HXL 1.0."
+   },
+   "group": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "A non-humanitarian group (of any type) related to humanitarian crisis (e.g., a paramilitary group) Use #org instead for a humanitarian organisation such as an NGO, contributing to the humanitarian response. Since HXL 1.0."
+   },
+   "impact": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "The impact of a crisis on a group or other entity. Since HXL 1.0."
+   },
+   "severity": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "Severity of the crisis or event. Since HXL 1.0."
+   },
+   "date": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "Date related to the data in the record applies. Preferred format is ISO 8610 (e.g. \u201c2015-06-01\u201d, \u201c2015-Q1\u201d, etc.) Since HXL 1.0."
+   },
+   "description": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "Long description for a data record. Since HXL 1.0."
+   },
+   "meta": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "Metadata about a row. Since HXL 1.0."
+   },
+   "status": {
+    "type": "hashtag",
+    "required": false,
+    "meaning": "Project/activity status description (such as \u201cplanned\u201d, \u201cactive\u201d, \u201ccanceled\u201d, or \u201ccomplete\u201d). Since HXL 1.0."
+   }
+  }
+ }
+}

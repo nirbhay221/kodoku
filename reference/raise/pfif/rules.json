@@ -1,0 +1,70 @@
+{
+  "source": "http://zesty.ca/pfif/1.4/",
+  "rules": [
+    {
+      "id": "PFIF-R-001",
+      "section": "4.1",
+      "text": "A person record shall have a non-blank full name and keep its identifying fields within their formats."
+    },
+    {
+      "id": "PFIF-R-002",
+      "section": "2, 4",
+      "text": "Every record shall have a unique id made of a lower-case domain, a slash and a local id."
+    },
+    {
+      "id": "PFIF-R-003",
+      "section": "3.2",
+      "text": "Only the original repository shall change a record; the id never changes; source_date and entry_date are set to now."
+    },
+    {
+      "id": "PFIF-R-004",
+      "section": "3.1",
+      "text": "entry_date shall never decrease as records are added."
+    },
+    {
+      "id": "PFIF-R-005",
+      "section": "3.1",
+      "text": "A client shall be able to fetch all records with entry_date at or after a given UTC time."
+    },
+    {
+      "id": "PFIF-R-006",
+      "section": "3.2",
+      "text": "When an imported record has a known id, the version with the latest source_date shall be kept."
+    },
+    {
+      "id": "PFIF-R-007",
+      "section": "3.3",
+      "text": "After expiry_date only a placeholder with id, expiry_date, source_date and entry_date shall be visible."
+    },
+    {
+      "id": "PFIF-R-008",
+      "section": "3.3",
+      "text": "Expired contents and their notes shall be permanently erased."
+    },
+    {
+      "id": "PFIF-R-009",
+      "section": "3.3",
+      "text": "A user's deletion shall set expiry_date, source_date and entry_date to now."
+    },
+    {
+      "id": "PFIF-R-010",
+      "section": "4.1",
+      "text": "Searches shall cover the identifying fields."
+    },
+    {
+      "id": "PFIF-R-011",
+      "section": "4.2",
+      "text": "A note shall belong to one person and have an author and text."
+    },
+    {
+      "id": "PFIF-R-012",
+      "section": "4.2",
+      "text": "The note with the latest source_date that fills a status field shall give its current value; status is one of five."
+    },
+    {
+      "id": "PFIF-R-013",
+      "section": "4.2",
+      "text": "A note may link the record to another record of the same person."
+    }
+  ]
+}

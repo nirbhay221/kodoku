@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .jar import normalize_repo
+from .proc import run_limited
 
 SHA1_RE = re.compile(r"^[0-9a-f]{40}$")
 
@@ -50,8 +51,16 @@ class Git:
         empty = self.cache_dir / "empty.gitconfig"
         if not empty.exists():
             empty.write_text("", encoding="utf-8")
+        home = self.cache_dir / "no-home"  # no ~/.netrc and no ~/.config/git
+        home.mkdir(exist_ok=True)
+        # Editors export GIT_ASKPASS, which answers with the user's saved login or opens a prompt even when
+        # credential helpers and terminal prompts are off. No inherited git setting is passed on.
+        inherited = {k: v for k, v in os.environ.items()
+                     if not k.upper().startswith(("GIT_", "VSCODE_GIT_")) and k.upper() != "SSH_ASKPASS"}
         self.env = {
-            **os.environ,
+            **inherited,
+            "HOME": str(home.resolve()),
+            "XDG_CONFIG_HOME": str(home.resolve()),
             "GIT_TERMINAL_PROMPT": "0",  # never hang on a password prompt for a missing repo
             "GCM_INTERACTIVE": "never",
             "GIT_CONFIG_GLOBAL": str(empty),  # ignore the user's url rewrites, helpers, hooks
@@ -64,6 +73,7 @@ class Git:
             "-c", "protocol.https.allow=always",
             "-c", f"protocol.file.allow={'always' if allow_file else 'never'}",
             "-c", "credential.helper=",
+            "-c", "core.askPass=",
             "-c", "core.fsmonitor=false",
             "-c", "core.hooksPath=" + str(self.cache_dir / "no-hooks"),
             "-c", "submodule.recurse=false",
@@ -75,10 +85,7 @@ class Git:
     def run(self, args: list[str], cwd: Path | None = None, timeout: int | None = None) -> bytes:
         cmd = self.base + (["-C", str(cwd)] if cwd else []) + args
         try:
-            p = subprocess.run(
-                cmd, env=self.env, stdin=subprocess.DEVNULL, capture_output=True,
-                timeout=timeout or self.timeout, check=False,
-            )
+            p = run_limited(cmd, timeout or self.timeout, env=self.env)
         except subprocess.TimeoutExpired as e:
             raise GitError(f"git {args[0]} timed out after {e.timeout}s") from e
         if p.returncode != 0:
@@ -124,6 +131,12 @@ class Git:
         # Keep the commit reachable so it is never garbage-collected from the cache.
         self.run(["update-ref", f"refs/kodoku/pinned/{sha}", sha], cwd=repo)
         return repo, sha
+
+    def deepen(self, url: str, repo: Path) -> None:
+        """Fetch the full history behind a shallow cached repo (only for `drain --history`)."""
+        if self.run(["rev-parse", "--is-shallow-repository"], cwd=repo).strip() == b"true":
+            self.run(["fetch", "--quiet", "--no-tags", "--unshallow", url, "+refs/heads/*:refs/kodoku/heads/*"],
+                     cwd=repo)
 
     def ls_tree(self, repo: Path, sha: str) -> list[TreeEntry]:
         out = self.run(["ls-tree", "-r", "-z", "--full-tree", "--long", sha], cwd=repo)

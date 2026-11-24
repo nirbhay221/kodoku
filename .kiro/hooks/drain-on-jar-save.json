@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "drain-on-jar-save",
+      "trigger": "PostFileSave",
+      "matcher": "(^|[/\\\\])jar[/\\\\][^/\\\\]+[.]ya?ml$",
+      "action": {
+        "type": "command",
+        "command": "kodoku drain \"{{filePath}}\""
+      }
+    }
+  ]
+}

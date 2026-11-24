@@ -1,0 +1,24 @@
+# Raise, Burn, Fuse, Live, Heartbeat: tasks
+
+- [x] 1. Organ runtime
+  - `organ_runtime.py`: store, contract enforcement, static code checks, signature checks, organ MCP server.
+  - _Requirements: 2.2, 4.1, 4.2_
+- [x] 2. Burn
+  - `burn.py`: subprocess test runs, null implementation, mutants, report.
+  - _Requirements: 3.3, 5.1, 5.2_
+- [x] 3. Raise graph
+  - `raising.py`: plan gate, target briefs, contract checks, three agents, strengthening round, lock.
+  - _Requirements: 1, 2, 3, 4, 5.3, 5.4_
+- [x] 4. Gateway
+  - `fuse.py`: lock check, namespacing, meta-tools, elicitation, audit log. `kodoku gateway`; registered in `.kiro/settings/mcp.json` with `call_tool` left out of auto-approve.
+  - _Requirements: 6_
+- [x] 5. Live
+  - `live.py`: assistant over a real MCP client session; answers must cite tools that were called. `kodoku ask`.
+  - _Requirements: 7_
+- [x] 6. Heartbeat
+  - `heartbeat.py`: beat report, OSV scan of installed packages, CI workflow and Renovate config. `kodoku heartbeat`.
+  - _Requirements: 8_
+- [x] 7. Tests
+  - Scripted end-to-end run from an approved plan: bad contract, vacuous tests and buggy code each bounced; Burn with real subprocesses and mutants; gateway over memory and real stdio; Live; Heartbeat; CLI.
+- [ ] 8. First real raise
+  - Raise the targets of the first real plan after Judge task 11. Review contracts and tests by hand. Needs a go-ahead because it costs money.

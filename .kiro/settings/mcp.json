@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "kodoku": {
+      "command": "kodoku",
+      "args": ["mcp", "--runs", "runs"],
+      "disabled": false,
+      "autoApprove": ["list_runs", "get_dossier", "get_item", "search_items", "get_plan"]
+    },
+    "kodoku-app": {
+      "command": "kodoku",
+      "args": ["gateway", "runs"],
+      "disabled": false,
+      "autoApprove": ["find_tools", "describe_tool", "app_status"]
+    }
+  }
+}

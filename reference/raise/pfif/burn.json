@@ -1,0 +1,21 @@
+{
+  "passed": true,
+  "tests_pass": true,
+  "failing_tests": [],
+  "failure_detail": "",
+  "vacuous_rules": [],
+  "mutation_score": 0.975,
+  "mutants_total": 80,
+  "survivors": [
+    "line 47: 2 -> 3",
+    "line 64: 1 -> 2"
+  ],
+  "threshold": 0.5,
+  "contract_problems": [],
+  "lifecycle_unchecked": [
+    "update_person",
+    "import_person",
+    "search_persons",
+    "expire_records"
+  ]
+}

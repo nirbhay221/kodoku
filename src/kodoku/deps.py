@@ -33,9 +33,13 @@ def is_manifest(path: str) -> bool:
 
 
 def find_scanner(explicit: str | None = None) -> str | None:
-    candidates = [explicit, os.environ.get("KODOKU_OSV_SCANNER")]
+    """An explicit path or command name is used only if it exists; it never falls back to another
+    scanner, so a typo cannot silently swap the tool."""
+    explicit = explicit or os.environ.get("KODOKU_OSV_SCANNER")
+    if explicit:
+        return explicit if Path(explicit).is_file() else shutil.which(explicit)
     root = Path(__file__).resolve().parents[2] / ".tools"
-    candidates += [str(root / "osv-scanner.exe"), str(root / "osv-scanner")]
+    candidates = [str(root / "osv-scanner.exe"), str(root / "osv-scanner")]
     for c in candidates:
         if c and Path(c).is_file():
             return c

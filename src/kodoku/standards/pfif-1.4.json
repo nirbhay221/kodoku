@@ -1,0 +1,208 @@
+{
+ "id": "pfif-1.4",
+ "title": "People Finder Interchange Format 1.4",
+ "status": "current",
+ "source": "http://zesty.ca/pfif/1.4/",
+ "source_sha256": "857fb8bb8be1b93e998843b236bf8b2b6e544d08e95770edde20914acc6d4e58",
+ "note": "",
+ "records": {
+  "person": {
+   "person_record_id": {
+    "type": "record_id",
+    "required": true,
+    "pattern": ".+/.+"
+   },
+   "entry_date": {
+    "type": "time",
+    "required": false,
+    "pattern": "\\d\\d\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z"
+   },
+   "expiry_date": {
+    "type": "time",
+    "required": false,
+    "pattern": "\\d\\d\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z"
+   },
+   "author_name": {
+    "type": "text",
+    "required": false
+   },
+   "author_email": {
+    "type": "email",
+    "required": false,
+    "pattern": ".+@.+"
+   },
+   "author_phone": {
+    "type": "phone",
+    "required": false,
+    "pattern": "[\\-+()\\d ]+"
+   },
+   "source_name": {
+    "type": "text",
+    "required": false
+   },
+   "source_date": {
+    "type": "time",
+    "required": true,
+    "pattern": "\\d\\d\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z"
+   },
+   "source_url": {
+    "type": "url",
+    "required": false
+   },
+   "full_name": {
+    "type": "text",
+    "required": true
+   },
+   "given_name": {
+    "type": "text",
+    "required": false
+   },
+   "family_name": {
+    "type": "text",
+    "required": false
+   },
+   "alternate_names": {
+    "type": "text",
+    "required": false
+   },
+   "description": {
+    "type": "text",
+    "required": false
+   },
+   "sex": {
+    "type": "sex",
+    "required": false,
+    "choices": [
+     "female",
+     "male",
+     "other"
+    ]
+   },
+   "date_of_birth": {
+    "type": "approx_date",
+    "required": false,
+    "pattern": "\\d\\d\\d\\d(-\\d\\d(-\\d\\d)?)?"
+   },
+   "age": {
+    "type": "approx_age",
+    "required": false,
+    "pattern": "\\d+(-\\d+)?"
+   },
+   "home_street": {
+    "type": "text",
+    "required": false
+   },
+   "home_neighborhood": {
+    "type": "text",
+    "required": false
+   },
+   "home_city": {
+    "type": "text",
+    "required": false
+   },
+   "home_state": {
+    "type": "text",
+    "required": false
+   },
+   "home_postal_code": {
+    "type": "text",
+    "required": false
+   },
+   "home_country": {
+    "type": "country_code",
+    "required": false,
+    "pattern": "[A-Z][A-Z]"
+   },
+   "photo_url": {
+    "type": "url",
+    "required": false
+   },
+   "profile_urls": {
+    "type": "text",
+    "required": false
+   }
+  },
+  "note": {
+   "note_record_id": {
+    "type": "record_id",
+    "required": true,
+    "pattern": ".+/.+"
+   },
+   "person_record_id": {
+    "type": "record_id",
+    "required": false,
+    "pattern": ".+/.+"
+   },
+   "linked_person_record_id": {
+    "type": "record_id",
+    "required": false,
+    "pattern": ".+/.+"
+   },
+   "entry_date": {
+    "type": "time",
+    "required": false,
+    "pattern": "\\d\\d\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z"
+   },
+   "author_name": {
+    "type": "text",
+    "required": true
+   },
+   "author_email": {
+    "type": "email",
+    "required": false,
+    "pattern": ".+@.+"
+   },
+   "author_phone": {
+    "type": "phone",
+    "required": false,
+    "pattern": "[\\-+()\\d ]+"
+   },
+   "source_date": {
+    "type": "time",
+    "required": true,
+    "pattern": "\\d\\d\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z"
+   },
+   "author_made_contact": {
+    "type": "boolean",
+    "required": false,
+    "choices": [
+     "true",
+     "false"
+    ]
+   },
+   "status": {
+    "type": "status",
+    "required": false,
+    "choices": [
+     "information_sought",
+     "is_note_author",
+     "believed_alive",
+     "believed_missing",
+     "believed_dead"
+    ]
+   },
+   "email_of_found_person": {
+    "type": "email",
+    "required": false,
+    "pattern": ".+@.+"
+   },
+   "phone_of_found_person": {
+    "type": "phone",
+    "required": false,
+    "pattern": "[\\-+()\\d ]+"
+   },
+   "last_known_location": {
+    "type": "text",
+    "required": false
+   },
+   "text": {
+    "type": "text",
+    "required": true
+   },
+   "photo_url": {
+    "type": "url",
+    "required": false
+   }
+  }
+ }
+}

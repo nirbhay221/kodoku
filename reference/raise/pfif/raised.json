@@ -1,0 +1,10 @@
+{
+  "target": "pfif",
+  "prompt_version": "none: written by hand",
+  "plan_sha256": "hand-raised: no plan",
+  "contract_sha256": "0cba62b8819b6cf310bf9556efa901def6067c88fb3be70609ef3beae137e728",
+  "impl_sha256": "2937742fd1727f9a22eb0af6b32ece72c8a8ae378c52bc4576300abc3690b050",
+  "tests_sha256": "9d56d155a4591dd34218d9cb07073e373b027b0584852203500367387c5ae442",
+  "mutation_score": 0.975,
+  "mcp_protocol": "2026-07-28"
+}

@@ -30,25 +30,125 @@ Kodoku drains the rules and behavior of each organ into specs. It does not copy 
 
 | Stage | What happens |
 |---|---|
-| **Drain** | One assessor agent per dead repo. It parses the code first, then uses a model to pull out rules, data model and workflows. Every rule points back to the file and line it came from and carries a confidence mark. Gaps stay open for a human. The result is a dossier and a Kiro spec. |
+| **Drain** | One assessor agent per dead repo. It parses the code first and reads some facts with no model (this extractor is experimental: partial coverage, known errors, see the pre-AI task list), then uses a model to pull out rules, data model and workflows. Every rule points back to the file and line it came from and carries a confidence mark. Gaps stay open for a human. The result is a dossier and a Kiro spec. |
 | **Judge** | An orchestrator reads every dossier and writes a fusion plan: which organs fuse, which stay separate, which are dropped, one shared data model, where AI helps and where plain rules are better, and what each organ needs to meet today's security and feature baseline. A critic agent challenges every decision. A human approves the plan. |
 | **Raise** | Each surviving organ comes back as a typed API, and from that an MCP server that can do only what its spec allows. |
-| **Burn** | Property-based tests generated from the spec check every raised organ. Where the dead app can still boot in a container, old and new run side by side on the same inputs. Anything that breaks the drained rules is burned and raised again. |
+| **Burn** | Property-based tests generated from the spec check every raised organ, and must fail on an implementation that does nothing and kill most mutants. Anything that breaks the drained rules is burned and raised again. Planned: where the dead app can still boot in a container, old and new run side by side on the same inputs. |
 | **Fuse** | The organs join behind one MCP gateway with a shared data model. Tools load on demand so the model is never handed a pile of look-alike tools. |
 | **Live** | One app with AI on top. Ask once, and it uses every organ to answer. |
 | **Heartbeat** | Revival without upkeep is a short reprieve. Dependency upgrades are proposed continuously, every change is scanned against known vulnerabilities and must pass the Burn tests before it merges, and every organ is re-checked when the MCP spec changes. |
+
+## Architecture
+
+```mermaid
+flowchart TD
+    JAR[/"jar/crisis.yaml<br/>7 dead repos, pinned commits"/]
+
+    subgraph DRAIN["Drain"]
+        D1["fetch at pinned commit<br/>license check, tree-sitter index, OSV scan<br/>no checkout, no code run"]
+        D2["assessor agent per organ<br/>LangGraph Send map-reduce"]
+        D3{"claim verifier<br/>file exists, lines in range,<br/>quote in those lines"}
+        D4[("dossiers<br/>runs/run/")]
+        D1 --> D2 --> D3
+        D3 -- "kept" --> D4
+        D3 -- "rejected, with reason" --> D4
+    end
+
+    subgraph JUDGE["Judge"]
+        J1["orchestrator drafts fusion plan"]
+        J2["critic objects<br/>up to 3 rounds"]
+        J3{"code checks<br/>rule by rule"}
+        J4(["person: kodoku answer<br/>approve, edit, revise, reject"])
+        J5[("approved plan + SHA-256<br/>SQLite checkpoint")]
+        J1 <--> J2
+        J2 --> J3 --> J4 --> J5
+    end
+
+    subgraph RAISE["Raise, one branch per target"]
+        R1["contract writer<br/>tools, JSON schemas, rule IDs"]
+        R2["test writer<br/>sees the spec only"]
+        R3["implementer<br/>sees tests, cannot edit them"]
+        R1 --> R2 --> R3
+    end
+
+    subgraph BURN["Burn, separate process"]
+        B1{"spec tests pass?<br/>pytest + Hypothesis"}
+        B2{"tests fail on a<br/>do-nothing impl?"}
+        B3{"mutation score<br/>at least threshold?"}
+        B4[("raised.json lock<br/>hashes of contract, code, tests")]
+        B1 --> B2 --> B3 --> B4
+    end
+
+    subgraph FUSE["Fuse: one MCP gateway"]
+        F1{"lock still matches?"}
+        F2["find_tools, describe_tool,<br/>call_tool, app_status<br/>target__tool namespaces"]
+        F3(["person confirms changes<br/>MCP elicitation"])
+        F4[("shared store.sqlite<br/>audit.jsonl")]
+        F1 -- "yes" --> F2
+        F2 --> F3 --> F4
+        F2 --> F4
+    end
+
+    subgraph LIVE["Live"]
+        L1["kodoku ask<br/>cites only tools it called"]
+        L2["Kiro, or any MCP client"]
+    end
+
+    subgraph HEART["Heartbeat"]
+        H1["re-check locks and spec tests<br/>MCP version, OSV scan<br/>pinned CI + Renovate"]
+    end
+
+    JAR --> D1
+    D4 --> J1
+    J5 -- "hash must match" --> R1
+    R3 --> B1
+    B1 -- "fail" --> R3
+    B3 -- "weak tests: strengthen round" --> R2
+    B4 --> F1
+    F1 -- "no: refused, with reason" --> X["not served"]
+    L1 --> F2
+    L2 --> F2
+    H1 -. "watches" .-> B4
+    H1 -. "watches" .-> F1
+```
+
+Every arrow into a diamond is a check done by code, not by a model. Ovals are the two places a person decides: the fusion plan, and any change to records.
 
 ## Built with Kiro
 
 - **Specs**: every dossier and the fusion plan are Kiro specs (`.kiro/specs/`).
 - **Steering**: the security and feature baselines live in `.kiro/steering/`, so every agent and every generated line follows them.
-- **Hooks**: dropping a repo into the jar starts its drain.
-- **MCP**: every raised organ is an MCP server.
-- **Property-based testing**: Burn uses Kiro's spec-to-property tests.
+- **Hooks**: saving a jar file under `jar/` runs Drain on it (`.kiro/hooks/drain-on-jar-save.json`).
+- **MCP**: Kiro connects to two Kodoku servers (`.kiro/settings/mcp.json`): dossiers and plans read-only, and the fused app itself.
+- **Property-based testing**: Burn turns every spec rule into Hypothesis property tests, the same idea as Kiro's spec property tests, and adds a mutation score on top.
 
 ## Status
 
-Early. The Drain and Judge specs are written. Nothing to run yet.
+Every stage runs end to end with a scripted model in the tests. No real model has been run on the crisis organs yet.
+
+- **Drain** fetches, license-checks, indexes and scans every organ without checking it out or running it. Then one assessor agent per organ, orchestrated as a LangGraph map-reduce, reports what the organ did. Code re-checks every claim at the pinned commit: the file must exist, the line range must be inside it, and the quoted snippet must be in those lines. Claims that fail are kept under `rejected` with the reason. Confidence is computed from what was cited, never taken from the model.
+- **Judge** drafts a fusion plan, a separate critic argues with it for up to three rounds, and code checks it rule by rule. Then it waits for a person: a LangGraph `interrupt()` checkpointed to SQLite. Approval stores a hash of the plan, so a plan changed after approval cannot reach Raise.
+- **Raise** gives every target of the approved plan three agents with separate views: a contract writer, a test writer that never sees the code, and an implementer that cannot change the tests.
+- **Burn** runs the spec tests in a separate process, refuses tests that pass against an implementation that does nothing, and requires a mutation score. With no written test at all it also fuzzes every tool from its own schema and checks that what was created can be read back and what was deleted is gone. Only what passes gets a lock.
+- **Reference organ**: `reference/raise/pfif` is a PFIF 1.4 organ written by hand from the spec. It passes the same gates as a raised one (mutation 78 of 80) and is the bar a raised organ has to meet.
+- **Fuse** serves every locked target behind one MCP gateway: tools found on demand, namespaced per target, and any change to records confirmed by a person first. Each organ runs in its own worker process with no secrets, a time limit per call and, on Windows, a job object capping memory and processes. Store access goes through the gateway. Still open: on Windows the worker can reach the user's files; a Docker backend is planned.
+- **Live** answers a coordinator's question through the gateway, and cannot cite a tool it did not call.
+- **Heartbeat** re-checks locks, spec tests and the MCP version, scans dependencies, and can add a pinned CI workflow and Renovate config.
+
+```
+pip install -e ".[test]"
+kodoku drain jar/crisis.yaml                    # deterministic stages, no model
+kodoku drain jar/crisis.yaml --history          # plus full git history for history facts
+kodoku drain jar/crisis.yaml --assess           # plus assessors (Claude via the Anthropic API or Bedrock)
+kodoku judge runs/<run>                         # draft, critic rounds, then waits for you
+kodoku answer runs/<run> --by "Your Name" --approve
+kodoku raise runs/<run>                         # contract, spec tests and code per target; Burn gates each one
+kodoku ask runs "Who is still unaccounted for in sector 4?"
+kodoku gateway runs                             # the fused app over MCP (stdio), also wired into Kiro
+kodoku heartbeat runs                           # no model, no cost
+kodoku mcp --runs runs                          # dossiers and plans, read-only
+pytest                                          # scripted models; no network calls except one marked test
+```
 
 ## License
 

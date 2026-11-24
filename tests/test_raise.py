@@ -1,0 +1,571 @@
+"""Raise, Burn, Fuse, Live and Heartbeat, end to end with a scripted model (no network, no cost)."""
+
+import copy
+import json
+import re
+import shutil
+
+import anyio
+import pytest
+import yaml
+
+from kodoku import raising
+from kodoku.burn import burn, mutants, null_impl, rule_of_test, check_tests
+from kodoku.fuse import Gateway, open_app, serve_gateway
+from kodoku.heartbeat import PINS, beat, write_ci
+from kodoku.judge import answer_judge, run_judge
+from kodoku.live import ask
+from kodoku.llm import ScriptedModel, tool_turn
+from kodoku.organ_runtime import (
+    ALLOWED_IMPORTS, Organ, Rejected, Store, code_problems, load_impl, signature_problems,
+)
+from kodoku.raising import RaiseError, check_contract, run_raise, target_brief, verify_lock
+
+from test_judge import BASELINE_MD, DOSSIERS, _write_json, judge_script
+
+# --- the "people" target: finder and hospital fused ----------------------------------------
+
+NAME = {"type": "string", "minLength": 1, "maxLength": 200}
+CONTRACT = {
+    "tools": [
+        {"name": "admit_patient", "description": "Record a hospital admission: name and ward.", "read_only": False,
+         "needs_confirmation": True, "rules": ["HOSPITAL-R-001"],
+         "input_schema": {"type": "object", "properties": {"name": NAME, "ward": {"type": "string", "minLength": 1, "maxLength": 40}},
+                          "required": ["name", "ward"], "additionalProperties": False},
+         "output_schema": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}},
+        {"name": "report_missing", "description": "Report a missing person; merges with a matching record.",
+         "read_only": False, "needs_confirmation": True, "rules": ["FINDER-R-001"],
+         "input_schema": {"type": "object", "properties": {"name": NAME}, "required": ["name"], "additionalProperties": False},
+         "output_schema": {"type": "object", "properties": {"id": {"type": "string"}, "merged": {"type": "boolean"}},
+                           "required": ["id", "merged"]}},
+        {"name": "find_person", "description": "Find people whose name contains the text.", "read_only": True,
+         "needs_confirmation": False, "rules": [],
+         "input_schema": {"type": "object", "properties": {"name": NAME}, "required": ["name"], "additionalProperties": False},
+         "output_schema": {"type": "object", "properties": {"people": {"type": "array"}}, "required": ["people"]}},
+    ],
+    "baseline": [{"baseline_rule": "BL-01", "how": "the gateway sits behind OIDC sign-in"},
+                 {"baseline_rule": "BL-02", "how": "the store file lives on an encrypted volume"}],
+}
+
+IMPL = '''"""People: missing-person reports and hospital admissions, fused."""
+
+
+def _key(name):
+    return " ".join(name.split()).casefold()
+
+
+def admit_patient(store, *, name, ward):
+    name = name.strip()
+    if not name:
+        raise ValueError("name must not be blank")
+    return {"id": store.put("Person", {"name": name, "ward": ward.strip(), "admitted": True})}
+
+
+def report_missing(store, *, name):
+    for p in store.all("Person"):
+        if _key(p["name"]) == _key(name):
+            return {"id": p["id"], "merged": True}
+    return {"id": store.put("Person", {"name": name.strip(), "ward": None, "admitted": False}), "merged": False}
+
+
+def find_person(store, *, name):
+    k = _key(name)
+    return {"people": [{"id": p["id"], "name": p["name"], "ward": p["ward"]} for p in store.all("Person") if k in _key(p["name"])]}
+'''
+
+BUGGY_IMPL = IMPL.replace('return {"id": p["id"], "merged": True}', 'pass')
+
+TESTS = '''import pytest
+from hypothesis import given, strategies as st
+
+from harness import Rejected, new_organ
+
+names = st.text(st.characters(categories=["L"]), min_size=1, max_size=20)
+
+
+@given(names, names)
+def test_hospital_r_001_admission_keeps_name_and_ward(name, ward):
+    organ = new_organ()
+    pid = organ.call("admit_patient", name=name, ward=ward)["id"]
+    assert {"id": pid, "name": name, "ward": ward} in organ.call("find_person", name=name)["people"]
+
+
+@given(st.text(" ", min_size=1, max_size=5))
+def test_hospital_r_001_blank_name_is_refused(blank):
+    with pytest.raises(Rejected):
+        new_organ().call("admit_patient", name=blank, ward="A")
+
+
+@given(names, names)
+def test_finder_r_001_report_matching_admission_merges(name, ward):
+    organ = new_organ()
+    pid = organ.call("admit_patient", name=name, ward=ward)["id"]
+    assert organ.call("report_missing", name=name) == {"id": pid, "merged": True}
+    assert len(organ.call("find_person", name=name)["people"]) == 1
+
+
+@given(names, names)
+def test_finder_r_001_report_without_match_is_new(a, b):
+    organ = new_organ()
+    pid = organ.call("admit_patient", name=a, ward="A")["id"]
+    r = organ.call("report_missing", name=b)
+    assert r["merged"] == (a.casefold() == b.casefold())
+    assert (r["id"] == pid) == r["merged"]
+'''
+
+VACUOUS_TESTS = TESTS.split("@given(names, names)\ndef test_hospital_r_001")[0] + '''@given(names)
+def test_hospital_r_001_runs(name):
+    organ = new_organ()
+    assert organ is not None
+''' + "@given(names, names)\ndef test_finder_r_001" + TESTS.split("@given(names, names)\ndef test_finder_r_001", 1)[1]
+
+
+def contract_missing_a_rule():
+    c = copy.deepcopy(CONTRACT)
+    c["tools"] = c["tools"][1:]
+    c["tools"][0]["needs_confirmation"] = False
+    return c
+
+
+def raise_script():
+    return ScriptedModel([
+        tool_turn(("submit_contract", contract_missing_a_rule())),
+        tool_turn(("submit_contract", CONTRACT)),
+        tool_turn(("submit_tests", {"source": VACUOUS_TESTS})),
+        tool_turn(("submit_tests", {"source": TESTS})),
+        tool_turn(("submit_implementation", {"source": BUGGY_IMPL})),
+        tool_turn(("submit_implementation", {"source": IMPL})),
+    ])
+
+
+def approved_run(root):
+    r = root / "runs" / "20261121T000000Z"
+    r.mkdir(parents=True)
+    for organ, d in DOSSIERS.items():
+        (r / organ).mkdir()
+        _write_json(r / organ / "dossier.json", d)
+    _write_json(r / "run.json", {"run_id": r.name, "field": "crisis-test",
+                                 "organs": [{"id": o, "status": d["status"]} for o, d in DOSSIERS.items()]})
+    (root / "security.md").write_text(BASELINE_MD, encoding="utf-8")
+    run_judge(r, judge_script(), root / "security.md")
+    assert answer_judge(r, {"action": "approve", "by": "Coordinator A"})["status"] == "approved"
+    return r
+
+
+@pytest.fixture(scope="module")
+def raised(tmp_path_factory):
+    root = tmp_path_factory.mktemp("raise")
+    run = approved_run(root)
+    model = raise_script()
+    res = run_raise(run, model, mutant_limit=6, threshold=0.5)
+    return run, model, res
+
+
+@pytest.fixture
+def run_copy(raised, tmp_path):
+    dst = tmp_path / "run"
+    shutil.copytree(raised[0], dst, ignore=shutil.ignore_patterns("live", "heartbeat"))
+    return dst
+
+
+# --- runtime ----------------------------------------------------------------------------------
+
+def test_store_roundtrip_and_find():
+    s = Store()
+    a = s.put("Person", {"name": "Ana"})
+    s.put("Person", {"name": "Bo", "id": "b"})
+    assert s.get("Person", a)["name"] == "Ana" and s.get("Person", "missing") is None
+    assert [p["id"] for p in s.find("Person", name="Bo")] == ["b"]
+    assert s.delete("Person", "b") and not s.delete("Person", "b")
+    with pytest.raises(TypeError):
+        s.put("", {})
+
+
+@pytest.mark.parametrize("src, needle", [
+    ("import os", "import os is not allowed"),
+    ("from subprocess import run", "from subprocess import is not allowed"),
+    ("from . import x", "from None import is not allowed"),
+    ("x = eval('1')", "eval is not allowed"),
+    ("x = open('f')", "open is not allowed"),
+    ("x = ().__class__", "dunder attribute __class__"),
+    ("def f(store):\n    return store._db.execute(1)", "private attribute _db"),
+    ("def f(:\n", "syntax error"),
+    # ways around the attribute checks; each one reached the raw connection or module globals before
+    ("def f(store):\n    return getattr(store, '_db')", "getattr is not allowed"),
+    ("def f(store):\n    return '{0.__class__}'.format(store)", ".format is not allowed"),
+    ("def f(store):\n    return str.format_map('{x.__class__}', {'x': store})", ".format_map is not allowed"),
+    ("def f(store):\n    return __builtins__", "dunder name __builtins__"),
+    ("import typing\ndef f(store):\n    return typing.get_type_hints(f)", ".get_type_hints is not allowed"),
+    ("from typing import get_type_hints", "import of get_type_hints is not allowed"),
+    ("from string import Formatter", "import of Formatter is not allowed"),
+    ("from json import *", "import of * is not allowed"),
+    ("def f(store):\n    return type(store).mro()", "type is not allowed"),
+])
+def test_code_problems(src, needle):
+    assert any(needle in p for p in code_problems(src, ALLOWED_IMPORTS))
+
+
+def test_code_problems_accept_clean_code():
+    assert code_problems(IMPL, ALLOWED_IMPORTS) == []
+    assert code_problems("def f(store, *, name):\n    return {'msg': f'hello {name}'}", ALLOWED_IMPORTS) == []
+
+
+def test_signature_problems():
+    c = {"tools": CONTRACT["tools"]}
+    assert signature_problems(IMPL, c) == []
+    bad = IMPL.replace("def find_person(store, *, name)", "def find_person(store, name)")
+    assert any("keyword-only parameter name is missing" in p for p in signature_problems(bad, c))
+    assert any("only positional parameter" in p for p in signature_problems(bad, c))
+    gone = IMPL.replace("def find_person", "def find_people")
+    assert "missing function find_person" in signature_problems(gone, c)
+
+
+def test_organ_enforces_the_contract(tmp_path):
+    (tmp_path / "impl.py").write_text(IMPL, encoding="utf-8")
+    o = Organ({"tools": CONTRACT["tools"]}, load_impl(tmp_path / "impl.py"))
+    with pytest.raises(Rejected, match="invalid arguments"):
+        o.call("admit_patient", name="A")
+    with pytest.raises(Rejected, match="invalid arguments"):
+        o.call("admit_patient", name="A", ward="B", extra=1)
+    with pytest.raises(Rejected, match="blank"):
+        o.call("admit_patient", name="  ", ward="B")
+    with pytest.raises(Rejected, match="unknown tool"):
+        o.call("nope")
+    (tmp_path / "bad.py").write_text(IMPL.replace('return {"id": store.put', 'return {"idx": store.put'), encoding="utf-8")
+    o2 = Organ({"tools": CONTRACT["tools"]}, load_impl(tmp_path / "bad.py"))
+    with pytest.raises(RuntimeError, match="broke its output schema"):
+        o2.call("admit_patient", name="A", ward="B")
+
+
+# --- Burn -------------------------------------------------------------------------------------
+
+def test_rule_of_test_names():
+    assert rule_of_test("test_finder_r_001_x") == "FINDER-R-001"
+    assert rule_of_test("test_finder_r_001") == "FINDER-R-001"
+    assert rule_of_test("test_something") is None
+
+
+def test_test_problems():
+    rules = ["FINDER-R-001", "HOSPITAL-R-001"]
+    assert check_tests(TESTS, rules) == []
+    assert "rule OTHER-R-001 has no test" in check_tests(TESTS, rules + ["OTHER-R-001"])
+    assert any("is not a rule" in p for p in check_tests(TESTS, ["FINDER-R-001"]))
+    no_given = TESTS.replace("@given(st.text(\" \", min_size=1, max_size=5))\n", "").replace(
+        "@given(names, names)\ndef test_hospital", "def test_hospital")
+    assert any("HOSPITAL-R-001 has no property-based test" in p for p in check_tests(no_given, rules))
+    assert any("names must start" in p for p in check_tests(TESTS + "\n\ndef test_misc():\n    pass\n", rules))
+    assert any("import os" in p for p in check_tests("import os\n" + TESTS, rules))
+    assert any("use `from harness import" in p for p in check_tests("import harness\n" + TESTS, rules))
+    assert any("not Organ" in p for p in check_tests("from harness import Organ\n" + TESTS, rules))
+
+
+def test_mutants_spread_over_every_site():
+    labels = [l for l, _ in mutants(IMPL, 50)]
+    assert {"line 10: not removed", "line 17: Eq -> NotEq", "line 24: In -> NotIn"} <= set(labels)
+    assert len(labels) > 10
+    assert mutants(IMPL, 0) == [] and len(mutants(IMPL, 2)) == 2
+    assert mutants("x = 'a'", 5) == []
+
+
+def test_null_impl_has_every_tool():
+    src = null_impl({"tools": CONTRACT["tools"]})
+    assert all(f"def {t['name']}(store, **kwargs)" in src for t in CONTRACT["tools"])
+
+
+# --- Raise ------------------------------------------------------------------------------------
+
+def people_brief(run):
+    plan = json.loads((run / "judge" / "plan.json").read_text(encoding="utf-8"))
+    from kodoku.judge import load_run
+    _, dossiers = load_run(run)
+    return target_brief(plan, dossiers, "people", ["finder", "hospital"])
+
+
+def test_target_brief_drops_lost_rules(raised):
+    b = people_brief(raised[0])
+    assert [r["id"] for r in b["rules"]] == ["FINDER-R-001", "HOSPITAL-R-001"]  # FINDER-R-002 was lost
+    assert [g["baseline_rule"] for g in b["baseline_gaps"]] == ["BL-01", "BL-02"]
+    assert [e["name"] for e in b["entities"]] == ["Person"]
+
+
+@pytest.mark.parametrize("change, expected", [
+    (lambda c: c["tools"].pop(0), "rule HOSPITAL-R-001 is not served by any tool"),
+    (lambda c: c["tools"].append(copy.deepcopy(c["tools"][0])), "tool admit_patient is defined twice"),
+    (lambda c: c["tools"][0].update(needs_confirmation=False), "so needs_confirmation must be true"),
+    (lambda c: c["tools"][2].update(needs_confirmation=True), "a read-only tool does not need confirmation"),
+    (lambda c: c["tools"][0]["rules"].append("FINDER-R-002"), "FINDER-R-002 is not a rule of target people"),
+    (lambda c: c["tools"][0]["input_schema"].pop("additionalProperties"), "additionalProperties to false"),
+    (lambda c: c["tools"][0]["input_schema"].update(type="array"), "input_schema must have type object"),
+    (lambda c: c["tools"][0]["output_schema"].update(type=5), "output_schema is not a valid JSON Schema"),
+    (lambda c: c["tools"][0]["input_schema"]["properties"].update({"class": NAME}), "'class' must be a lower-case identifier"),
+    (lambda c: c["tools"][0]["input_schema"]["required"].append("age"), "required input 'age' is not a property"),
+    (lambda c: c["tools"][0].update(name="store"), "the name is reserved"),
+    (lambda c: c["tools"][0]["input_schema"]["properties"].update({"type": NAME}), "'type' would shadow a name"),
+    (lambda c: c["baseline"].pop(), "baseline gap BL-02 must be answered exactly once"),
+    (lambda c: c["baseline"].append({"baseline_rule": "BL-09", "how": "x"}), "BL-09 is not a baseline gap"),
+])
+def test_check_contract_catches(raised, change, expected):
+    c = copy.deepcopy(CONTRACT)
+    change(c)
+    assert any(expected in e for e in check_contract(c, people_brief(raised[0]))), check_contract(c, people_brief(raised[0]))
+
+
+def test_good_contract_passes(raised):
+    assert check_contract(CONTRACT, people_brief(raised[0])) == []
+
+
+def test_raise_end_to_end(raised):
+    run, model, res = raised
+    assert res == [{"target": "people", "passed": True, "reason": "", "mutation_score": 4 / 6}]
+    # real gaps in the scripted tests: nothing asserts case-insensitive merging or the admitted flag
+    assert json.loads((run / "raise" / "people" / "burn.json").read_text(encoding="utf-8"))["survivors"] == [
+        "line 5: .casefold() removed", "line 12: True -> False"]
+    msgs = [json.dumps(c["messages"][-1]["content"]) for c in model.calls]
+    assert "rule HOSPITAL-R-001 is not served by any tool" in msgs[1]
+    assert "every test of HOSPITAL-R-001 passes against an implementation that does nothing" in msgs[3]
+    assert "test_finder_r_001_report_matching_admission_merges" in msgs[5]
+    # the test writer never saw an implementation, the implementer never got a way to edit tests
+    tests_call = model.calls[2]
+    assert "def admit_patient" not in json.dumps(tests_call["messages"])
+    assert [t["name"] for t in model.calls[4]["tools"]] == ["submit_implementation"]
+    d = run / "raise" / "people"
+    lock = json.loads((d / "raised.json").read_text(encoding="utf-8"))
+    assert lock["plan_sha256"] and lock["mcp_protocol"] and not (d / "failure.txt").exists()
+    assert json.loads((d / "burn.json").read_text(encoding="utf-8"))["passed"] is True
+
+
+def test_raise_refuses_unapproved_or_unknown(tmp_path, raised):
+    with pytest.raises(RaiseError, match="run the Judge first"):
+        run_raise(tmp_path, ScriptedModel([]))
+    with pytest.raises(RaiseError, match="not targets of the plan"):
+        run_raise(raised[0], ScriptedModel([]), only=["nobody"])
+
+
+def test_raise_never_overwrites_without_restart(run_copy):
+    with pytest.raises(RaiseError, match="already raised"):
+        run_raise(run_copy, ScriptedModel([]))
+    assert (run_copy / "raise" / "people" / "raised.json").exists()
+
+
+def test_raise_refuses_tampered_plan(run_copy):
+    p = run_copy / "judge" / "plan.json"
+    plan = json.loads(p.read_text(encoding="utf-8"))
+    plan["organs"][2]["reason"] = "edited later"
+    p.write_text(json.dumps(plan), encoding="utf-8")
+    with pytest.raises(RaiseError, match="changed after it was approved"):
+        run_raise(run_copy, ScriptedModel([]))
+
+
+def test_failed_agent_leaves_no_lock(run_copy):
+    res = run_raise(run_copy, ScriptedModel([tool_turn(("submit_contract", contract_missing_a_rule()))]),
+                    mutant_limit=2, restart=True)
+    assert res[0]["passed"] is False and "contract writer" in res[0]["reason"]
+    assert not (run_copy / "raise" / "people" / "raised.json").exists()
+    assert (run_copy / "raise" / "people" / "failure.txt").exists()
+
+
+def test_low_mutation_score_gets_one_strengthening_round(run_copy, monkeypatch):
+    shutil.rmtree(run_copy / "raise")
+    reports = iter([
+        {"passed": False, "tests_pass": True, "failing_tests": [], "failure_detail": "", "vacuous_rules": [],
+         "mutation_score": 0.2, "mutants_total": 5, "survivors": ["line 9: Eq -> NotEq"], "threshold": 0.5},
+        {"passed": True, "tests_pass": True, "failing_tests": [], "failure_detail": "", "vacuous_rules": [],
+         "mutation_score": 0.8, "mutants_total": 5, "survivors": ["x"], "threshold": 0.5},
+    ])
+
+    class Rep:
+        def __init__(self, d):
+            self.d = d
+            self.passed = d["passed"]
+            self.mutation_score = d["mutation_score"]
+
+        def as_dict(self):
+            return self.d
+
+    monkeypatch.setattr(raising, "burn", lambda *a, **k: Rep(next(reports)))
+    model = ScriptedModel([
+        tool_turn(("submit_contract", CONTRACT)),
+        tool_turn(("submit_tests", {"source": TESTS})),
+        tool_turn(("submit_implementation", {"source": IMPL})),
+        tool_turn(("submit_tests", {"source": TESTS})),   # strengthened (same tests still pass: no new impl needed)
+    ])
+    res = run_raise(run_copy, model)
+    assert res[0]["passed"] and res[0]["mutation_score"] == 0.8
+    assert "line 9: Eq -> NotEq" in json.dumps(model.calls[3]["messages"])
+    assert len(model.calls) == 4
+
+
+# --- Fuse -------------------------------------------------------------------------------------
+
+def call(server, name, args, accept=None):
+    import mcp_types as t
+    from mcp import Client
+
+    async def cb(ctx, params):
+        return t.ElicitResult(action="accept", content={"ok": True}) if accept else t.ElicitResult(action="decline")
+
+    async def go():
+        kw = {} if accept is None else {"elicitation_callback": cb}
+        async with Client(server, **kw) as c:
+            return await c.call_tool(name, args)
+    return anyio.run(go)
+
+
+def flatten(exc):
+    if isinstance(exc, BaseExceptionGroup):
+        return [m for sub in exc.exceptions for m in flatten(sub)]
+    return [str(exc)]
+
+
+def test_gateway_finds_describes_and_confirms(run_copy):
+    gw = open_app(run_copy)
+    assert sorted(gw.organs) == ["people"] and gw.refused == {}
+    s = serve_gateway(gw)
+    found = call(s, "find_tools", {"query": "admit a patient to a ward"}).structured_content["tools"]
+    assert found[0]["name"] == "people__admit_patient" and found[0]["needs_confirmation"]
+    d = call(s, "describe_tool", {"name": "people__admit_patient"}).structured_content
+    assert d["rules"] == ["HOSPITAL-R-001"] and d["input_schema"]["required"] == ["name", "ward"]
+
+    r = call(s, "call_tool", {"name": "people__admit_patient", "arguments": {"name": "Ana", "ward": "B2"}}, accept=False)
+    assert r.is_error and "nothing was changed" in r.content[0].text
+    assert gw.store.all("Person") == []
+    with pytest.raises(BaseException) as e:  # a client that cannot ask is refused: fail closed
+        call(s, "call_tool", {"name": "people__admit_patient", "arguments": {"name": "Ana", "ward": "B2"}})
+    assert "Elicitation not supported" in " ".join(flatten(e.value))
+    assert gw.store.all("Person") == []
+    r = call(s, "call_tool", {"name": "people__admit_patient", "arguments": {"name": "Ana", "ward": "B2"}}, accept=True)
+    assert not r.is_error and r.structured_content["id"]
+    r = call(s, "call_tool", {"name": "people__find_person", "arguments": {"name": "ana"}})
+    assert r.structured_content["people"][0]["ward"] == "B2"
+
+    for name, args, needle in [
+        ("call_tool", {"name": "people__nope", "arguments": {}}, "no tool"),
+        ("call_tool", {"name": "nobody__find_person", "arguments": {}}, "no tool"),
+        ("call_tool", {"name": "people__find_person", "arguments": {"name": ""}}, "invalid arguments"),
+        ("call_tool", {"name": "people__find_person"}, "invalid arguments"),
+        ("hack", {}, "unknown tool"),
+    ]:
+        r = call(s, name, args)
+        assert r.is_error and needle in r.content[0].text, (name, args)
+    lines = [json.loads(l) for l in (run_copy / "live" / "audit.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [l["outcome"] for l in lines] == ["declined", "ok", "ok", "refused"]
+    assert all("Ana" not in json.dumps(l) for l in lines)  # argument values are never logged
+
+
+def test_gateway_refuses_changed_code(run_copy):
+    impl = run_copy / "raise" / "people" / "impl.py"
+    impl.write_text(impl.read_text(encoding="utf-8") + "\n# edited after Burn\n", encoding="utf-8")
+    gw = open_app(run_copy)
+    assert gw.organs == {} and "impl changed after it passed Burn" in gw.refused["people"]
+    (run_copy / "raise" / "people" / "raised.json").unlink()
+    assert "did not pass Burn" in open_app(run_copy).refused["people"]
+    with pytest.raises(FileNotFoundError):
+        Gateway(run_copy / "nothing", Store())
+
+
+# --- Live -------------------------------------------------------------------------------------
+
+def test_live_answers_through_the_gateway_and_cannot_cite_unread_tools(run_copy):
+    gw = open_app(run_copy)
+    asked = []
+    model = ScriptedModel([
+        tool_turn(("find_tools", {"query": "admit patient"})),
+        tool_turn(("call_tool", {"name": "people__admit_patient", "arguments": {"name": "Ana", "ward": "B2"}})),
+        tool_turn(("call_tool", {"name": "people__find_person", "arguments": {"name": "Ana"}})),
+        tool_turn(("submit_answer", {"answer": "Ana is in ward B2.", "used_tools": ["people__report_missing"]})),
+        tool_turn(("submit_answer", {"answer": "Ana is in ward B2.", "used_tools": ["people__find_person"]})),
+    ])
+    res = ask(gw, model, "Admit Ana to B2, then tell me where she is.", lambda m: asked.append(m) or True)
+    assert res.outcome == "answered" and res.answer == "Ana is in ward B2."
+    assert len(asked) == 1 and "people__admit_patient" in asked[0]
+    assert "'people__report_missing' was not called successfully" in json.dumps(model.calls[4]["messages"][-1])
+
+
+def test_live_declined_change_changes_nothing(run_copy):
+    gw = open_app(run_copy)
+    model = ScriptedModel([
+        tool_turn(("call_tool", {"name": "people__admit_patient", "arguments": {"name": "Bo", "ward": "C"}})),
+        tool_turn(("submit_answer", {"answer": "The coordinator declined; nothing changed.", "used_tools": []})),
+    ])
+    res = ask(gw, model, "Admit Bo to C.", lambda m: False)
+    assert res.outcome == "answered" and gw.store.all("Person") == []
+    assert "not confirmed" in json.dumps(model.calls[1]["messages"][-1])
+
+
+# --- Heartbeat --------------------------------------------------------------------------------
+
+def test_heartbeat_alive_then_sick(run_copy):
+    rep = beat(run_copy, scanner=None)
+    assert rep["targets"] == [{"target": "people", "ok": True, "problems": []}]
+    assert rep["environment"]["outcome"] == "not-run" and rep["ok"] is False  # no scanner is not a pass
+    assert len(list((run_copy / "heartbeat").glob("*.json"))) == 1
+
+    lock = run_copy / "raise" / "people" / "raised.json"
+    data = json.loads(lock.read_text(encoding="utf-8"))
+    data["mcp_protocol"] = "2024-11-05"
+    lock.write_text(json.dumps(data), encoding="utf-8")
+    assert "raised under MCP 2024-11-05" in beat(run_copy, None)["targets"][0]["problems"][0]
+
+    t = run_copy / "raise" / "people" / "test_organ.py"
+    t.write_text(t.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    assert "tests changed after it passed Burn" in beat(run_copy, None)["targets"][0]["problems"][0]
+
+
+def test_heartbeat_ci_pins_every_action(tmp_path):
+    wf, ren = write_ci(tmp_path, "app/run")
+    doc = yaml.safe_load(wf.read_text(encoding="utf-8"))
+    uses = [s["uses"] for s in doc["jobs"]["beat"]["steps"] if "uses" in s] + [doc["jobs"]["osv"]["uses"]]
+    assert len(uses) == 3 and all(re.search(r"@[0-9a-f]{40}$", u) for u in uses)
+    assert doc["permissions"] == {"contents": "read"}
+    assert all(re.fullmatch(r"[0-9a-f]{40}", sha) for sha, _ in PINS.values())
+    assert "helpers:pinGitHubActionDigests" in json.loads(ren.read_text(encoding="utf-8"))["extends"]
+
+
+# --- command line -----------------------------------------------------------------------------
+
+def test_gateway_over_real_stdio(run_copy):
+    import sys
+    from mcp import Client, StdioServerParameters
+
+    params = StdioServerParameters(command=sys.executable, args=["-m", "kodoku.cli", "gateway", str(run_copy)])
+
+    async def go():
+        async with Client(params) as c:
+            names = [t.name for t in (await c.list_tools()).tools]
+            status = await c.call_tool("app_status", {})
+            return names, status
+    names, status = anyio.run(go)
+    assert names == ["find_tools", "describe_tool", "call_tool", "app_status"]
+    assert status.structured_content == {"served": ["people"], "refused": {}, "audit": "ok"}
+
+
+def test_cli_new_commands(run_copy, tmp_path, capsys):
+    from kodoku.cli import main
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert main(["raise", str(empty)]) == 2
+    assert "run the Judge first" in capsys.readouterr().err
+    assert main(["gateway", str(empty)]) == 2
+    assert main(["ask", str(empty), "who is missing?"]) == 2
+    assert main(["heartbeat", str(empty), "--no-scan"]) == 2
+    assert main(["heartbeat", str(run_copy), "--osv-scanner", str(tmp_path / "missing.exe")]) == 2
+    capsys.readouterr()
+    assert main(["heartbeat", str(run_copy), "--no-scan", "--write-ci", str(tmp_path / "repo")]) == 0
+    out = capsys.readouterr().out
+    assert "people" in out and "alive" in out and "heartbeat.yml" in out
+
+
+def test_cli_ask_with_nothing_served(run_copy, capsys):
+    from kodoku.cli import main
+    (run_copy / "raise" / "people" / "raised.json").unlink()
+    assert main(["ask", str(run_copy), "who is missing?"]) == 2
+    assert "nothing to ask" in capsys.readouterr().err
+
+
+def test_runs_folder_resolves_to_newest_raised_run(run_copy, tmp_path):
+    from kodoku.cli import _resolve_run
+    root = run_copy.parent
+    (root / "20990101T000000Z").mkdir()  # newer, but has no run.json: ignored
+    assert _resolve_run(str(root)) == run_copy
+    assert _resolve_run(str(run_copy)) == run_copy
+    assert _resolve_run(str(tmp_path / "nope")) == tmp_path / "nope"

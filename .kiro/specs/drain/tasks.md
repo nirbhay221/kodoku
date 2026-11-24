@@ -4,7 +4,7 @@
   - Python 3.12 package `kodoku`, `pyproject.toml`, test setup with pytest and Hypothesis.
   - _Requirements: 7_
 - [x] 2. Schemas
-  - `src/kodoku/schemas/jar.schema.json` and `src/kodoku/schemas/dossier.schema.json`.
+  - `src/kodoku/schemas/jar.schema.json` and `src/kodoku/schemas/dossier.schema.json`, including assessor items with IDs, rejected claims and assessor metadata.
   - _Requirements: 1.1, 7.1_
 - [x] 3. Jar loader
   - Validate, clone into bare repos without checkout, pin SHA, read license, mark unreachable organs.
@@ -12,32 +12,29 @@
   - _Requirements: 1.1 to 1.4_
 - [ ] 4. Index builder
   - [x] tree-sitter for Python, PHP, Java, JavaScript, Ruby: classes, functions, methods with line ranges. Unsupported, binary, vendored, minified, oversized and excluded files listed with a reason.
-  - [ ] Routes, database tables (SQL and migrations) and message handlers.
+  - [ ] Routes, database tables (SQL and migrations) and message handlers as their own index entries. Today the assessor finds them through `search_code` and `file_outline` on config and SQL files.
   - _Requirements: 3.1, 3.3_
 - [x] 5. Dependency scan
-  - Manifests copied into a numbered sandbox, OSV-Scanner v2.7.0 with resolution and call analysis off, findings mapped back to organ paths.
+  - Manifests copied into a numbered sandbox, OSV-Scanner v2.7.0 with resolution and call analysis off, findings mapped back to organ paths. An explicit scanner path never falls back to another scanner.
   - _Requirements: 6.1, 6.2_
-- [ ] 6. Assessor agent
-  - Tools `search_index`, `read_excerpt`, `list_tests`, `read_docs`. Prompts for rules, entities, workflows, interfaces, code security, obsolete parts, open questions.
+- [x] 6. Assessor agent
+  - Read-only tools `list_files`, `file_outline`, `search_code`, `find_symbol`, `read_excerpt` over git objects. One submit tool with a strict findings schema. Repair round for failed claims, once. Model output cached by organ, commit, backend, settings and prompt hash.
   - _Requirements: 3.2, 4.1 to 4.4, 5.1 to 5.3, 6.3, 6.4_
-- [ ] 7. Citation verifier
-  - [x] Checker for file + line range at the pinned commit; rejects symlinks, submodules, missing files and bad ranges.
-  - [ ] Wire it to reject assessor rules.
+- [x] 7. Citation verifier
+  - Every source needs a real file, a range inside it (at most 300 lines) and a quote found in those lines. Rules must be in EARS form. Evidence and confidence are computed from cited file kinds. Failed claims are kept under `rejected` with reasons and round.
   - _Requirements: 4.5_
-- [ ] 8. Parallel runner
-  - [x] One worker per organ, partial dossiers on failure, a run never overwrites an earlier run.
-  - [ ] Per-organ time budget for the assessor.
+- [x] 8. Parallel runner
+  - LangGraph map-reduce: one `Send` per organ, organ subgraph (inventory, assess, write), `max_concurrency` from `--workers`. Per-organ budget of turns and minutes. Failures become `incomplete` dossiers; a run never overwrites an earlier run.
   - _Requirements: 2.1 to 2.3_
-- [ ] 9. Renderers
-  - [x] Dossier Markdown.
-  - [ ] Kiro requirements per organ (needs assessor rules).
+- [x] 9. Renderers
+  - Dossier Markdown and Kiro-style `requirements.md` per organ from verified rules.
   - _Requirements: 7.2, 7.3_
 - [ ] 10. Fixture organ and property tests
-  - [x] Hostile fixture repo (symlinks, submodules, Windows-illegal and non-UTF-8 names, binary, vendored, minified, CRLF, broken syntax); property test for citations; determinism test.
-  - [ ] Known-rule fixture to measure extraction recall and precision.
+  - [x] Hostile fixture repo; property tests for citations and line splitting; determinism test; scripted assessor tests for repair, cache replay, refusal and model errors. The fixture organ carries prompt-injection text; the tools are read-only, so injected text can only bend claims, and claims are re-checked. How well a real model resists it is measured in task 10's real-model fixture.
+  - [ ] Known-rule fixture with a real model to measure extraction recall and precision.
   - _Requirements: 4.2, 4.5, 7.1, 7.4_
 - [ ] 11. First real run
   - [x] Deterministic stages on all 7 crisis organs; two runs produce identical dossiers.
-  - [ ] Assessor on Person Finder, Ushahidi v2 and SMSSync; review dossiers by hand.
-- [ ] 12. Hook
-  - Kiro hook: a change to a file in `jar/` starts Drain for new organs.
+  - [ ] Assessor on Person Finder, Ushahidi v2 and SMSSync with a real model; review dossiers by hand. Needs a go-ahead because it costs money.
+- [x] 12. Hook
+  - `.kiro/hooks/drain-on-jar-save.json`: saving a jar file under `jar/` runs the deterministic Drain stages (no model, no cost).

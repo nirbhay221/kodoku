@@ -49,7 +49,7 @@ def test_hostile_repo_is_drained_safely(repo_factory, git):
     d, files = drain_organ(organ, git, scanner=None)
 
     assert d["status"] == "incomplete" and d["commit"] == sha
-    assert d["stages_done"] == ["fetch", "license", "inventory", "index"]  # deps did not run: no scanner
+    assert d["stages_done"] == ["fetch", "license", "inventory", "index", "facts"]  # deps did not run: no scanner
     assert d["license"]["detected"] == ["MIT"] and d["license"]["matches_declared"] is True
     assert d["license"]["other_license_files"] == ["vendor/lib/LICENSE"]
 
