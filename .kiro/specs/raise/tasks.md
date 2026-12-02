@@ -22,3 +22,37 @@
   - Scripted end-to-end run from an approved plan: bad contract, vacuous tests and buggy code each bounced; Burn with real subprocesses and mutants; gateway over memory and real stdio; Live; Heartbeat; CLI.
 - [ ] 8. First real raise
   - Raise the targets of the first real plan after Judge task 11. Review contracts and tests by hand. Needs a go-ahead because it costs money.
+- [x] 9. Links
+  - `raising.link_end_problems` and the `links` part of the contract; `links.py` checks each link (static field check plus generated records through the real worker) and writes `raise/links.json`; the gateway serves `list_links` and `pass_link`; `kodoku links`; Heartbeat re-checks links. Tests in `tests/test_links.py` use two hand-written organs in real worker processes.
+  - Limit: the to side runs on a scratch store, so its code that needs earlier records of its own is covered by its own spec tests, not by the link check.
+  - _Requirements: 8.4, 9.1 to 9.5_
+- [x] 10. Kiro CLI as a model backend
+  - `llm.KiroModel`: `kiro-cli chat --no-interactive` per turn, on the person's own `kiro-cli login` and Kiro credits. A fresh empty folder per turn holding an agent with `"tools": []`, no trust flags, secrets stripped from the environment, the whole process tree ended on timeout. Tool calls come back in a `<kodoku-reply>` block that code parses; one retry on an unreadable reply. `--provider kiro`. Tests drive a fake kiro-cli process. Run for real on 2026-11-28 with kiro-cli 3.7.0 (Google sign-in, free tier, Auto model): an agent called a tool with the right input and submitted the tool's answer, accepted by the code check, in 2 turns and 14 seconds.
+- [x] 11. Automate: background AI with a person deciding
+  - `automate.py`: one job per capability the approved plan marks `ai` or `ai-assisted with human confirmation`. The agent reads through read-only tools only and queues proposals (tool, exact arguments, why, the numbered reads it rests on); it cannot change records. `kodoku automate` (`--every MIN` repeats), `kodoku review` (`--approve`, `--reject --note`, `--by`).
+  - Queue in SQLite: a proposal runs at most once (an atomic claim), only if its hash still matches, only if every read it rests on answers the same again at approval time (otherwise stale), before it expires, and only while the audit log is intact. Rejections keep their note; later runs see them and the same proposal is refused.
+  - Follows the approval-queue pattern (a durable queue, a separate step that executes at most once) and binds approvals to state checked again at the moment of use (the time-of-check/time-of-use gap, arXiv 2603.00476; approval bound to the request shown, arXiv 2609.18411).
+  - Tests in `tests/test_automate.py` use real organ workers, a real queue and a real audit log, with a scripted model. Each of 12 guards was removed in turn and a test failed every time. Not yet run with a real model.
+- [x] 12. Kiro requests mask old tool output
+  - `render_conversation` sends the task and the last 8 messages in full and replaces older tool results and call inputs over 400 characters with a short note; every Kiro turn resends the conversation, and masking old observations about halved agent cost at the same success rate in "The Complexity Trap" (arXiv 2508.21433).
+- [x] 13. Raise builds in pieces
+  - The test writer and the implementer build their module in a section draft (`srcdraft.py`: one top-level function or class per section, plus a header) and submit with no arguments; a failing test is fixed by replacing only the wrong section. When tests are strengthened, the earlier module is split into sections, so the agent does not rewrite it. Split and rejoin was checked on 84 real Python files: the code is identical every time.
+  - The contract writer puts tools, baseline answers and links a few at a time (`put_tools`, `put_baseline`, `put_links`). A whole module or contract sent at once still works.
+  - The contract prompt says how `ai` capabilities are served now: read-only tools for the background jobs, and the tool that records a result a person approves.
+- [x] 14. Limits that fit Kiro
+  - Every agent's time budget now fits the backend: 20 minutes on an API, 240 on Kiro (one Kiro reply took 4 to 30 minutes), and `--minutes` on judge, answer, raise, automate and ask (`--assess-minutes` on drain) overrides it. Before, Judge had a fixed 20 minutes with no option, so a Kiro Judge could not finish.
+  - `KiroCap`: a Kiro run stops before it uses `KODOKU_MAX_KIRO_CREDITS` (default 100) or `KODOKU_MAX_KIRO_TURNS` (default 200) replies. Credits are read before every reply from the CLI's own usage report (`kiro_credits_used`, which read the real account's 43.84 correctly); if they cannot be read, the reply limit alone bounds the run. How bonus credits appear there is not yet seen.
+  - Automate reads larger than one page come in numbered pages (`read_more`) instead of being cut off at the tool-result limit, and each proposal records which pages the AI saw, shown to the person who reviews it.
+- [x] 15. Wide review of Raise, Burn, Fuse, Links, Live, Automate and the model backends (scripted and real-process tests; no real model)
+  - One tool call is all or nothing (`Txn`): a refusal, crash, timeout or bad answer changes no record, a read_only tool cannot write, and records another process changed meanwhile are not overwritten.
+  - The gateway confirms every change, shows it in full with hidden characters written out, and serves only organs raised for the approved plan.
+  - Links: every record gets its turn (before, only the first 200 were ever handed on), a late report is still matched, taking a record twice may not create it twice, and the link check also runs on one shared store, as live does.
+  - Burn: a passing implementation is also run on inputs the implementer never saw, skipped tests count as failing, and a mutant run that broke is not evidence.
+  - Raise: a rerun skips what passed for this plan and continues what failed; leftovers are checked again first.
+  - Automate: background reads are audited, a review that died half way becomes `unknown`, and the reviewer sees the whole change. Live pages long results.
+  - Spending: caps hold back the worst case of every turn still running, and changing a cap no longer discards paid results.
+- [ ] 16. Gaps found by reading the real run and the literature (code written, not yet tried on a real run)
+  - Drain: coverage by folder, a second look at folders no finding cites, and reuse of an earlier run's findings whichever model wrote them (`coverage.py`).
+  - Judge: a dropped organ's rules cannot count as kept; the page a person approves from lists every lost rule, dropped field and "no work needed" claim, and warns when no critic read this version; dossiers are hashed into the plan.
+  - Raise: refuses dossiers changed after approval; code writes one record shape into both ends of a link; a part that breaks a link is repaired instead of raised again, and stays as it was if the repair fails.
+  - Fuse: a web page over the gateway, and an export that can be committed and run.

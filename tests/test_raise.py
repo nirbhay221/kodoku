@@ -327,7 +327,9 @@ def test_raise_end_to_end(raised):
     # the test writer never saw an implementation, the implementer never got a way to edit tests
     tests_call = model.calls[2]
     assert "def admit_patient" not in json.dumps(tests_call["messages"])
-    assert [t["name"] for t in model.calls[4]["tools"]] == ["submit_implementation"]
+    # its only tools edit its own draft; none reaches the tests or the plan
+    assert [t["name"] for t in model.calls[4]["tools"]] == ["put_section", "remove_sections", "view_source",
+                                                            "submit_implementation"]
     d = run / "raise" / "people"
     lock = json.loads((d / "raised.json").read_text(encoding="utf-8"))
     assert lock["plan_sha256"] and lock["mcp_protocol"] and not (d / "failure.txt").exists()
@@ -535,8 +537,9 @@ def test_gateway_over_real_stdio(run_copy):
             status = await c.call_tool("app_status", {})
             return names, status
     names, status = anyio.run(go)
-    assert names == ["find_tools", "describe_tool", "call_tool", "app_status"]
-    assert status.structured_content == {"served": ["people"], "refused": {}, "audit": "ok"}
+    assert names == ["find_tools", "describe_tool", "call_tool", "app_status", "list_links", "pass_link"]
+    assert status.structured_content == {"served": ["people"], "refused": {}, "audit": "ok",
+                                         "links": [], "links_refused": {}}
 
 
 def test_cli_new_commands(run_copy, tmp_path, capsys):
@@ -569,3 +572,126 @@ def test_runs_folder_resolves_to_newest_raised_run(run_copy, tmp_path):
     assert _resolve_run(str(root)) == run_copy
     assert _resolve_run(str(run_copy)) == run_copy
     assert _resolve_run(str(tmp_path / "nope")) == tmp_path / "nope"
+
+
+def test_the_implementer_builds_in_sections_and_fixes_only_the_failing_one(tmp_path):
+    from kodoku.srcdraft import split_module
+    good, bad = dict(split_module(IMPL)), dict(split_module(BUGGY_IMPL))
+    (broken,) = [n for n in good if good[n] != bad[n]]
+    run = approved_run(tmp_path)
+    model = ScriptedModel([
+        tool_turn(("submit_contract", CONTRACT)),
+        tool_turn(("submit_tests", {"source": TESTS})),
+        tool_turn(*[("put_section", {"name": n, "code": c}) for n, c in bad.items()]),
+        tool_turn(("submit_implementation", {})),
+        tool_turn(("put_section", {"name": broken, "code": good[broken]})),  # only the wrong part again
+        tool_turn(("submit_implementation", {})),
+    ])
+    res = run_raise(run, model, mutant_limit=6, threshold=0.5)
+    assert res[0]["passed"] is True
+    said = json.dumps(model.calls[4]["messages"][-1]["content"])
+    assert "test_finder_r_001_report_matching_admission_merges" in said  # the failing test was reported
+    impl = (run / "raise" / "people" / "impl.py").read_text(encoding="utf-8")
+    assert good[broken] in impl and impl.count("def ") == IMPL.count("def ")
+    assert "Build the module in the draft with put_section" in model.calls[2]["system"]
+
+
+def test_an_empty_draft_is_refused_not_run(tmp_path):
+    run = approved_run(tmp_path)
+    model = ScriptedModel([tool_turn(("submit_contract", CONTRACT)), tool_turn(("submit_tests", {})),
+                           tool_turn(("submit_tests", {"source": TESTS}))] + [tool_turn(("submit_implementation", {}))] * 3)
+    run_raise(run, model, mutant_limit=6, threshold=0.5)
+    assert "the draft is empty" in json.dumps(model.calls[2]["messages"][-1]["content"])
+
+
+def test_the_contract_is_built_a_few_items_at_a_time():
+    from kodoku.agent import ToolFailure
+    from kodoku.raising import contract_tools
+    draft = {"tools": [], "baseline": [], "links": []}
+    t = {x.name: x for x in contract_tools(draft)}
+    first, rest = CONTRACT["tools"][:1], CONTRACT["tools"][1:]
+    t["put_tools"].handler({"items": first})
+    t["put_tools"].handler({"items": rest})
+    changed = dict(first[0], description="changed")
+    assert t["put_tools"].handler({"items": [changed]}) == f"tools: {len(CONTRACT['tools'])} items"  # replaced, not added
+    assert draft["tools"][0]["description"] == "changed"
+    assert first[0]["name"] in t["view_contract"].handler({})
+    assert t["view_contract"].handler({"part": "tools"}).startswith(f"items 0 to {len(CONTRACT['tools']) - 1} of ")
+    t["remove_contract_items"].handler({"part": "tools", "keys": [first[0]["name"]]})
+    assert [x["name"] for x in draft["tools"]] == [x["name"] for x in rest]
+    for j in range(3):  # 30 more tools still fit
+        t["put_tools"].handler({"items": [dict(first[0], name=f"tool_{j}_{i}") for i in range(10)]})
+    kept = len(draft["tools"])
+    with pytest.raises(ToolFailure, match="at most 40"):  # 10 more would pass the contract's limit
+        t["put_tools"].handler({"items": [dict(first[0], name=f"more_{i}") for i in range(10)]})
+    assert len(draft["tools"]) == kept  # nothing from the refused call was kept
+
+
+def test_a_rerun_keeps_what_passed_and_continues_what_failed(run_copy):
+    people = run_copy / "raise" / "people"
+    good = (people / "raised.json").read_text("utf-8")
+    (people / "raised.json").unlink()                       # as after a failed implementer
+    (people / "impl.py").write_text(BUGGY_IMPL, encoding="utf-8")
+    model = ScriptedModel([tool_turn(("submit_implementation", {"source": IMPL}))])
+    res = run_raise(run_copy, model, mutant_limit=6, threshold=0.5)
+    assert len(model.calls) == 1 and res[0]["passed"], res  # no contract or test agent was paid for again
+    assert json.loads((people / "raised.json").read_text("utf-8"))["contract_sha256"] == json.loads(good)["contract_sha256"]
+
+
+def test_a_rerun_never_trusts_changed_leftovers(run_copy):
+    from kodoku.judge import load_run, require_approved, targets_of
+    from kodoku.raising import kept_work, target_brief
+    plan = require_approved(run_copy / "judge" / "plan.json")
+    _, dossiers = load_run(run_copy)
+    organs = targets_of(plan["organs"])["people"]
+    brief, people = target_brief(plan, dossiers, "people", organs), run_copy / "raise" / "people"
+    assert set(kept_work(people, brief)) == {"contract", "tests", "impl"}
+    assert kept_work(people, {**brief, "organs": ["other"]}) == {}                # another brief
+    rep = json.loads((people / "burn.json").read_text("utf-8"))
+    (people / "burn.json").write_text(json.dumps({**rep, "contract_problems": ["fails on unseen inputs"]}), encoding="utf-8")
+    assert kept_work(people, brief)["redo"] == "fails on unseen inputs"           # not simply run again
+    (people / "test_organ.py").write_text(VACUOUS_TESTS, encoding="utf-8")
+    assert set(kept_work(people, brief)) == {"contract"}                          # tests that prove nothing
+    (people / "contract.json").write_text("{}", encoding="utf-8")
+    assert kept_work(people, brief) == {}
+
+
+def test_an_implementation_left_by_a_failed_raise_is_checked_before_it_is_used(run_copy):
+    people = run_copy / "raise" / "people"
+    (people / "raised.json").unlink()
+    (people / "impl.py").write_text("import os\n" + IMPL, encoding="utf-8")  # would pass the tests
+    model = ScriptedModel([tool_turn(("submit_implementation", {"source": IMPL}))])
+    assert run_raise(run_copy, model, mutant_limit=2, threshold=0.0)[0]["passed"] and len(model.calls) == 1
+
+
+def test_ci_is_not_written_for_a_run_git_ignores(tmp_path):
+    import subprocess
+    from kodoku.heartbeat import write_ci
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / ".gitignore").write_text("runs/\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="ignored by git"):
+        write_ci(tmp_path, "runs/x")
+    assert not (tmp_path / ".github").exists()
+    assert write_ci(tmp_path, "app/x")
+
+
+def test_live_reads_a_long_result_to_its_end(run_copy):
+    from kodoku.live import ask
+    gw = open_app(run_copy)
+    try:
+        gw.find = lambda q: [{"name": f"tool{i}", "description": "d" * 200} for i in range(300)] + [{"name": "THE-LAST"}]
+
+        def last(system, messages, tools):
+            text = str(messages[-1]["content"])
+            assert "[cut:" not in text
+            import re
+            m = re.search(r"call more with result (\d+) and part (\d+)", text)
+            if m:
+                model._script.insert(0, last)
+                return tool_turn(("more", {"result": int(m[1]), "part": int(m[2])}))
+            assert "THE-LAST" in text
+            return tool_turn(("submit_answer", {"answer": "ok", "used_tools": ["find_tools"]}))
+        model = ScriptedModel([tool_turn(("find_tools", {"query": "all"})), last])
+        assert ask(gw, model, "q", lambda m: False).answer == "ok" and len(model.calls) > 4
+    finally:
+        gw.close()

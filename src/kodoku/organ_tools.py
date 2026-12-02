@@ -48,6 +48,11 @@ def file_kind(path: str) -> str:
     return "other"
 
 
+def _stem(path: str) -> str:
+    name = posixpath.basename(path).rsplit(".", 1)[0]
+    return re.sub(r"(^|[_.-])(tests?|spec)(?=[_.-]|$)|(Tests?|Spec|IT)$|^Test(?=[A-Z])", "", name).strip("_.-").lower()
+
+
 def split_lines(data: bytes) -> list[str]:
     """Lines as `count_lines` counts them: split on LF, drop a trailing CR, no phantom last line."""
     text = data.decode("utf-8", "replace")
@@ -65,6 +70,7 @@ class OrganView:
         self.organ_id = organ_id
         self.commit = commit
         self._reader = reader
+        self.used_excludes = tuple(x for x in exclude if any(excluded(e.path, (x,)) for e in entries))
         self._outline = {f["path"]: f for f in index_files}
         self._entries: dict[str, TreeEntry] = {}
         for e in entries:
@@ -73,6 +79,7 @@ class OrganView:
                     and file_kind(e.path) != "other"):
                 self._entries[e.path] = e
         self._lines: dict[str, list[str] | None] = {}
+        self._tests: dict[str, list[str]] | None = None
 
     def paths(self) -> list[str]:
         return sorted(self._entries)
@@ -86,6 +93,23 @@ class OrganView:
             bad = b"\0" in data[:BINARY_SNIFF_BYTES] or (path.endswith(".js") and is_minified(path, data))
             self._lines[path] = None if bad else split_lines(data)
         return self._lines[path]
+
+    def tests_for(self, path: str) -> list[str]:
+        """Old tests named after a source file (FooTest.java, test_foo.py for Foo), the link that is right most
+        often. The project's own tests are a second, independent word on what its code was meant to do."""
+        if self._tests is None:
+            self._tests = {}
+            for p in self._entries:
+                if file_kind(p) == "test":
+                    self._tests.setdefault(_stem(p), []).append(p)
+        ext, top = posixpath.splitext(path)[1], path.split("/")[0]
+        near = [p for p in self._tests.get(_stem(path), []) if posixpath.splitext(p)[1] == ext and p != path]
+        return sorted(near, key=lambda p: (p.split("/")[0] != top, p))[:3]
+
+    def names_in(self, path: str, start: int, end: int) -> set[str]:
+        """Names of the functions and methods that hold, or stand in, these lines."""
+        return {d["name"].split(".")[-1].split("::")[-1] for d in self._outline.get(path, {}).get("definitions", [])
+                if d["start_line"] <= end and d["end_line"] >= start and len(d["name"]) > 3 and "class" not in d["kind"]}
 
     def _need(self, path: str) -> list[str]:
         if not isinstance(path, str) or path not in self._entries:

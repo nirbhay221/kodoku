@@ -9,6 +9,7 @@ as an exception that sinks the run. All tool results of one turn go back in one 
 from __future__ import annotations
 
 import json
+import os
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -77,7 +78,8 @@ def run_agent(model: Model, system: str, user: str, tools: list[Tool], submit: T
     model_name = getattr(model, "model", None) or getattr(model, "name", "model")
     with obs.span(f"invoke_agent {name}", **{"gen_ai.operation.name": "invoke_agent", "gen_ai.agent.name": name,
                                             "gen_ai.request.model": str(model_name)}) as sp:
-        res = _agent_loop(model, str(model_name), system, user, tools, submit, check_submit, budget, clock)
+        loop = _native_loop if getattr(model, "uses_native", False) else _agent_loop
+        res = loop(model, str(model_name), system, user, tools, submit, check_submit, budget, clock, name)
         obs.set_attrs(sp, **{"kodoku.outcome": res.outcome, "kodoku.turns": res.turns,
                              "kodoku.tool_calls": res.tool_calls,
                              **{f"gen_ai.usage.{k}": v for k, v in res.usage.items()}})
@@ -86,7 +88,8 @@ def run_agent(model: Model, system: str, user: str, tools: list[Tool], submit: T
     return res
 
 
-def _agent_loop(model, model_name, system, user, tools, submit, check_submit, budget, clock) -> AgentResult:
+def _agent_loop(model, model_name, system, user, tools, submit, check_submit, budget, clock,
+                agent_name="agent") -> AgentResult:
     by_name = {t.name: t for t in tools}
     if submit.name in by_name:
         raise ValueError("submit tool name clashes with a regular tool")
@@ -96,10 +99,13 @@ def _agent_loop(model, model_name, system, user, tools, submit, check_submit, bu
     res = AgentResult(None, "budget")
     usage = {"input_tokens": 0, "output_tokens": 0, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}
     warned_at: int | None = None
-    nudges = 0
+    nudges = cutoffs = 0
+    waited = getattr(model, "waited", lambda: 0.0)  # time spent waiting out a rate limit is not the agent's
+    wait0 = waited()
+    last_refusal, work_since = None, 0  # an identical refusal with no other tool call between is an empty resubmit
 
     while True:
-        over = (res.turns >= budget.max_turns or clock() - start > budget.max_seconds
+        over = (res.turns >= budget.max_turns or clock() - start - (waited() - wait0) > budget.max_seconds
                 or usage["output_tokens"] > budget.max_output_tokens)
         if over and warned_at is None:
             warned_at = res.turns
@@ -130,19 +136,43 @@ def _agent_loop(model, model_name, system, user, tools, submit, check_submit, bu
             break
         if turn.stop_reason == "pause_turn":
             continue
+        if not turn.tool_calls and turn.stop_reason == "max_tokens":
+            # cut off mid-reply: say so, rather than a nudge that reads as "you forgot the tools"
+            cutoffs += 1
+            obs.log("reply cut off at the output limit", agent=agent_name, turn=res.turns)
+            if cutoffs > budget.max_nudges:
+                res.outcome, res.detail = "no-tool-use", "every reply ran into the output limit"
+                break
+            messages.append({"role": "user", "content":
+                             "Your reply was cut off at the output limit before any tool call. Think less and write "
+                             f"less: keep each reply short, and call {submit.name} directly with the answer."})
+            continue
         if not turn.tool_calls:
             nudges += 1
             if nudges > budget.max_nudges:
                 res.outcome, res.detail = "no-tool-use", "the model stopped calling tools"
                 break
             messages.append({"role": "user", "content":
-                             f"Use the tools to check the code, then finish by calling {submit.name}."})
+                             f"Your reply called no tool. Each reply must call at least one tool; when the "
+                             f"work is done, call {submit.name}."})
             continue
 
         results = []
         for call in turn.tool_calls:
             res.tool_calls += 1
             text, is_error = _run_call(call, by_name, submit, check_submit, turn.stop_reason)
+            obs.log("tool called", agent=agent_name, turn=res.turns, tool=call.name, ok=not is_error,
+                    **({"problem": text[:300]} if is_error else {}))
+            if call.name != submit.name and not is_error:
+                work_since += 1
+            if call.name == submit.name and is_error:
+                obs.log("submission not accepted", agent=agent_name, turn=res.turns, problems=text[:2000])
+                empty_resubmit = text == last_refusal and work_since == 0
+                last_refusal, work_since = text, 0
+                if empty_resubmit:
+                    text = ("You submitted again without doing anything since the last refusal, so the same "
+                            "problems remain. Submitting again will not change them. Fix each one with the "
+                            "other tools first, then submit.\n" + text)
             if call.name == submit.name and not is_error:
                 res.submitted, res.outcome = call.input, "submitted"
             results.append({"type": "tool_result", "tool_use_id": call.id, "content": _clip(text),
@@ -152,6 +182,97 @@ def _agent_loop(model, model_name, system, user, tools, submit, check_submit, bu
         messages.append({"role": "user", "content": results})
 
     res.usage = usage
+    return res
+
+
+GRACE_CALLS = 20    # calls a native session may still make once its budget is reached, to record and submit
+# Told only to stop reading, a model read on until it was ended and had recorded nothing. So these are then refused.
+# Drain reads code; the Judge and its critic read dossiers and the plan. A writer's own draft (view_source) stays
+# open, since fixing what a submit refused needs it.
+READING = {"list_files", "file_outline", "search_code", "find_symbol", "read_excerpt", "get_item", "view_plan"}
+
+
+def _native_loop(model, model_name, system, user, tools, submit, check_submit, budget, clock,
+                 agent_name="agent") -> AgentResult:
+    """The same loop, run by the backend: it calls the tools itself, through MCP, and Kodoku answers. One session
+    replaces many turns, so the budget is counted in tool calls (a turn held up to three)."""
+    from .kiro_bridge import fit
+    from .llm import KIRO_AGAIN, ToolCall
+    by_name = {t.name: t for t in tools}
+    if submit.name in by_name:
+        raise ValueError("submit tool name clashes with a regular tool")
+    res = AgentResult(None, "budget", usage={"input_tokens": 0, "output_tokens": 0, "cache_read_input_tokens": 0,
+                                             "cache_creation_input_tokens": 0})
+    start, waited, warned_at, last_refusal, work_since, ended = clock(), 0.0, None, None, 0, ""
+    # A session that ends without submitting is not continued unless that was asked for: each one costs credits.
+    max_sessions = int(os.environ.get("KODOKU_MAX_KIRO_SESSIONS") or 1)
+    max_calls = min(budget.max_turns * 3, int(os.environ.get("KODOKU_MAX_KIRO_CALLS") or 150))
+
+    def on_wait(seconds: float) -> None:
+        nonlocal waited
+        waited += seconds
+
+    def on_call(name: str, args) -> tuple[str, bool]:
+        nonlocal warned_at, last_refusal, work_since, ended
+        if res.submitted is not None or ended:
+            return "this session has ended", True
+        res.tool_calls += 1
+        tool = submit if name == submit.name else by_name.get(name)
+        args = fit(tool.schema, args or {}) if tool else args
+        if warned_at is not None and name in READING:
+            text, bad = "not run: no more reading in this session. Record what you have verified, then submit.", True
+        else:
+            text, bad = _run_call(ToolCall("", name, args), by_name, submit, check_submit, "tool_use")
+        obs.log("tool called", agent=agent_name, tool=name, ok=not bad, **({"problem": text[:300]} if bad else {}))
+        if name == submit.name:
+            if not bad:
+                res.submitted, res.outcome = args, "submitted"
+                return text, False
+            obs.log("submission not accepted", agent=agent_name, problems=text[:2000])
+            same = text == last_refusal and work_since == 0
+            last_refusal, work_since = text, 0
+            if same:
+                text = ("You submitted again without doing anything since the last refusal. Fix each problem with the "
+                        "other tools first, then submit.\n" + text)
+        elif not bad:
+            work_since += 1
+        text = _clip(text)
+        if warned_at is None and (res.tool_calls >= max_calls or clock() - start - waited > budget.max_seconds):
+            warned_at = res.tool_calls
+        if warned_at is not None:
+            if res.tool_calls - warned_at >= GRACE_CALLS:
+                ended = f"stopped after {res.tool_calls} tool calls without a valid submission"
+            text = (f"Budget reached. Call {submit.name} now with what you have verified so far. Leave out anything "
+                    f"you have not checked.\n{text}")
+        return text, bad
+
+    def stop() -> str:
+        if res.submitted is not None:
+            return "submitted"
+        if not ended and clock() - start - waited > budget.max_seconds + 300:
+            return f"stopped after {res.tool_calls} tool calls: out of time"
+        return ended
+
+    specs = [t.spec() for t in tools] + [submit.spec()]
+    while True:
+        before = res.tool_calls
+        with obs.span(f"chat {model_name}", **{"gen_ai.operation.name": "chat", "gen_ai.request.model": model_name}) as sp:
+            try:
+                said = model.native(system, user, specs, on_call, stop, on_wait)
+            except ModelError as e:
+                obs.set_attrs(sp, **{"error.type": "ModelError"})
+                if res.submitted is None:  # an error after the work was accepted changes nothing
+                    res.outcome, res.detail = "model-error", str(e)
+                break
+        res.turns += 1
+        if why := stop():
+            if res.submitted is None:
+                res.outcome, res.detail = "budget", why
+            break
+        if res.turns >= max_sessions or res.tool_calls == before:
+            res.outcome, res.detail = "no-tool-use", f"the session ended without submitting: {said.strip()[-300:]}"
+            break
+        user = user if user.endswith(KIRO_AGAIN) else user + KIRO_AGAIN
     return res
 
 
@@ -166,7 +287,7 @@ def _run_call(call, by_name, submit, check_submit, stop_reason) -> tuple[str, bo
             return err, True
         problems = check_submit(call.input) if check_submit else []
         if problems:
-            return "not accepted, fix these and call again:\n- " + "\n- ".join(problems[:40]), True
+            return "not accepted, fix these and call again:\n- " + "\n- ".join(_grouped(problems)[:40]), True
         return "accepted", False
     tool = by_name.get(call.name)
     if tool is None:
@@ -181,6 +302,14 @@ def _run_call(call, by_name, submit, check_submit, stop_reason) -> tuple[str, bo
     except Exception as e:  # noqa: BLE001 - a broken handler is reported to the model, not raised
         return f"tool failed: {type(e).__name__}: {e}", True
     return out if isinstance(out, str) else json.dumps(out, ensure_ascii=False), False
+
+
+def _grouped(problems: list[str]) -> list[str]:
+    """The same problem said once, with how many times it occurred, in first-seen order."""
+    counts: dict[str, int] = {}
+    for p in problems:
+        counts[p] = counts.get(p, 0) + 1
+    return [p if n == 1 else f"{p} ({n} times)" for p, n in counts.items()]
 
 
 class ToolFailure(Exception):

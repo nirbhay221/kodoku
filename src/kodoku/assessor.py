@@ -71,6 +71,30 @@ def submit_tool() -> Tool:
                 FINDINGS_SCHEMA, lambda _: "")
 
 
+RECORD_VERSION = "+record-1"
+RECORD = """
+
+Record findings as you verify them, with record_findings, at most 10 items per call; do not wait until the end. \
+submit_findings here takes only the purpose and ends your work; everything recorded is submitted with it."""
+
+
+def record_tool(draft: dict) -> Tool:
+    props = {k: {"type": "array", "maxItems": 10, "items": schema} for k, (_, schema) in KINDS.items()}
+
+    def record(a: dict) -> str:
+        for kind, items in a.items():
+            draft[kind].extend(items[:max(0, 400 - len(draft[kind]))])
+        return "recorded so far: " + ", ".join(f"{k} {len(v)}" for k, v in draft.items())
+    return Tool("record_findings", "Record verified findings, up to 10 of each kind per call. They are kept.",
+                {"type": "object", "additionalProperties": False, "minProperties": 1, "properties": props}, record)
+
+
+def part_submit_tool() -> Tool:
+    return Tool("submit_findings", "Finish: submits everything recorded, with the organ's purpose.", {
+        "type": "object", "additionalProperties": False, "required": ["purpose"],
+        "properties": {"purpose": FINDINGS_SCHEMA["properties"]["purpose"]}}, lambda _: "")
+
+
 def prompt_sha256() -> str:
     """Covers everything the model is shown besides the organ: prompts, the submit schema and the tools."""
     tools = [t.spec() for t in OrganView("x", "0" * 40, [], None, []).tools()]  # type: ignore[arg-type]
@@ -125,9 +149,14 @@ class Assessment:
     rounds: list[AgentResult] = field(default_factory=list)
 
 
-def _cache_key(view: OrganView, model: Model, exclude: tuple[str, ...], facts: dict | None = None) -> str:
+CAPS = ("cap_usd", "credit_cap", "max_replies")  # limits on spending; they do not change what a model answers
+
+
+def _cache_key(view: OrganView, model: Model, exclude: tuple[str, ...], facts: dict | None = None,
+               caps: bool = False) -> str:
     blob = json.dumps({"organ": view.organ_id, "commit": view.commit, "provider": model.provider,
-                       "model": model.name, "settings": model.settings, "prompt": prompt_sha256(),
+                       "model": model.name, "settings": {k: v for k, v in model.settings.items() if caps or k not in CAPS},
+                       "prompt": prompt_sha256() + (RECORD_VERSION if model.provider == "kiro" else ""),
                        "facts": _facts_brief(facts or {}), "exclude": list(exclude)}, sort_keys=True)
     return hashlib.sha256(blob.encode()).hexdigest()
 
@@ -135,31 +164,63 @@ def _cache_key(view: OrganView, model: Model, exclude: tuple[str, ...], facts: d
 def assess(view: OrganView, dossier: dict, model: Model, cache_dir: Path | None, budget: Budget = Budget(),
            exclude: tuple[str, ...] = ()) -> Assessment:
     facts = dossier.get("facts") or {}
-    key = _cache_key(view, model, exclude, facts)
-    cache_file = cache_dir / "assess" / f"{key}.json" if cache_dir else None
-    cached = None
-    if cache_file and cache_file.exists():
+    cache_file = cache_dir / "assess" / f"{_cache_key(view, model, exclude, facts)}.json" if cache_dir else None
+    cached, partial = None, []
+    # Earlier versions had the spending cap, and excludes that match nothing here, in the key; what was paid for
+    # then must not be paid for again. All three keys name the same organ, commit, model, prompt and facts.
+    for path in ([cache_file] + [cache_dir / "assess" / f"{_cache_key(view, model, ex, facts, caps=True)}.json"
+                                 for ex in (exclude, view.used_excludes)] if cache_dir else []):
         try:
-            cached = json.loads(cache_file.read_text(encoding="utf-8"))
+            got = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            cached = None
+            continue
+        if got.get("partial"):  # the run stopped after round one
+            partial = partial or list(got["submissions"])
+        else:
+            cached = got
+            break
+
+    def keep(submissions: list[dict], part: bool) -> None:
+        if cache_file:
+            cache_file.parent.mkdir(parents=True, exist_ok=True)
+            tmp = cache_file.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"submissions": submissions, **({"partial": True} if part else {})},
+                                      ensure_ascii=False, sort_keys=True), encoding="utf-8")
+            tmp.replace(cache_file)
 
     meta = {"provider": model.provider, "model": model.name, "settings": dict(model.settings),
             "prompt_sha256": prompt_sha256(), "outcome": "submitted", "detail": "", "rounds": 0,
             "turns": 0, "tool_calls": 0, "usage": {}, "cached": cached is not None}
     tools = view.tools()
-    submissions: list[dict] = list(cached["submissions"]) if cached else []
+    # Kiro writes slowly and a reply that runs past the time limit is lost, so there findings are recorded a few
+    # at a time. (Only there: the API prompt stays as it was, and so do the answers already paid for.)
+    in_parts = model.provider == "kiro"
+    submissions: list[dict] = list(cached["submissions"]) if cached else partial
     results: list[AgentResult] = []
 
     def run_round(user: str) -> dict | None:
-        r = run_agent(model, SYSTEM, user, tools, submit_tool(), budget=budget,
-                      name=f"assessor {dossier.get('organ')}")
+        draft: dict = {k: [] for k in KINDS}
+        if in_parts:
+            r = run_agent(model, SYSTEM, user + RECORD, tools + [record_tool(draft)], part_submit_tool(), budget=budget,
+                          name=f"assessor {dossier.get('organ')}",
+                          check_submit=lambda b: [] if any(draft.values()) else
+                          ["nothing is recorded yet; record your findings with record_findings first"])
+            if r.submitted is not None:
+                r.submitted = {"purpose": r.submitted["purpose"], **draft}
+            elif any(draft.values()):  # the budget ran out: what was recorded is checked like everything else
+                r.submitted = {"purpose": "The assessor stopped before it summed up this organ.", **draft}
+        else:
+            r = run_agent(model, SYSTEM, user, tools, submit_tool(), budget=budget,
+                          name=f"assessor {dossier.get('organ')}")
         results.append(r)
         meta["turns"] += r.turns
         meta["tool_calls"] += r.tool_calls
         for k, v in r.usage.items():
             meta["usage"][k] = meta["usage"].get(k, 0) + v
         meta["outcome"], meta["detail"] = r.outcome, r.detail
+        if in_parts and r.submitted is not None and r.outcome != "submitted":
+            meta["outcome"] = "submitted"
+            meta["detail"] = f"stopped early ({r.outcome}: {r.detail}); only what was recorded by then is here"
         return r.submitted
 
     # Round one.
@@ -169,6 +230,7 @@ def assess(view: OrganView, dossier: dict, model: Model, cache_dir: Path | None,
             meta["rounds"] = 1
             return Assessment({k: [] for k in KINDS}, None, [], meta, False, results)
         submissions.append(first)
+        keep(submissions, part=True)  # paid for; a crash in round two must not lose it
 
     accepted, rejected = verify_findings(view, submissions[0], facts)
     for r in rejected:
@@ -199,10 +261,8 @@ def assess(view: OrganView, dossier: dict, model: Model, cache_dir: Path | None,
         rejected += still + [dict(d, round=2) for d in dupes]
 
     meta["rounds"] = len(submissions) if not cached else 0
-    if cache_file and not cached:
-        cache_file.parent.mkdir(parents=True, exist_ok=True)
-        cache_file.write_text(json.dumps({"submissions": submissions}, ensure_ascii=False, sort_keys=True),
-                              encoding="utf-8")
+    if not cached:
+        keep(submissions, part=False)
     items = finalize(view.organ_id, view.commit, accepted)
     rejected.sort(key=lambda r: (r["kind"], json.dumps(r["claim"], sort_keys=True)))
     return Assessment(items, submissions[0].get("purpose"), rejected, meta, True, results)

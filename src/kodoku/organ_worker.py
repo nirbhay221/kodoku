@@ -15,7 +15,10 @@ The implementation is loaded only after the parent has put this process under it
 import importlib.util
 import io
 import json
+import os
+import queue
 import sys
+import threading
 
 
 def main() -> int:
@@ -28,11 +31,19 @@ def main() -> int:
         proto_out.write(json.dumps(obj, ensure_ascii=False, allow_nan=False).encode("utf-8") + b"\n")
         proto_out.flush()
 
+    # One thread always reads the parent's pipe. When it closes (the parent exited or crashed) the worker
+    # ends at once, even while organ code is stuck in a loop and would never read again.
+    inbox: queue.Queue = queue.Queue()
+
+    def watch() -> None:
+        for line in iter(proto_in.readline, b""):
+            inbox.put(line)
+        os._exit(0)
+
+    threading.Thread(target=watch, daemon=True).start()
+
     def recv() -> dict:
-        line = proto_in.readline()
-        if not line:
-            raise SystemExit(0)  # parent closed the pipe or died
-        return json.loads(line)
+        return json.loads(inbox.get())
 
     if recv().get("op") != "load":
         return 2

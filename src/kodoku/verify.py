@@ -146,6 +146,25 @@ def unsupported_fields(view: OrganView, item: dict, known: dict[str, set[str]]) 
     return [f["name"] for f in item.get("fields", []) if _plain(f["name"]) not in cited]
 
 
+def unshown_numbers(view: OrganView, item: dict) -> list[str]:
+    """Numbers a rule states that stand in none of its cited lines: a constant's value, for example, where only
+    the constant's name is cited."""
+    said = re.findall(r"(?<![\w.])\d+(?:\.\d+)?(?![\w.]*\w)", item.get("ears", ""))
+    shown: set[str] = set()
+    for s in item.get("sources", []):
+        a, b = s["lines"]
+        shown |= set(re.findall(r"\d+(?:\.\d+)?", "\n".join((view.lines(s["file"]) or [])[a - 1:b])))
+    return sorted({n for n in said if n not in shown})
+
+
+def number_questions(view: OrganView, items: dict) -> list[dict]:
+    """One open question for each rule that states a number its cited code does not show. The rule stays: the
+    number may well be right, but nothing cited proves it."""
+    return [{"question": f"Is {', '.join(n)} right in this rule: {r['ears'][:400]}",
+             "why_unresolved": "the cited lines do not show that value"}
+            for r in items.get("rules", []) if (n := unshown_numbers(view, r))]
+
+
 def verify_findings(view: OrganView, findings: dict, facts: dict | None = None) -> tuple[dict, list[dict]]:
     """Returns (accepted items by kind, rejected claims). Accepted items are not yet numbered."""
     accepted: dict[str, list[dict]] = {k: [] for k in KINDS}

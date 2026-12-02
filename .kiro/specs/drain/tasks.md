@@ -38,3 +38,21 @@
   - [ ] Assessor on Person Finder, Ushahidi v2 and SMSSync with a real model; review dossiers by hand. Needs a go-ahead because it costs money.
 - [x] 12. Hook
   - `.kiro/hooks/drain-on-jar-save.json`: saving a jar file under `jar/` runs the deterministic Drain stages (no model, no cost).
+- [x] Parts: first-party submodules
+  - A submodule from the organ's own owner (same host and first path segment, after `git://` and `git@host:` forms are read as https) is fetched at the commit the organ pins, its files join the organ's under its folder, and the index, facts, citations and secret scan cover them (`gitrepo.include_parts`, `MultiReader`). Third-party submodules are libraries and stay out without blocking `complete`; only first-party or unknown submodules that could not be read do. URLs from `.gitmodules` are untrusted: dot segments, escapes, logins, ports, queries and other hosts are refused. A jar `exclude` skips a whole part.
+  - On the real repos: SwiftRiver gains its six stream plugins and its captcha module (61 files) and leaves out nine libraries; Ushahidi's only part is its 5,365-file translations repo, which the jar now excludes.
+- [x] Paid assessor results survive a changed spending cap, an exclude that matches nothing, and a crash in round two. On Kiro, findings are recorded a few at a time and kept when the budget runs out.
+- [ ] Replies that run on, and claims that misread their code (code written, not yet run)
+  - A Kiro reply is streamed and ended at its first complete step, or at a length limit; only the first step is ever read.
+  - The real cost of each reply is logged, one dear reply stops the run, and a rate limit is waited out.
+  - An area is done only when enough of its code was read, including the files the jar names, and a stopped area stays missed.
+  - Findings lost in a run are recovered only after a reading against the code (`.kodoku-cache/findings`).
+  - A second reader can judge each rule and workflow against the code it cites (`claims.py`).
+- [ ] Native tools for Kiro, and a second source for each rule (code written, not yet run with Kiro)
+  - Kodoku's tools reach Kiro as an MCP server for one session, bound to this computer and a one-time key.
+  - A session ends at the accepted submit, the call budget, the time budget or the credit cap. Waiting out a rate limit does not use the time budget.
+  - A contradicted claim falls only after two readings; a doubt becomes an open question.
+  - Numbers no cited line shows are asked about; old tests named after a cited file are shown to the reader.
+  - Raise gets the workflows of the rules it raises, and the Judge answers the last round's objections.
+  - Known faults of Kiro's client are undone by the tool's schema: dropped empty lists and nulls, JSON sent as text, numbers for text (`fit`).
+  - A session is not continued unasked (`KODOKU_MAX_KIRO_SESSIONS`), and unfinished Judge, contract and test drafts are kept for the next run.

@@ -11,10 +11,15 @@
 - Every call is written to an audit log as JSON lines: who, tool, argument keys (not values), outcome.
   Lines are hash-chained (audit.py). If the chain is already broken when the gateway starts, tools that
   change records are refused until a person looks at it: no unaudited change. Read-only tools still work.
+- Links (links.py) let the revived targets work together: pass_link hands every record one target gives
+  to the target the plan links it to. Only links that passed their check, with both ends unchanged since,
+  are served. A link that touches personal records is confirmed by a person once per pass, and every
+  record handed on is audited under the link's name.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from datetime import datetime, timezone
@@ -23,12 +28,32 @@ from typing import Any
 
 from . import audit as audit_log
 from . import obs
-from .isolation import OrganError, OrganProcess
+from .isolation import OrganError, make_worker
+from .links import MAX_PASS, servable
 from .organ_runtime import CONFIRM_SCHEMA, Organ, Rejected, Store
 from .raising import verify_lock
 
 SEP = "__"
 MAX_FOUND = 8
+CONFIRM_CHARS = 8000  # a person confirms only what they were shown in full, so more than this is not asked
+
+
+def record_keys(records: list[dict]) -> list[str]:
+    """One key per record for the hand-off ledger. Two records with equal content are still two records."""
+    count: dict[str, int] = {}
+    keys = []
+    for r in records:
+        body = json.dumps(r, sort_keys=True, ensure_ascii=False, default=str)
+        count[body] = count.get(body, 0) + 1
+        keys.append(hashlib.sha256(f"{count[body]}:{body}".encode("utf-8")).hexdigest())
+    return keys
+
+
+def confirm_state(what: str, payload) -> str:
+    """The request_state of a confirmation: what is asked about, plus a hash of exactly what the person saw.
+    A yes comes back with this state; if the arguments or records differ by then, the person is asked again."""
+    body = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
+    return f"{what}:{hashlib.sha256(body.encode('utf-8')).hexdigest()[:32]}"
 
 
 class Gateway:
@@ -46,13 +71,38 @@ class Gateway:
                 self.audit_problem = f"audit log broken at line {chk['first_bad_line']}: {chk['reason']}"
         if not self.raise_dir.is_dir():
             raise FileNotFoundError(f"no raised organs in {self.raise_dir}")
+        approved = self._approved_plan()
         for folder in sorted(p for p in self.raise_dir.iterdir() if p.is_dir()):
             ok, why = verify_lock(folder)
+            if ok is not None and approved is not None and ok["lock"].get("plan_sha256") != approved:
+                ok, why = None, "raised for another plan than the one a person approved; raise it again"
             if ok is None:
                 self.refused[folder.name] = why
                 continue
             # organ code never loads in this process: each organ runs in its own worker (isolation.py)
-            self.organs[folder.name] = Organ(ok["contract"], OrganProcess(folder / "impl.py", store), store)
+            self.organs[folder.name] = Organ(ok["contract"], make_worker(folder / "impl.py", store), store)
+        self.links: dict[str, dict] = {}
+        self.links_refused: dict[str, str] = {}
+        if (self.raise_dir.parent / "judge" / "plan.json").is_file():
+            served, self.links_refused = servable(self.raise_dir.parent)
+            for lid, ln in served.items():
+                down = [t for t in (ln["from"], ln["to"]) if t not in self.organs]
+                if down:
+                    self.links_refused[lid] = f"{', '.join(down)} is not served"
+                else:
+                    self.links[lid] = ln
+
+    def _approved_plan(self) -> str | None:
+        """The hash of this run's approved plan. "" when there is a plan but no valid approval (nothing matches
+        it, so nothing is served); None when the folder has no plan at all (the hand-written reference organ)."""
+        plan = self.raise_dir.parent / "judge" / "plan.json"
+        if not plan.is_file():
+            return None
+        from .judge import plan_sha256, require_approved
+        try:
+            return plan_sha256(require_approved(plan))
+        except Exception:  # noqa: BLE001 - unreadable, unapproved or changed: fail closed
+            return ""
 
     # --- catalogue ---------------------------------------------------------------------------
 
@@ -113,7 +163,17 @@ META_TOOLS = [
       "required": ["name", "arguments"], "additionalProperties": False}, False),
     ("app_status", "Which organs are served, and which were refused and why.",
      {"type": "object", "properties": {}, "additionalProperties": False}, True),
+    ("list_links", "How the app's parts work together: each link hands records from one part to another.",
+     {"type": "object", "properties": {}, "additionalProperties": False}, True),
+    ("pass_link", "Hand every record one part gives to the part a link joins it to, for example new hospital "
+     "admissions to the missing-person registry. Links that touch personal records ask a person to confirm.",
+     {"type": "object", "properties": {"link": {"type": "string", "minLength": 6, "maxLength": 70}},
+      "required": ["link"], "additionalProperties": False}, False),
 ]
+
+
+def link_view(ln: dict) -> dict:
+    return {k: ln[k] for k in ("id", "plain", "from", "to", "carries", "mode", "touches_personal_records")}
 
 
 def serve_gateway(gw: Gateway, name: str = "kodoku-app"):
@@ -144,7 +204,14 @@ def serve_gateway(gw: Gateway, name: str = "kodoku-app"):
         if params.name == "find_tools":
             return text({"tools": gw.find(args["query"])})
         if params.name == "app_status":
-            return text({"served": sorted(gw.organs), "refused": gw.refused, "audit": gw.audit_problem or "ok"})
+            return text({"served": sorted(gw.organs), "refused": gw.refused, "audit": gw.audit_problem or "ok",
+                         "links": sorted(gw.links), "links_refused": gw.links_refused})
+        if params.name == "list_links":
+            return text({"links": [link_view(ln) for _, ln in sorted(gw.links.items())],
+                         "refused": gw.links_refused})
+        if params.name == "pass_link":
+            with obs.span(f"pass_link {args['link']}", **{"kodoku.link": args["link"]}):
+                return pass_link(args["link"], params)
         try:
             organ, tool = gw.resolve(args["name"])
         except Rejected as e:
@@ -168,12 +235,18 @@ def serve_gateway(gw: Gateway, name: str = "kodoku-app"):
         inner = args["arguments"]
         if gw.audit_problem and not tool["read_only"]:
             return text(f"refused: {gw.audit_problem}; changes stay off until a person checks it", True)
-        if tool["needs_confirmation"]:
-            if params.input_responses is None:
+        if not tool["read_only"]:  # every change is confirmed, whatever the contract says
+            state = confirm_state(args["name"], inner)
+            shown = obs.plain(json.dumps(inner, ensure_ascii=False))
+            if len(shown) > CONFIRM_CHARS:
+                gw.audit(args["name"], inner, "refused")
+                return text(f"refused: the change is {len(shown)} characters, too long to show a person in full "
+                            f"(at most {CONFIRM_CHARS}); make it smaller", True)
+            if params.input_responses is None or params.request_state != state:
                 req = t.ElicitRequest(params=t.ElicitRequestFormParams(
-                    message=f"{args['name']} will change records with {json.dumps(inner, ensure_ascii=False)[:400]}. Go ahead?",
+                    message=f"{args['name']} will change records with {shown}. Go ahead?",
                     requested_schema=CONFIRM_SCHEMA))
-                return t.InputRequiredResult(input_requests={"ok": req}, request_state=args["name"])
+                return t.InputRequiredResult(input_requests={"ok": req}, request_state=state)
             ans = params.input_responses.get("ok")
             if not (isinstance(ans, t.ElicitResult) and ans.action == "accept" and (ans.content or {}).get("ok") is True):
                 gw.audit(args["name"], inner, "declined")
@@ -192,6 +265,69 @@ def serve_gateway(gw: Gateway, name: str = "kodoku-app"):
         if not gw.audit(args["name"], inner, "ok") and not tool["read_only"]:
             return text(f"{args['name']} ran, but {gw.audit_problem}. Further changes are refused.", True)
         return text(out)
+
+    def pass_link(lid: str, params):
+        ln = gw.links.get(lid)
+        if ln is None:
+            why = gw.links_refused.get(lid)
+            return text(f"link {lid} is not served" + (f": {why}" if why else "; use list_links"), True)
+        name = lid
+        if gw.audit_problem:
+            return text(f"refused: {gw.audit_problem}; changes stay off until a person checks it", True)
+        src, dst = gw.organs[ln["from"]], gw.organs[ln["to"]]
+        try:
+            records = src.call(ln["from_tool"])["records"]
+        except (Rejected, OrganError, RuntimeError) as e:
+            gw.audit(name, {}, "error")
+            return text(f"{ln['from']} could not give its records: {str(e)[:200]}", True)
+        if not records:
+            gw.audit(name, {}, "ok")
+            return text({"link": lid, "given": 0, "taken": 0, "refused": [], "note": "nothing to hand on"})
+        # Records handed on least often go first, so every record gets its turn however many there are. A record
+        # goes again in a later pass: the other side may only now hold what it belongs to (an admission first, the
+        # missing-person report later). The link check makes sure taking a record again creates nothing again.
+        ledger = gw.store.handed(lid)
+        todo = sorted(zip(record_keys(records), records), key=lambda x: ledger.get(x[0], 0))
+        pairs, shown = [], ""
+        for key, r in todo[:MAX_PASS]:
+            line = "\n- " + obs.plain(json.dumps(r, ensure_ascii=False, sort_keys=True))
+            if len(line) > CONFIRM_CHARS and not pairs:
+                return text(f"refused: one record is {len(line)} characters, too long to show a person in full", True)
+            if len(shown) + len(line) > CONFIRM_CHARS:
+                break  # the rest goes in the next pass, shown in full then
+            pairs.append((key, r))
+            shown += line
+        batch = [r for _, r in pairs]
+        # every change is confirmed by a person, and they see every record
+        state = confirm_state(lid, batch)
+        if params.input_responses is None or params.request_state != state:
+            req = t.ElicitRequest(params=t.ElicitRequestFormParams(
+                message=(f"{lid} will hand {len(batch)} {ln['carries']} records from {ln['from']} to {ln['to']}"
+                         f" ({obs.plain(ln['plain'])}):{shown}\nGo ahead?"),
+                requested_schema=CONFIRM_SCHEMA))
+            return t.InputRequiredResult(input_requests={"ok": req}, request_state=state)
+        ans = params.input_responses.get("ok")
+        if not (isinstance(ans, t.ElicitResult) and ans.action == "accept" and (ans.content or {}).get("ok") is True):
+            gw.audit(name, {}, "declined")
+            return text("not confirmed; nothing was handed on", True)
+        taken, refused = 0, []
+        for i, (key, r) in enumerate(pairs):
+            try:
+                gw.store.mark_handed(lid, key)
+                dst.call(ln["to_tool"], record=r)
+            except Rejected as e:
+                refused.append({"index": i, "reason": str(e)[:200]})
+                outcome = "refused"
+            except (OrganError, RuntimeError) as e:
+                refused.append({"index": i, "reason": f"error: {str(e)[:160]}"})
+                outcome = "error"
+            else:
+                taken += 1
+                outcome = "ok"
+            if not gw.audit(f"{name} {ln['to']}{SEP}{ln['to_tool']}", {"record": r}, outcome):
+                return text(f"{lid} stopped after {i + 1} records: {gw.audit_problem}", True)
+        return text({"link": lid, "given": len(records), "taken": taken, "refused": refused,
+                     "left_for_next_pass": sum(ledger.get(k, 0) == 0 for k, _ in todo[len(pairs):])})
 
     return Server(name, on_list_tools=list_tools, on_call_tool=call_tool)
 

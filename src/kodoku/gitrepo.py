@@ -32,6 +32,7 @@ class TreeEntry:
     kind: str  # "blob" or "commit" (submodule)
     oid: str
     size: int | None  # None for submodules
+    repo: str | None = None  # the cached repo holding the blob, for files of an included part; None = the organ's
 
     @property
     def is_symlink(self) -> bool:
@@ -193,3 +194,121 @@ class BlobReader:
 
     def __exit__(self, *exc) -> None:
         self.close()
+
+
+class MultiReader:
+    """Reads blobs of the organ and of its included parts, each from the repo that holds it."""
+
+    def __init__(self, git: Git, repo: Path, entries: list[TreeEntry]):
+        self.owner = {e.oid: e.repo for e in entries if e.repo}
+        self.readers = {None: BlobReader(git, repo)}
+        try:
+            for r in sorted({r for r in self.owner.values() if r}):
+                self.readers[r] = BlobReader(git, Path(r))
+        except Exception:
+            self.close()
+            raise
+
+    def read(self, oid: str) -> bytes:
+        return self.readers[self.owner.get(oid)].read(oid)
+
+    def close(self) -> None:
+        for r in self.readers.values():
+            r.close()
+
+    def __enter__(self) -> "MultiReader":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+
+# --- parts: first-party submodules -----------------------------------------------------------
+# Old projects often keep their own code in submodules (SwiftRiver's stream plugins live in separate repos).
+# A submodule from the same owner as the organ is part of it: fetched at the commit the organ pins and read
+# like the organ's own files. Anything else is a third-party library and stays out, as vendored code does.
+
+MAX_PARTS = 30
+_SCP = re.compile(r"^[\w.-]+@([\w.-]+):(.+)$")  # git@github.com:owner/repo.git
+
+
+def submodule_urls(git: Git, repo: Path, sha: str) -> dict[str, str]:
+    """path -> url from the organ's .gitmodules at its pinned commit (read as data, never run)."""
+    try:
+        out = git.run(["config", "--blob", f"{sha}:.gitmodules", "--get-regexp", r"^submodule\..*\.(path|url)$"],
+                      cwd=repo)
+    except GitError:
+        return {}
+    paths, urls = {}, {}
+    for line in out.decode("utf-8", "replace").splitlines():
+        key, _, val = line.partition(" ")
+        name, _, kind = key[len("submodule."):].rpartition(".")
+        (paths if kind == "path" else urls)[name] = val.strip()
+    return {p: urls[n] for n, p in paths.items() if n in urls}
+
+
+def first_party_url(organ_url: str, sub_url: str, allow_file: bool = False) -> str | None:
+    """The https (or, in tests, file) URL of a submodule from the organ's own owner; None for anything else."""
+    from urllib.parse import urljoin, urlsplit
+    u = sub_url.strip()
+    if u.startswith(("./", "../")):
+        u = urljoin(organ_url.rstrip("/") + "/", u)
+    m = _SCP.match(u)
+    if m:
+        u = f"https://{m.group(1)}/{m.group(2)}"
+    if u.startswith("git://"):
+        u = "https://" + u[len("git://"):]
+    o, s = urlsplit(organ_url), urlsplit(u)
+    # the URL comes from the organ, which is untrusted: ../ or an escape could leave the owner after the check
+    if (s.query or s.fragment or s.username or s.password or s.port or "%" in s.path or "\\" in s.path
+            or any(seg in (".", "..") for seg in s.path.split("/"))):
+        return None
+    if s.scheme == "file" or o.scheme == "file":
+        if not (allow_file and s.scheme == o.scheme == "file"):
+            return None
+        same = Path(s.path).parent.as_posix().lower() == Path(o.path.rstrip("/")).parent.as_posix().lower()
+        return u if same else None
+    if s.scheme != "https" or o.scheme != "https" or (s.hostname or "").lower() != (o.hostname or "").lower():
+        return None
+    owner = lambda p: p.strip("/").split("/")[0].lower()  # noqa: E731
+    if not s.path.strip("/") or "/" not in s.path.strip("/") or owner(s.path) != owner(o.path):
+        return None
+    return u
+
+
+def include_parts(git: Git, organ_url: str, repo: Path, sha: str, entries: list[TreeEntry],
+                  skip=lambda path: False) -> tuple[list[TreeEntry], list[dict], list[dict], list[str]]:
+    """Replace first-party submodule entries with their files. Returns (entries, parts included,
+    third-party submodules left out, first-party or unknown submodules that could not be read)."""
+    urls = submodule_urls(git, repo, sha)
+    out, parts, vendored, missing = [], [], [], []
+    for e in entries:
+        if not e.is_submodule:
+            out.append(e)
+            continue
+        url = urls.get(e.path)
+        fp = first_party_url(organ_url, url, git.allow_file) if url else None
+        if url and (fp is None or skip(e.path + "/")):  # a library, or a part the jar excludes
+            vendored.append({"path": e.path, "repo": url})
+            out.append(e)
+            continue
+        if fp is None or len(parts) >= MAX_PARTS:
+            missing.append(e.path)
+            out.append(e)
+            continue
+        try:
+            sub_repo, sub_sha = git.fetch(fp, e.oid)
+            sub = git.ls_tree(sub_repo, sub_sha)
+        except GitError:
+            missing.append(e.path)
+            out.append(e)
+            continue
+        files = 0
+        for s in sub:
+            # a submodule inside a part stays a submodule: it is listed, not followed
+            out.append(TreeEntry(f"{e.path}/{s.path}", e.path_ok and s.path_ok, s.mode, s.kind, s.oid, s.size,
+                                 None if s.is_submodule else str(sub_repo)))
+            files += not s.is_submodule
+        parts.append({"path": e.path, "repo": fp, "commit": sub_sha, "files": files, "cache": str(sub_repo)})
+    out.sort(key=lambda x: x.path)
+    return out, parts, vendored, missing

@@ -22,6 +22,8 @@
           "license": {"type": "string", "maxLength": 200},
           "status": {"type": "string", "maxLength": 200},
           "role": {"type": "string", "maxLength": 500},
+          "bundled": {"type": "array", "maxItems": 50, "items": {"type": "string", "minLength": 2, "maxLength": 300}},
+          "look_first": {"type": "array", "maxItems": 20, "items": {"type": "string", "minLength": 2, "maxLength": 300}},
           "exclude": {
             "type": "array",
             "maxItems": 100,

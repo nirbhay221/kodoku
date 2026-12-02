@@ -61,7 +61,8 @@ def test_each_organ_has_its_own_store():
     assert b.call("echo", text="2") == {"n": 1}
     assert a.call("echo", text="3") == {"n": 2}
 '''
-    result = run_tests(CONTRACT, impl, tests, timeout=60)
+    writes = {**CONTRACT, "tools": [{**CONTRACT["tools"][0], "read_only": False}]}
+    result = run_tests(writes, impl, tests, timeout=60)
     assert result.ok and all(result.tests.values()), result.detail
 
 
@@ -71,3 +72,88 @@ def test_a_hanging_tool_fails_fast():
     result = run_tests(CONTRACT, impl, TESTS, timeout=90)
     assert result.ok and not any(result.tests.values()), result.detail
     assert time.monotonic() - started < 40
+
+
+def test_code_fitted_to_the_inputs_it_saw_is_refused():
+    """The implementer sees the tests run on fixed inputs. Code that stores those inputs passes them all."""
+    impl = "def echo(store, *, text):\n    return {'text': text}\n"
+    # the same test text both times: Hypothesis picks its fixed inputs from the test's own source
+    test = """@given(st.text(max_size=8))
+def test_t_r_001_echo(text):
+    out = new_organ().call("echo", text=text)
+    assert out == {"text": text}
+"""
+    tests = HEAD + test
+    assert run_tests(CONTRACT, impl, tests, timeout=60).ok
+    # what a run really sends, written to a file in its throwaway folder
+    spy = HEAD + """import json
+SEEN, real = [], new_organ
+
+class Spy:
+    def call(self, tool, **args):
+        SEEN.append(args["text"])
+        return real().call(tool, **args)
+
+new_organ = Spy
+""" + test + """
+def test_t_r_001_show():
+    open("seen.json", "w").write(json.dumps(SEEN))
+"""
+
+    def seen(seed=None):
+        import json
+        import shutil
+        from types import SimpleNamespace
+
+        import kodoku.burn as B
+        keep, real = [], B.shutil
+        B.shutil = SimpleNamespace(rmtree=lambda p, **kw: keep.append(p))
+        try:
+            run_tests(CONTRACT, impl, spy, timeout=60, seed=seed)
+        finally:
+            B.shutil = real
+        got = set(json.loads((keep[0] / "seen.json").read_text()))
+        shutil.rmtree(keep[0], ignore_errors=True)
+        return got
+    fixed, fresh = seen(), seen(7)
+    assert fixed == seen() and fresh == seen(7)          # both repeat exactly
+    assert len(fresh - fixed) > 20                       # and the fresh run really sends other inputs
+    fitted = f"KNOWN = {ascii(sorted(fixed))}\ndef echo(store, *, text):\n    return {{'text': text if text in KNOWN else ''}}\n"
+    r = run_tests(CONTRACT, fitted, tests, timeout=60)
+    assert r.ok and all(r.tests.values()), r.detail      # it passes everything the implementer can see
+    rep = burn(CONTRACT, fitted, tests, ["T-R-001"], mutant_limit=3, threshold=0.1, timeout=60)
+    assert not rep.passed and "inputs the implementer had not seen" in rep.contract_problems[0]
+
+
+def test_a_skipped_test_proves_nothing():
+    tests = HEAD + "import pytest\n" + """@given(st.text())
+def test_t_r_001_a(text):
+    assert new_organ().call("echo", text=text) == {"n": 1}
+
+def test_t_r_001_b():
+    pytest.skip("not today")
+
+@pytest.mark.xfail
+def test_t_r_001_c():
+    assert False
+"""
+    r = run_tests(CONTRACT, "def echo(store, *, text):\n    return {'n': 1}\n", tests, timeout=60)
+    assert r.tests == {"test_t_r_001_a": True, "test_t_r_001_b": False, "test_t_r_001_c": False}
+
+
+def test_a_mutant_run_that_broke_is_not_evidence(monkeypatch):
+    import kodoku.burn as B
+    real = B.run_tests
+
+    def flaky(contract, impl, tests, timeout=180, seed=None):
+        if impl != IMPL_OK and "NotImplementedError" not in impl:
+            return B.RunResult(False, detail="the disk was full")
+        return real(contract, impl, tests, timeout, seed)
+    IMPL_OK = "def echo(store, *, text):\n    if text == 'no':\n        return {'n': 2}\n    return {'n': 1}\n"
+    tests = HEAD + """@given(st.text())
+def test_t_r_001_a(text):
+    assert new_organ().call("echo", text=text) == {"n": 2 if text == "no" else 1}
+"""
+    monkeypatch.setattr(B, "run_tests", flaky)
+    rep = B.burn(CONTRACT, IMPL_OK, tests, ["T-R-001"], mutant_limit=4, timeout=60)
+    assert rep.mutants_total == 0 and rep.mutation_score is None and not rep.passed

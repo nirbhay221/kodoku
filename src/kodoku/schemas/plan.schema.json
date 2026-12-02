@@ -5,7 +5,7 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "jar", "run", "status", "approval", "organ_inputs", "capabilities", "organs",
-               "shared_model", "baseline_checks", "vulnerabilities", "code_security", "license_notes",
+               "shared_model", "links", "unlinked", "baseline_checks", "vulnerabilities", "code_security", "license_notes",
                "decision_records", "objections", "check_errors", "history"],
   "$defs": {
     "text": {"type": "string", "minLength": 1},
@@ -13,7 +13,7 @@
     "organ": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"}
   },
   "properties": {
-    "schema_version": {"const": 1},
+    "schema_version": {"const": 2},
     "jar": {"type": "string"},
     "run": {"type": "string"},
     "status": {"enum": ["draft", "approved"]},
@@ -27,7 +27,8 @@
     "organ_inputs": {"type": "array", "items": {
       "type": "object", "additionalProperties": false, "required": ["organ", "status", "rules", "limits"],
       "properties": {"organ": {"$ref": "#/$defs/organ"}, "status": {"enum": ["complete", "incomplete", "unreachable"]},
-                     "rules": {"type": "integer", "minimum": 0}, "limits": {"type": "array", "items": {"type": "string"}}}}},
+                     "rules": {"type": "integer", "minimum": 0}, "limits": {"type": "array", "items": {"type": "string"}},
+                     "dossier_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}}},
     "capabilities": {"type": "array", "items": {
       "type": "object", "additionalProperties": false,
       "required": ["id", "plain", "sources", "overlap", "mode", "mode_reason", "touches_personal_records"],
@@ -48,6 +49,23 @@
                      "into": {"oneOf": [{"$ref": "#/$defs/organ"}, {"type": "null"}]},
                      "reason": {"$ref": "#/$defs/text"}, "evidence": {"$ref": "#/$defs/ids"},
                      "lost_rules": {"$ref": "#/$defs/ids"}}}},
+    "links": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "plain", "from", "to", "carries", "from_rules", "to_rules", "mode", "mode_reason",
+                   "touches_personal_records"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^LINK-[a-z0-9][a-z0-9-]{0,60}$"},
+        "plain": {"$ref": "#/$defs/text"},
+        "from": {"$ref": "#/$defs/organ"}, "to": {"$ref": "#/$defs/organ"},
+        "carries": {"type": "string", "pattern": "^[A-Z][A-Za-z0-9]{0,63}$"},
+        "from_rules": {"$ref": "#/$defs/ids", "minItems": 1}, "to_rules": {"$ref": "#/$defs/ids", "minItems": 1},
+        "mode": {"enum": ["ai", "deterministic", "ai-assisted with human confirmation"]},
+        "mode_reason": {"$ref": "#/$defs/text"},
+        "touches_personal_records": {"type": "boolean"}}}},
+    "unlinked": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false, "required": ["target", "reason", "evidence"],
+      "properties": {"target": {"$ref": "#/$defs/organ"}, "reason": {"$ref": "#/$defs/text"},
+                     "evidence": {"$ref": "#/$defs/ids", "minItems": 1}}}},
     "shared_model": {
       "type": "object", "additionalProperties": false, "required": ["entities", "mappings", "unmapped", "conflicts"],
       "properties": {

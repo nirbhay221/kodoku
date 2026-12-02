@@ -5,7 +5,8 @@ Each beat checks, for every raised target:
 2. the spec tests still pass in today's environment (dependencies drift even when code does not);
 3. the MCP protocol the target was raised under is still the one the installed SDK speaks.
 And for the app as a whole:
-4. the Python packages installed right now, scanned with OSV-Scanner for known vulnerabilities.
+4. the Python packages installed right now, scanned with OSV-Scanner for known vulnerabilities;
+5. every link of the approved plan: the linked targets can still hand records to each other (links.py).
 The beat is written to `heartbeat/<time>.json`; any problem makes the beat fail.
 
 `write_ci` adds the same beat to GitHub Actions, plus OSV-Scanner's reusable workflow and a Renovate
@@ -80,6 +81,20 @@ def scan_environment(scanner: str | None) -> dict:
             "vulnerabilities": [{"package": n, "version": ver, "id": i} for n, ver, i in vulns]}
 
 
+def check_links_beat(run_dir: Path, samples: int = 20) -> dict:
+    """Every link checked again: a dependency upgrade or an edit to one end must not quietly break the
+    hand-off between two parts. A run without an approved plan has no links to check."""
+    if not (run_dir / "judge" / "plan.json").is_file():
+        return {"ok": True, "outcome": "skipped", "detail": "no plan in this run", "links": []}
+    from .judge import JudgeError
+    from .links import check_links
+    try:
+        rep = check_links(run_dir, samples=samples)
+    except JudgeError as e:
+        return {"ok": False, "outcome": "error", "detail": str(e), "links": []}
+    return {"ok": rep["ok"], "outcome": "checked", "detail": "", "links": rep["links"]}
+
+
 def beat(run_dir: str | Path, scanner: str | None, scan: bool = True) -> dict:
     run_dir = Path(run_dir)
     raise_dir = run_dir / "raise"
@@ -90,9 +105,10 @@ def beat(run_dir: str | Path, scanner: str | None, scan: bool = True) -> dict:
            {"ok": True, "outcome": "skipped", "detail": "", "vulnerabilities": []})
     from .audit import verify_chain
     chain = verify_chain(run_dir / "live" / "audit.jsonl")
+    links = check_links_beat(run_dir)
     report = {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "run": run_dir.name,
-              "ok": bool(targets) and all(t["ok"] for t in targets) and env["ok"] and chain["ok"],
-              "targets": targets, "environment": env, "audit": chain}
+              "ok": bool(targets) and all(t["ok"] for t in targets) and env["ok"] and chain["ok"] and links["ok"],
+              "targets": targets, "environment": env, "links": links, "audit": chain}
     out = run_dir / "heartbeat"
     out.mkdir(exist_ok=True)
     (out / (report["at"].replace(":", "") + ".json")).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
@@ -147,6 +163,10 @@ RENOVATE = {
 
 def write_ci(repo_root: str | Path, run_path: str) -> list[Path]:
     root = Path(repo_root)
+    ignored = subprocess.run(["git", "-C", str(root), "check-ignore", "-q", run_path], capture_output=True, timeout=30)
+    if ignored.returncode == 0:
+        raise ValueError(f"{run_path} is ignored by git, so CI would never see the raised app; copy the run to a "
+                         "folder that is committed and point heartbeat there")
     wf = root / ".github" / "workflows" / "heartbeat.yml"
     wf.parent.mkdir(parents=True, exist_ok=True)
     wf.write_text(ci_workflow(run_path), encoding="utf-8")

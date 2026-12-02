@@ -57,3 +57,13 @@ The Judge reads every dossier in a run and writes a fusion plan: which organs fu
 2. THE SYSTEM SHALL keep the plan in `draft` status until a human approves it.
 3. WHEN a human edits a decision THE SYSTEM SHALL record the edit and who made it as a decision record.
 4. THE SYSTEM SHALL refuse to start Raise on a plan that is not `approved`.
+
+## Requirement 9: Links
+**User story:** As a coordinator, I want the revived parts to work together, so that what one part learns reaches the others.
+
+1. THE SYSTEM SHALL write each link as: the target that hands records on, the target that takes them, the shared entity carried, what it does for a coordinator, and the rule IDs on both sides that ground it.
+2. THE SYSTEM SHALL join every raised target into one connected body, unless the plan lists the target as unlinked with a reason and evidence.
+3. THE SYSTEM SHALL refuse a link between a target and itself, a link that carries an entity outside the shared model, a link whose rules belong to neither end, and a duplicate link.
+4. WHEN a link hands on personal records THE SYSTEM SHALL refuse the mode `ai` for it.
+5. THE SYSTEM SHALL show dropped organs and every link to the person who approves the plan.
+6. WHEN the person removes a link or changes its mode THE SYSTEM SHALL record the edit as a decision record and check the plan again before approval.

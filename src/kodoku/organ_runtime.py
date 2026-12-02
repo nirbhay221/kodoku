@@ -54,6 +54,8 @@ class Store:
             self._db.execute("PRAGMA journal_mode = WAL")  # readers do not block the one writer
             self._db.execute("PRAGMA synchronous = NORMAL")
         self._write("CREATE TABLE IF NOT EXISTS records (entity TEXT, id TEXT, body TEXT, PRIMARY KEY (entity, id))", ())
+        self._write("CREATE TABLE IF NOT EXISTS versions (entity TEXT PRIMARY KEY, n INTEGER)", ())
+        self._write("CREATE TABLE IF NOT EXISTS handed (link TEXT, sha TEXT, n INTEGER, PRIMARY KEY (link, sha))", ())
 
     def _write(self, sql: str, params: tuple) -> sqlite3.Cursor:
         with self._lock:
@@ -71,9 +73,44 @@ class Store:
             raise TypeError("put(entity: str, record: dict)")
         rec = dict(record)
         rec["id"] = str(rec.get("id") or uuid.uuid4().hex)
-        self._write("INSERT OR REPLACE INTO records VALUES (?, ?, ?)",
-                    (entity, rec["id"], json.dumps(rec, sort_keys=True, default=str)))
+        self.apply([(entity, rec["id"], json.dumps(rec, sort_keys=True, default=str))], {})
         return rec["id"]
+
+    def version(self, entity: str) -> int:
+        with self._lock:
+            row = self._db.execute("SELECT n FROM versions WHERE entity=?", (entity,)).fetchone()
+        return row[0] if row else 0
+
+    def apply(self, changes: list[tuple[str, str, str | None]], expected: dict[str, int]) -> None:
+        """Write every change or none, in one transaction. `expected` holds the version of each entity the
+        call looked at: if another process changed one since, nothing is written."""
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                for entity, n in expected.items():
+                    row = self._db.execute("SELECT n FROM versions WHERE entity=?", (entity,)).fetchone()
+                    if (row[0] if row else 0) != n:
+                        raise Rejected("the records changed while this ran; nothing was changed, try again")
+                for entity, rid, body in changes:
+                    if body is None:
+                        self._db.execute("DELETE FROM records WHERE entity=? AND id=?", (entity, rid))
+                    else:
+                        self._db.execute("INSERT OR REPLACE INTO records VALUES (?, ?, ?)", (entity, rid, body))
+                for entity in {c[0] for c in changes}:
+                    self._db.execute("INSERT INTO versions VALUES (?, 1) ON CONFLICT(entity) DO UPDATE SET n = n + 1",
+                                     (entity,))
+            except BaseException:
+                self._db.execute("ROLLBACK")
+                raise
+            self._db.execute("COMMIT")
+
+    def handed(self, link: str) -> dict[str, int]:
+        """How often each record was handed on over a link, so a pass starts with those that waited longest."""
+        with self._lock:
+            return dict(self._db.execute("SELECT sha, n FROM handed WHERE link=?", (link,)).fetchall())
+
+    def mark_handed(self, link: str, sha: str) -> None:
+        self._write("INSERT INTO handed VALUES (?, ?, 1) ON CONFLICT(link, sha) DO UPDATE SET n = n + 1", (link, sha))
 
     def get(self, entity: str, id: str) -> dict | None:
         with self._lock:
@@ -94,7 +131,71 @@ class Store:
         return [r for r in self.all(entity) if all(r.get(k) == v for k, v in equals.items())]
 
     def delete(self, entity: str, id: str) -> bool:
-        return self._write("DELETE FROM records WHERE entity=? AND id=?", (entity, str(id))).rowcount > 0
+        if self.get(entity, str(id)) is None:
+            return False
+        self.apply([(entity, str(id), None)], {})
+        return True
+
+
+class Txn:
+    """What one tool call sees of the store. Its writes stay here until the call has succeeded and its answer
+    fits the contract; then all of them are written at once, or none. A crash, timeout, refusal or bad answer
+    half way through leaves the records untouched, and a tool that says read_only cannot write at all."""
+
+    def __init__(self, store: Store, read_only: bool = False):
+        self.store, self.read_only = store, read_only
+        self._seen: dict[str, int] = {}
+        self._changes: dict[tuple[str, str], str | None] = {}
+
+    def _look(self, entity: str) -> None:
+        if entity not in self._seen:
+            self._seen[entity] = self.store.version(entity)
+
+    def _may_write(self) -> None:
+        if self.read_only:
+            raise TypeError("this tool is read_only, so it cannot change records")
+
+    def put(self, entity: str, record: dict) -> str:
+        if not isinstance(entity, str) or not entity or not isinstance(record, dict):
+            raise TypeError("put(entity: str, record: dict)")
+        self._may_write()
+        self._look(entity)
+        rec = dict(record)
+        rec["id"] = str(rec.get("id") or uuid.uuid4().hex)
+        self._changes[entity, rec["id"]] = json.dumps(rec, sort_keys=True, default=str)
+        return rec["id"]
+
+    def get(self, entity: str, id: str) -> dict | None:
+        self._look(entity)
+        key = (entity, str(id))
+        if key in self._changes:
+            body = self._changes[key]
+            return json.loads(body) if body is not None else None
+        return self.store.get(entity, str(id))
+
+    def all(self, entity: str) -> list[dict]:
+        self._look(entity)
+        out = {r["id"]: r for r in self.store.all(entity)}
+        for (e, rid), body in self._changes.items():
+            if e == entity:
+                out.pop(rid, None)
+                if body is not None:
+                    out[rid] = json.loads(body)
+        return [out[k] for k in sorted(out)]
+
+    def find(self, entity: str, **equals: Any) -> list[dict]:
+        return [r for r in self.all(entity) if all(r.get(k) == v for k, v in equals.items())]
+
+    def delete(self, entity: str, id: str) -> bool:
+        self._may_write()
+        if self.get(entity, id) is None:
+            return False
+        self._changes[entity, str(id)] = None
+        return True
+
+    def commit(self) -> None:
+        if self._changes:
+            self.store.apply([(e, i, b) for (e, i), b in self._changes.items()], self._seen)
 
 
 class Rejected(Exception):
@@ -199,9 +300,10 @@ class Organ:
             json.dumps(args, ensure_ascii=False, default=str).encode("utf-8")
         except UnicodeEncodeError:
             raise Rejected("invalid arguments: text is not valid Unicode") from None
+        txn = Txn(self.store, tool["read_only"])
         if isinstance(self.impl, ModuleType):  # in-process: Burn's own subprocess and unit tests
             try:
-                out = getattr(self.impl, name)(self.store, **args)
+                out = getattr(self.impl, name)(txn, **args)
             except ValueError as e:
                 raise Rejected(str(e)) from e
             try:  # same JSON round trip as the worker, so what is tested is what is served
@@ -209,10 +311,11 @@ class Organ:
             except (TypeError, ValueError) as e:
                 raise RuntimeError(f"{name} result is not JSON: {str(e)[:200]}") from e
         else:  # an isolation.OrganProcess: the gateway's path
-            out = self.impl.call(name, args)
+            out = self.impl.call(name, args, txn)
         err = _first_error(tool["output_schema"], out)
         if err:
             raise RuntimeError(f"{name} broke its output schema: {err}")
+        txn.commit()
         return out
 
 

@@ -8,6 +8,7 @@ Kodoku fuses several dead open-source projects from one field into one living, m
 
 - The unit of input is a **jar**: a list of dead repos from the same field. The first jar is crisis response (see `jar/crisis.yaml`).
 - The unit of output is **one app**, not one revived repo per input.
+- The revived parts are **linked**: what one part hands on, another takes in (a message becomes a report, a hospital admission answers a missing-person record). Every part joins one body unless the plan says why it stands alone.
 - Pipeline: Drain → Judge → Raise → Burn → Fuse → Live → Heartbeat.
 - A human approves the fusion plan before anything is raised.
 

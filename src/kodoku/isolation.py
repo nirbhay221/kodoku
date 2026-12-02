@@ -15,6 +15,11 @@ organ gets a worker process with:
 
 The worker cannot reach the database: it asks the parent for one of five store methods, with checked
 arguments, at most `max_store_ops` times per call.
+
+DockerOrganProcess runs the same worker inside a container instead, which also closes the gap a job
+object leaves on Windows (it cannot stop file access): no network, read-only root, every capability
+dropped, no privilege gain, an unprivileged user, caps on processes, memory and CPU, and only the
+organ's code mounted, read-only. Choose it with KODOKU_SANDBOX=docker.
 """
 
 from __future__ import annotations
@@ -123,6 +128,7 @@ class OrganProcess:
         self._job: _Job | None = None
         self._lines: queue.Queue = queue.Queue()
         self._tmp: str | None = None
+        self._view: Any = None
 
     # --- lifecycle ---------------------------------------------------------------------------
 
@@ -224,19 +230,19 @@ class OrganProcess:
             raise TypeError("unknown store call")
         if not params or not isinstance(params[0], str) or not params[0]:
             raise TypeError("entity must be a non-empty string")
-        entity = params[0]
+        entity, view = params[0], self._view or self.store
         if method == "put" and len(params) == 2 and isinstance(params[1], dict):
-            return self.store.put(entity, params[1])
+            return view.put(entity, params[1])
         if method in ("get", "delete") and len(params) == 2 and isinstance(params[1], (str, int)):
-            return getattr(self.store, method)(entity, str(params[1]))
+            return getattr(view, method)(entity, str(params[1]))
         if method == "all" and len(params) == 1:
-            return self.store.all(entity)
+            return view.all(entity)
         if method == "find" and len(params) == 2 and isinstance(params[1], dict) \
                 and all(isinstance(k, str) for k in params[1]):
-            return self.store.find(entity, **params[1])
+            return view.find(entity, **params[1])
         raise TypeError(f"bad arguments for store.{method}")
 
-    def call(self, tool: str, args: dict) -> dict:
+    def call(self, tool: str, args: dict, store: Any = None) -> dict:
         """Run one tool. Raises Rejected for a broken rule, OrganError if the tool raised, and
         OrganCrashed (after killing the worker) for a hang, crash, flood or protocol break."""
         import time
@@ -245,6 +251,7 @@ class OrganProcess:
                 self._kill()
                 self._start()
             try:
+                self._view = store if store is not None else self.store  # the one call's view of the records
                 return self._call(tool, args, time.monotonic() + self.call_timeout)
             except OrganCrashed:
                 self._kill()  # the next call gets a fresh worker
@@ -274,3 +281,125 @@ class OrganProcess:
                 raise OrganError(f"{tool} failed: {str(msg.get('message', 'error'))[:300]}")
             else:
                 raise OrganCrashed("organ worker broke the protocol")
+
+
+# --- Docker backend ------------------------------------------------------------------------------
+
+# python:3.12-slim (3.12.16), pinned by digest on 2026-11-27. Same minor version as the interpreter Burn
+# tests organs with, so an organ behaves the same in both.
+DOCKER_IMAGE = "python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b"
+# runc releases with the November 2025 container-escape fixes (CVE-2025-31133, -52565, -52881)
+RUNC_FIXED = {(1, 2): 8, (1, 3): 3}
+WORKER_ENV = ["PYTHONHASHSEED=0", "PYTHONDONTWRITEBYTECODE=1", "PYTHONIOENCODING=utf-8"]
+
+
+def runc_problem(version: str) -> str:
+    """Empty when this runc has the November 2025 escape fixes, else what is wrong."""
+    import re
+    m = re.match(r"(\d+)\.(\d+)\.(\d+)(?:-rc\.?(\d+))?", version or "")
+    if not m:
+        return f"runc version {version!r} is unknown, so the container-escape fixes cannot be confirmed"
+    major, minor, patch = int(m[1]), int(m[2]), int(m[3])
+    rc = int(m[4]) if m[4] else None
+    if (major, minor) > (1, 4) or ((major, minor) == (1, 4) and (rc is None or rc >= 3)):
+        return ""
+    if (major, minor) in RUNC_FIXED and patch >= RUNC_FIXED[(major, minor)]:
+        return ""
+    return (f"runc {version} lacks the November 2025 container-escape fixes (CVE-2025-31133, CVE-2025-52565, "
+            "CVE-2025-52881); update Docker to one with runc 1.2.8, 1.3.3, 1.4.0 or later")
+
+
+def docker_runc_version(timeout: float = 30) -> str | None:
+    try:
+        out = subprocess.run(["docker", "version", "--format",
+                              "{{range .Server.Components}}{{.Name}}={{.Version}} {{end}}"],
+                             capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    for part in out.stdout.split():
+        if part.startswith("runc="):
+            return part[5:]
+    return None
+
+
+class DockerOrganProcess(OrganProcess):
+    """Same protocol and limits as OrganProcess, with the worker inside a locked-down container."""
+
+    def __init__(self, impl_path: str | Path, store: Store, call_timeout: float = 10.0, memory_mb: int = 256,
+                 max_store_ops: int = 10_000, max_line_bytes: int = 4 << 20, start_timeout: float = 60.0,
+                 image: str = DOCKER_IMAGE):
+        super().__init__(impl_path, store, call_timeout, memory_mb, max_store_ops, max_line_bytes)
+        self.start_timeout = start_timeout
+        self.image = image
+        self.memory_mb = memory_mb
+        self._name: str | None = None
+        version = docker_runc_version()
+        self.runc = version
+        self.warning = runc_problem(version) if version else "Docker is not reachable"
+
+    def command(self, name: str, folder: str) -> list[str]:
+        return ["docker", "run", "--rm", "-i", "--name", name, "--label", "kodoku=organ",
+                "--network", "none", "--read-only", "--cap-drop", "ALL",
+                "--security-opt", "no-new-privileges",
+                "--user", "65534:65534",  # nobody
+                "--pids-limit", "16", "--memory", f"{self.memory_mb}m", "--memory-swap", f"{self.memory_mb}m",
+                "--cpus", "1", "--ulimit", "core=0", "--ulimit", "nofile=64:64",
+                "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=16m", "--workdir", "/tmp",
+                "--log-driver", "none",
+                "-v", f"{folder}:/organ:ro",
+                "--entrypoint", "/usr/bin/env", self.image,
+                # env -i: the image's own variables (PATH, GPG_KEY and so on) do not reach organ code either
+                "-i", *WORKER_ENV, "/usr/local/bin/python", "-I", "-S", "/organ/organ_worker.py",
+                "/organ/impl.py", str(self.memory)]
+
+    def _start(self) -> None:
+        import uuid
+        if self.warning == "Docker is not reachable":
+            raise OrganCrashed("organ sandbox: Docker is not reachable")
+        self._tmp = tempfile.mkdtemp(prefix="kodoku-organ-")
+        folder = Path(self._tmp) / "organ"
+        folder.mkdir()
+        shutil.copyfile(self.impl_path, folder / "impl.py")  # only these two files are visible inside
+        shutil.copyfile(WORKER, folder / "organ_worker.py")
+        self._name = f"kodoku-organ-{uuid.uuid4().hex[:16]}"
+        flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
+        self._proc = subprocess.Popen(self.command(self._name, str(folder)), stdin=subprocess.PIPE,
+                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=flags,
+                                      close_fds=True)
+        self._job = None
+        self.isolated = True
+        self._lines = queue.Queue()
+        threading.Thread(target=self._read, args=(self._proc, self._lines), daemon=True).start()
+        self._send({"op": "load"})
+        msg = self._next(deadline=self.start_timeout)  # pulling or starting a container takes longer than a call
+        if msg.get("op") != "ready" or not msg.get("ok"):
+            detail = str(msg.get("message", "no ready message"))[:500]
+            self._kill()
+            raise OrganCrashed(f"organ worker did not start: {detail}")
+
+    def _kill(self) -> None:
+        # Killing the docker client stops neither its container nor, on Windows, the com.docker.cli.exe
+        # helper it starts, which holds the pipes open. So the container is removed by name first; that
+        # ends the helper, the pipes close, and only then is the client cleaned up.
+        name, self._name = self._name, None
+        if name:
+            try:
+                subprocess.run(["docker", "rm", "-f", name], capture_output=True, timeout=60)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+            if self._proc is not None:
+                try:
+                    self._proc.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    pass
+        super()._kill()
+
+
+def make_worker(impl_path: str | Path, store: Store, sandbox: str | None = None, **kw) -> OrganProcess:
+    """`process` (the default) or `docker`, from the argument or KODOKU_SANDBOX."""
+    sandbox = (sandbox or os.environ.get("KODOKU_SANDBOX") or "process").lower()
+    if sandbox == "docker":
+        return DockerOrganProcess(impl_path, store, **kw)
+    if sandbox == "process":
+        return OrganProcess(impl_path, store, **kw)
+    raise ValueError(f"unknown sandbox {sandbox!r}; use process or docker")

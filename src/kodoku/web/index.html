@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kodoku</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header>
+  <h1>Kodoku</h1>
+  <p id="lead">One living app, made from many dead ones.</p>
+</header>
+
+<form id="login" hidden>
+  <label for="password">Password</label>
+  <input id="password" type="password" autocomplete="current-password" required>
+  <button>Sign in</button>
+  <p id="login-error" class="error" role="alert"></p>
+</form>
+
+<main id="app" hidden>
+  <p id="warning" class="error" role="alert"></p>
+
+  <section id="ask-box" hidden aria-labelledby="ask-title">
+    <h2 id="ask-title">Ask the whole app</h2>
+    <form id="ask">
+      <label for="question">Your question</label>
+      <textarea id="question" rows="2" maxlength="2000" required
+        placeholder="Who is still unaccounted for in sector 4, and which shelters have space?"></textarea>
+      <button>Ask</button>
+    </form>
+    <div id="answer" aria-live="polite"></div>
+  </section>
+
+  <section aria-labelledby="parts-title">
+    <h2 id="parts-title">What crawled out of the jar</h2>
+    <div id="parts"></div>
+  </section>
+
+  <section aria-labelledby="links-title">
+    <h2 id="links-title">How the parts work together</h2>
+    <div id="links"></div>
+  </section>
+
+  <section aria-labelledby="proposals-title">
+    <h2 id="proposals-title">Waiting for your decision</h2>
+    <p class="note">Background AI reads the app and proposes changes. Nothing happens until a person says yes.</p>
+    <div id="proposals"></div>
+  </section>
+</main>
+
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <h2 id="confirm-title">This will change records</h2>
+  <pre id="confirm-text"></pre>
+  <div class="row">
+    <button id="confirm-no" autofocus>No, change nothing</button>
+    <button id="confirm-yes" class="danger">Yes, do it</button>
+  </div>
+</dialog>
+
+<noscript>This page needs JavaScript.</noscript>
+<script src="/app.js"></script>
+</body>
+</html>

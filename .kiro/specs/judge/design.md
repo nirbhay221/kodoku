@@ -37,6 +37,11 @@ dossiers (one per organ)
     "mappings": [{"organ": "personfinder", "entity": "Person", "field": "full_name", "to": "Person.name"}],
     "conflicts": [{"what": "", "versions": {}, "resolution": "", "reason": ""}]
   },
+  "links": [{"id": "LINK-admission-answers-search", "plain": "A hospital admission answers a missing-person record",
+             "from": "vesuvius", "to": "people", "carries": "Person", "from_rules": ["VS-R-004"],
+             "to_rules": ["PF-R-012"], "mode": "ai-assisted with human confirmation", "mode_reason": "",
+             "touches_personal_records": true}],
+  "unlinked": [{"target": "", "reason": "", "evidence": []}],
   "gaps": [{"organ": "", "baseline_rule": "", "gap": "", "fix": ""}],
   "vulnerabilities": [{"organ": "", "id": "", "severity": "", "fix": ""}],
   "decision_records": [{"id": "DR-001", "decision": "", "reason": "", "evidence": [], "by": "judge | critic | human"}],
@@ -57,12 +62,16 @@ This is a hypothesis for the first run, not an input to the Judge:
 
 If the Judge's plan differs, the decision records must say why.
 
+Expected links, also a hypothesis: SMSSync messages become Intake reports, AIDR sorts them, reports become Map points,
+hospital admissions answer People searches, and a report of someone trapped becomes a People record.
+
 ## Decisions
 
 - **Critic is a separate agent with its own instructions** so it does not inherit the Judge's reasoning.
 - **Three rounds at most.** Unresolved objections go to the human rather than looping.
 - **AI placement is argued per capability**, using the cost of a wrong answer. The SMS gateway and the map stay deterministic. Matching people across messy records and sorting free-text reports are candidates for AI.
 - **The plan is the contract for Raise.** Raise reads only approved plans.
+- **Links make one body.** Every raised target must be joined to the rest (union-find over the links, ignoring direction), or listed as unlinked with a reason. A dead organ is revived and linked rather than dropped wherever another part could use it.
 
 ## Testing
 

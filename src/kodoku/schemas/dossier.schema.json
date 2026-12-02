@@ -211,6 +211,54 @@
           "items": {
             "type": "string"
           }
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "repo",
+              "commit",
+              "files"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "repo": {
+                "type": "string"
+              },
+              "commit": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$"
+              },
+              "files": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "vendored_submodules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "repo"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "repo": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     },
@@ -834,6 +882,39 @@
               "quote",
               "fields"
             ]
+          }
+        }
+      }
+    },
+    "coverage": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "area",
+          "files",
+          "cited",
+          "missed",
+          "reason"
+        ],
+        "properties": {
+          "area": {
+            "type": "string"
+          },
+          "files": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cited": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "missed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
           }
         }
       }

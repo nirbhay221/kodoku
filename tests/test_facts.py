@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
+import sys
 
 import pytest
+from pathlib import Path
 
 from conftest import ENV, _git, make_repo
 from kodoku import facts as F
@@ -293,11 +296,10 @@ def test_drain_adds_facts_and_history_only_when_asked(tmp_path):
 
 FAKE_GITLEAKS = """import json, sys
 args = sys.argv[1:]
-assert args[0] == "git" and "--redact" in args, args
-path = args[args.index("--report-path") + 1]
+assert args[0] == "git" and args[args.index("--report-path") + 1] == "-", args
 json.dump([{"RuleID": "aws-access-token", "Description": "AWS key", "File": "config.php", "StartLine": 12,
-            "Commit": "a" * 40, "Secret": "REDACTED", "Match": "AKIAREALKEY", "Email": "dead@example.com"}],
-          open(path, "w"))
+            "Commit": "a" * 40, "Secret": "AKIAREALKEY1234567", "Match": "key = AKIAREALKEY1234567",
+            "Email": "dead@example.com"}], sys.stdout)
 """
 
 
@@ -583,3 +585,119 @@ def test_uninstall_sql_in_code_does_not_erase_the_table():
 @pytest.mark.parametrize("marker", ["-- +goose Down", "-- migrate:down"])
 def test_down_half_of_a_combined_migration_is_ignored(marker):
     assert _model({"migrations/001.sql": f"CREATE TABLE a (id int);\n{marker}\nDROP TABLE a;\n"})[0] == {"a": ["id"]}
+
+
+def _plain_git(cwd, *args):
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=cwd,
+                   check=True, capture_output=True)
+
+
+@pytest.mark.skipif(F.find_gitleaks() is None, reason="gitleaks is not installed")
+def test_real_gitleaks_cannot_be_silenced_by_the_scanned_repo(tmp_path, monkeypatch):
+    """The organ is untrusted: its inline allow comments, its own config and an ignore file must not hide a leak."""
+    work, bare = tmp_path / "work", tmp_path / "bare.git"
+    work.mkdir()
+    token = "ghp_" + "Zq3vT8mK2pL9xR4wN7cY1bH6dF0sJ5gA8eU2"  # made up, built so no scanner flags this test file
+    (work / "settings.py").write_text(f'TOKEN = "{token}"  # gitleaks:allow\n')
+    (work / ".gitleaks.toml").write_text('[allowlist]\npaths = [".*"]\n')
+    _plain_git(work, "init", "-q")
+    _plain_git(work, "add", "-A")
+    _plain_git(work, "commit", "-qm", "x")
+    _plain_git(tmp_path, "clone", "-q", "--bare", str(work), str(bare))
+    sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=work, capture_output=True, text=True).stdout.strip()
+    ignore = f"{sha}:settings.py:github-pat:1\n"  # the fingerprint format gitleaks uses in .gitleaksignore
+    (tmp_path / ".gitleaksignore").write_text(ignore)
+    (work / ".gitleaksignore").write_text(ignore)
+    _plain_git(work, "add", "-A")
+    _plain_git(work, "commit", "-qm", "an ignore file committed by the organ")
+    _plain_git(bare, "fetch", "-q", str(work), "+HEAD:refs/heads/main")
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=work, capture_output=True, text=True).stdout.strip()
+    (tmp_path / "allow-all.toml").write_text('[allowlist]\npaths = [".*"]\n')
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GITLEAKS_CONFIG", str(tmp_path / "allow-all.toml"))
+    out = F.secret_scan(F.find_gitleaks(), Path("bare.git"), head)  # a bare fetch, given relative as Drain does
+    assert out["outcome"] == "scanned", out
+    assert [(f["file"], f["line"], f["commit"]) for f in out["findings"]] == [("settings.py", 1, sha)], out
+    assert token not in json.dumps(out)
+    # a checkout has the ignore file on disk, and gitleaks would obey it: refused, not a clean result
+    assert F.secret_scan(F.find_gitleaks(), work, head)["outcome"] == "error"
+
+
+@pytest.mark.skipif(F.find_gitleaks() is None, reason="gitleaks is not installed")
+def test_real_gitleaks_ignores_the_machines_git_diff_drivers(tmp_path, monkeypatch):
+    """Git for Windows routes *.docx and *.pdf through a converter set in its system config. A converter
+    must not run on organ files, and must not hide what they hold. (gitleaks skips .docx itself, so the
+    test uses .cfg.)"""
+    work, bare = tmp_path / "work", tmp_path / "bare.git"
+    work.mkdir()
+    token = "ghp_" + "Zq3vT8mK2pL9xR4wN7cY1bH6dF0sJ5gA8eU2"
+    (work / "notes.cfg").write_text(f'TOKEN = "{token}"\n')
+    (work / ".gitattributes").write_text("*.cfg diff=hide\n")
+    _plain_git(work, "init", "-q")
+    _plain_git(work, "add", "-A")
+    _plain_git(work, "commit", "-qm", "x")
+    _plain_git(tmp_path, "clone", "-q", "--bare", str(work), str(bare))
+    sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=work, capture_output=True, text=True).stdout.strip()
+    # a bare repo reads no .gitattributes from its tree, only system-wide ones and info/attributes
+    (bare / "info").mkdir(exist_ok=True)
+    (bare / "info" / "attributes").write_text("*.cfg diff=hide\n")
+    hide = tmp_path / "hide.gitconfig"
+    hide.write_text("[diff \"hide\"]\n\ttextconv = true\n")  # prints nothing: the leak would vanish
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(hide))
+    out = F.secret_scan(F.find_gitleaks(), bare, sha)
+    assert out["outcome"] == "scanned", out
+    assert [(f["file"], f["line"]) for f in out["findings"]] == [("notes.cfg", 1)], out
+
+
+def test_secret_scan_counts_a_git_error_as_a_failed_scan(tmp_path):
+    """gitleaks logs git's own errors and still exits 0 with a partial report."""
+    tool = tmp_path / "fake_gitleaks.py"
+    tool.write_text(
+        "import sys\n"
+        "sys.stdout.write('[]')\n"
+        "sys.stderr.write('2:15AM ERR [git] fatal: unable to read files to diff' + chr(10))\n")
+    out = F.secret_scan([sys.executable, str(tool)], tmp_path, "a" * 40)
+    assert "SyntaxError" not in out.get("detail", ""), out  # the fake itself must run
+    assert out["outcome"] == "error" and "unable to read files to diff" in out["detail"], out
+
+
+@pytest.mark.skipif(F.find_gitleaks() is None, reason="gitleaks is not installed")
+def test_drain_hides_committed_secrets_from_everything_it_writes(tmp_path):
+    """A secret gitleaks finds is replaced before any reader sees the file, so it reaches neither the
+    dossier's facts nor, later, a model. Only its location is kept."""
+    (tmp_path / "remotes").mkdir()
+    token = "ghp_" + "Zq3vT8mK2pL9xR4wN7cY1bH6dF0sJ5gA8eU2"
+    url, sha = make_repo(tmp_path / "remotes", {
+        "schema.sql": f"CREATE TABLE settings (\n  id int NOT NULL,\n  api_key varchar(64) DEFAULT '{token}'\n);\n"
+                      .encode(),
+        "app.py": f'GITHUB_TOKEN = "{token}"\n'.encode(),
+    })
+    git = Git(tmp_path / "cache", allow_file=True, timeout=120)
+    d, files = drain_organ(Organ(id="leaky", repo=url, license="MIT", commit=sha), git, scanner=None)
+    assert d["facts"]["secrets"]["outcome"] == "scanned"
+    assert sorted(f["file"] for f in d["facts"]["secrets"]["findings"]) == ["app.py", "schema.sql"]
+    [t] = d["facts"]["data_model"]
+    assert [c["name"] for c in t["fields"]] == ["id", "api_key"]  # the table is still read
+    assert token not in json.dumps(d) and token not in json.dumps(files)
+    assert F.HIDDEN.decode() in json.dumps(d)
+
+
+def test_masked_reader_replaces_every_copy_and_longest_first():
+    class Raw:
+        def read(self, oid):
+            return {"a": b"key=abcdefgh12345678 again abcdefgh12345678", "b": b"nothing here"}[oid]
+
+    r = F.MaskedReader(Raw(), {"abcdefgh12345678", "abcdefgh", "short"})
+    assert r.read("a") == b"key=" + F.HIDDEN + b" again " + F.HIDDEN
+    assert r.read("b") == b"nothing here"
+    assert F.MaskedReader(Raw(), set()).read("a").startswith(b"key=abcdefgh")
+
+
+def test_secret_scan_returns_values_only_to_the_caller(tmp_path):
+    import sys
+    tool = tmp_path / "fake_gitleaks.py"
+    tool.write_text(FAKE_GITLEAKS, encoding="utf-8")
+    values: set = set()
+    out = F.secret_scan([sys.executable, str(tool)], tmp_path, "a" * 40, values=values)
+    assert values == {"AKIAREALKEY1234567"}
+    assert "AKIA" not in str(out)

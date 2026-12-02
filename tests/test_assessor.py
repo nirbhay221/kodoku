@@ -71,7 +71,7 @@ def organ_ctx(repo_factory, tmp_path):
     url, sha = repo_factory(REGISTRY)
     organ = Organ("registry", url, None, "MIT")
     git = Git(tmp_path / "cache", allow_file=True)
-    d, files, repo, entries = _drain_core(organ, git, None)
+    d, files, repo, entries, _ = _drain_core(organ, git, None)
     return organ, git, d, files, repo, entries
 
 
@@ -336,3 +336,93 @@ def test_explicit_scanner_never_falls_back(monkeypatch, tmp_path):
     assert deps.find_scanner(str(tmp_path / "missing-osv")) is None
     monkeypatch.setenv("KODOKU_OSV_SCANNER", str(tmp_path / "also-missing"))
     assert deps.find_scanner() is None
+
+
+def test_a_cut_off_reply_is_named_as_such_and_counted_apart(caplog):
+    cut = text_turn("half a plan", stop_reason="max_tokens")
+    model = ScriptedModel([cut, text_turn("hmm"), tool_turn(("submit", {"done": True}))])
+    r = run_agent(model, "s", "u", [ECHO], SUBMIT, budget=Budget(max_nudges=1))
+    assert r.outcome == "submitted"  # one cut-off plus one nudge stay within max_nudges=1 each
+    assert "cut off at the output limit" in model.calls[1]["messages"][-1]["content"]
+    assert "called no tool" in model.calls[2]["messages"][-1]["content"]
+    always_cut = ScriptedModel([cut, cut, cut])
+    r = run_agent(always_cut, "s", "u", [ECHO], SUBMIT, budget=Budget(max_nudges=1))
+    assert r.outcome == "no-tool-use" and r.detail == "every reply ran into the output limit" and r.turns == 2
+
+
+def test_a_refused_submission_is_logged(monkeypatch):
+    from kodoku import agent
+    seen = []
+    monkeypatch.setattr(agent.obs, "log", lambda event, **f: seen.append((event, f)))
+    model = ScriptedModel([tool_turn(("submit", {"done": False})), tool_turn(("submit", {"done": True}))])
+    run_agent(model, "s", "u", [ECHO], SUBMIT, check_submit=lambda a: [] if a["done"] else ["not done yet"], name="x")
+    refused = [f for e, f in seen if e == "submission not accepted"]
+    assert len(refused) == 1 and refused[0]["agent"] == "x" and "not done yet" in refused[0]["problems"]
+
+
+def test_an_empty_resubmit_is_named_and_work_in_between_is_not():
+    from kodoku.llm import ScriptedModel, tool_turn
+    note = Tool("note", "n", {"type": "object", "properties": {}}, lambda _: "ok")
+    submit = Tool("submit", "s", {"type": "object", "properties": {"x": {"type": "integer"}}}, lambda _: "")
+    check = lambda body: [] if body.get("x") == 2 else ["x must be 2"]  # noqa: E731
+    model = ScriptedModel([tool_turn(("submit", {})), tool_turn(("submit", {})),  # refused, then the same again
+                           tool_turn(("note", {})), tool_turn(("submit", {})),  # work in between: plain refusal
+                           tool_turn(("submit", {"x": 2}))])
+    r = run_agent(model, "sys", "task", [note], submit, check_submit=check, budget=Budget(max_turns=10))
+    said = [str(c["messages"][-1]["content"]) for c in model.calls[1:]]
+    assert r.outcome == "submitted"
+    assert "submitted again without doing anything" not in said[0]
+    assert "submitted again without doing anything" in said[1] and "x must be 2" in said[1]
+    assert "submitted again without doing anything" not in said[3]
+
+
+def test_changing_a_spending_cap_never_pays_for_the_same_organ_again(organ_ctx, tmp_path):
+    organ, git, d, files, repo, entries = organ_ctx
+    from kodoku.assessor import _cache_key
+    view, reader = view_of(git, repo, d, entries, files)
+    with reader:
+        m = ScriptedModel([tool_turn(("submit_findings", findings([GOOD_RULE])))])
+        m.settings = {"effort": "medium", "cap_usd": 10.0}
+        first = assess(view, d, m, tmp_path / "c")
+        m2 = ScriptedModel([])
+        m2.settings = {"effort": "medium", "cap_usd": 25.0, "credit_cap": 5, "max_replies": 3}
+        assert assess(view, d, m2, tmp_path / "c").items == first.items
+        m3 = ScriptedModel([])
+        m3.settings = {"effort": "high", "cap_usd": 10.0}  # this one does change the answer
+        assert not assess(view, d, m3, tmp_path / "c").submitted
+        # a file kept under the old key, with the cap and an exclude that matches nothing in this organ
+        new, old = (tmp_path / "c" / "assess" / f"{_cache_key(view, m, (), d.get('facts'), caps=c)}.json" for c in (False, True))
+        new.rename(old)
+        m.settings = {"effort": "medium", "cap_usd": 10.0}
+        assert assess(view, d, m, tmp_path / "c", exclude=("not/here/",)).items == first.items
+
+
+def test_round_one_survives_a_crash_in_round_two(organ_ctx, tmp_path):
+    organ, git, d, files, repo, entries = organ_ctx
+    view, reader = view_of(git, repo, d, entries, files)
+
+    def die(*a):
+        raise KeyboardInterrupt
+    with reader:
+        with pytest.raises(KeyboardInterrupt):
+            assess(view, d, ScriptedModel([tool_turn(("submit_findings", findings([GOOD_RULE, WRONG_QUOTE]))), die]), tmp_path / "c")
+        m = ScriptedModel([tool_turn(("submit_findings", findings([FIXED], entities=[], open_questions=[])))])
+        a = assess(view, d, m, tmp_path / "c")
+    assert len(m.calls) == 1 and {r["ears"] for r in a.items["rules"]} == {GOOD_RULE["ears"], FIXED["ears"]}
+
+
+def test_on_kiro_findings_are_recorded_in_parts_and_survive_running_out(organ_ctx, tmp_path):
+    organ, git, d, files, repo, entries = organ_ctx
+    view, reader = view_of(git, repo, d, entries, files)
+    with reader:
+        m = ScriptedModel([tool_turn(("submit_findings", {"purpose": "p"})),  # nothing recorded: refused
+                           tool_turn(("record_findings", {"rules": [GOOD_RULE]})),
+                           tool_turn(("record_findings", {"entities": findings([])["entities"]})),
+                           tool_turn(("submit_findings", {"purpose": "a registry"}))])
+        m.provider = "kiro"
+        a = assess(view, d, m, None)
+        assert a.submitted and a.purpose == "a registry" and len(a.items["rules"]) == 1 and len(a.items["entities"]) == 1
+        stopped = ScriptedModel([tool_turn(("record_findings", {"rules": [GOOD_RULE]}))])  # then the model fails
+        stopped.provider = "kiro"
+        b = assess(view, d, stopped, None)
+        assert b.submitted and len(b.items["rules"]) == 1 and "stopped early (model-error" in b.meta["detail"]

@@ -1,0 +1,6255 @@
+{
+ "cases": [
+  {
+   "name": "version",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "version"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "version": [
+       {
+        "version": "2.7.4",
+        "database": "119"
+       }
+      ],
+      "email": null,
+      "sms": null,
+      "plugins": [],
+      "features": {
+       "admin_reports_v2": true,
+       "api_key": false,
+       "jsonp": true
+      }
+     },
+     "error": {
+      "code": "0",
+      "message": "ui_admin.no_error"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "no task",
+   "request": {
+    "path": "/index.php/api"
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "code": "001",
+     "message": "ui_admin.missing_parameter - task."
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "unknown task",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "nosuchtask"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "error": {
+      "code": "999",
+      "message": "ui_admin.not_found"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "categories",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "categories"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "categories": [
+       {
+        "category": {
+         "id": "1",
+         "parent_id": "0",
+         "title": "Category 1",
+         "description": "Category 1",
+         "color": "9900CC",
+         "position": "0",
+         "icon": ""
+        },
+        "translations": []
+       },
+       {
+        "category": {
+         "id": "2",
+         "parent_id": "0",
+         "title": "Category 2",
+         "description": "Category 2",
+         "color": "3300FF",
+         "position": "1",
+         "icon": ""
+        },
+        "translations": []
+       },
+       {
+        "category": {
+         "id": "3",
+         "parent_id": "0",
+         "title": "Category 3",
+         "description": "Category 3",
+         "color": "663300",
+         "position": "2",
+         "icon": ""
+        },
+        "translations": []
+       },
+       {
+        "category": {
+         "id": "4",
+         "parent_id": "0",
+         "title": "Trusted Reports",
+         "description": "Reports from trusted reporters",
+         "color": "339900",
+         "position": "3",
+         "icon": ""
+        },
+        "translations": []
+       }
+      ]
+     },
+     "error": {
+      "code": "0",
+      "message": "ui_admin.no_error"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "category by id",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "categories",
+     "by": "catid",
+     "id": "1"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "categories": [
+       {
+        "category": {
+         "id": "1",
+         "parent_id": "0",
+         "locale": "en_US",
+         "category_position": "0",
+         "category_title": "Category 1",
+         "category_description": "Category 1",
+         "category_color": "9900CC",
+         "category_image": null,
+         "category_image_thumb": null,
+         "category_visible": "1",
+         "category_trusted": "0",
+         "category_icon": null,
+         "icon": ""
+        },
+        "translations": []
+       }
+      ]
+     },
+     "error": {
+      "code": "0",
+      "message": "ui_admin.no_error"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "category missing id",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "categories",
+     "by": "catid",
+     "id": "9999"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "success": "true"
+     },
+     "error": {
+      "code": "007",
+      "message": "ui_admin.no_data"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "category bad id",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "categories",
+     "by": "catid",
+     "id": "abc"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "success": "true"
+     },
+     "error": {
+      "code": "007",
+      "message": "ui_admin.no_data"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "incidents all",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "incidents"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "incidents": [
+       {
+        "incident": {
+         "incidentid": "1",
+         "incidenttitle": "Hello Ushahidi!",
+         "incidentdescription": "Welcome to Ushahidi. Please replace this report with a valid incident",
+         "incidentdate": "2012-04-04 12:54:31",
+         "incidentmode": "1",
+         "incidentactive": "1",
+         "incidentverified": "1",
+         "locationid": "1",
+         "locationname": "Nairobi",
+         "locationlatitude": "-1.28730007070501",
+         "locationlongitude": "36.8214511820082"
+        },
+        "categories": [
+         {
+          "category": {
+           "id": 1,
+           "title": "Category 1"
+          }
+         }
+        ],
+        "media": [],
+        "comments": [],
+        "customfields": []
+       }
+      ]
+     },
+     "error": {
+      "code": "0",
+      "message": "ui_admin.no_error"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "incidents limit 1",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "incidents",
+     "by": "all",
+     "limit": "1"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "incidents": [
+       {
+        "incident": {
+         "incidentid": "1",
+         "incidenttitle": "Hello Ushahidi!",
+         "incidentdescription": "Welcome to Ushahidi. Please replace this report with a valid incident",
+         "incidentdate": "2012-04-04 12:54:31",
+         "incidentmode": "1",
+         "incidentactive": "1",
+         "incidentverified": "1",
+         "locationid": "1",
+         "locationname": "Nairobi",
+         "locationlatitude": "-1.28730007070501",
+         "locationlongitude": "36.8214511820082"
+        },
+        "categories": [
+         {
+          "category": {
+           "id": 1,
+           "title": "Category 1"
+          }
+         }
+        ],
+        "media": [],
+        "comments": [],
+        "customfields": []
+       }
+      ]
+     },
+     "error": {
+      "code": "0",
+      "message": "ui_admin.no_error"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "incident by id",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "incidents",
+     "by": "incidentid",
+     "id": "1"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "incidents": [
+       {
+        "incident": {
+         "incidentid": "1",
+         "incidenttitle": "Hello Ushahidi!",
+         "incidentdescription": "Welcome to Ushahidi. Please replace this report with a valid incident",
+         "incidentdate": "2012-04-04 12:54:31",
+         "incidentmode": "1",
+         "incidentactive": "1",
+         "incidentverified": "1",
+         "locationid": "1",
+         "locationname": "Nairobi",
+         "locationlatitude": "-1.28730007070501",
+         "locationlongitude": "36.8214511820082"
+        },
+        "categories": [
+         {
+          "category": {
+           "id": 1,
+           "title": "Category 1"
+          }
+         }
+        ],
+        "media": [],
+        "comments": [],
+        "customfields": []
+       }
+      ]
+     },
+     "error": {
+      "code": "0",
+      "message": "ui_admin.no_error"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "incident missing id",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "incidents",
+     "by": "incidentid",
+     "id": "9999"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "success": "true"
+     },
+     "error": {
+      "code": "007",
+      "message": "ui_admin.no_data"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "incident bad id",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "incidents",
+     "by": "incidentid",
+     "id": "x"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "success": "true"
+     },
+     "error": {
+      "code": "007",
+      "message": "ui_admin.no_data"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "incidents by category",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "incidents",
+     "by": "catid",
+     "id": "1"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "incidents": [
+       {
+        "incident": {
+         "incidentid": "1",
+         "incidenttitle": "Hello Ushahidi!",
+         "incidentdescription": "Welcome to Ushahidi. Please replace this report with a valid incident",
+         "incidentdate": "2012-04-04 12:54:31",
+         "incidentmode": "1",
+         "incidentactive": "1",
+         "incidentverified": "1",
+         "locationid": "1",
+         "locationname": "Nairobi",
+         "locationlatitude": "-1.28730007070501",
+         "locationlongitude": "36.8214511820082"
+        },
+        "categories": [
+         {
+          "category": {
+           "id": 1,
+           "title": "Category 1"
+          }
+         }
+        ],
+        "media": [],
+        "comments": [],
+        "customfields": []
+       }
+      ]
+     },
+     "error": {
+      "code": "0",
+      "message": "ui_admin.no_error"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "incidents by location id",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "incidents",
+     "by": "locid",
+     "id": "1"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "incidents": [
+       {
+        "incident": {
+         "incidentid": "1",
+         "incidenttitle": "Hello Ushahidi!",
+         "incidentdescription": "Welcome to Ushahidi. Please replace this report with a valid incident",
+         "incidentdate": "2012-04-04 12:54:31",
+         "incidentmode": "1",
+         "incidentactive": "1",
+         "incidentverified": "1",
+         "locationid": "1",
+         "locationname": "Nairobi",
+         "locationlatitude": "-1.28730007070501",
+         "locationlongitude": "36.8214511820082"
+        },
+        "categories": [
+         {
+          "category": {
+           "id": 1,
+           "title": "Category 1"
+          }
+         }
+        ],
+        "media": [],
+        "comments": [],
+        "customfields": []
+       }
+      ]
+     },
+     "error": {
+      "code": "0",
+      "message": "ui_admin.no_error"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "incidents by location name",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "incidents",
+     "by": "locname",
+     "name": "Nairobi"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "incidents": [
+       {
+        "incident": {
+         "incidentid": "1",
+         "incidenttitle": "Hello Ushahidi!",
+         "incidentdescription": "Welcome to Ushahidi. Please replace this report with a valid incident",
+         "incidentdate": "2012-04-04 12:54:31",
+         "incidentmode": "1",
+         "incidentactive": "1",
+         "incidentverified": "1",
+         "locationid": "1",
+         "locationname": "Nairobi",
+         "locationlatitude": "-1.28730007070501",
+         "locationlongitude": "36.8214511820082"
+        },
+        "categories": [
+         {
+          "category": {
+           "id": 1,
+           "title": "Category 1"
+          }
+         }
+        ],
+        "media": [],
+        "comments": [],
+        "customfields": []
+       }
+      ]
+     },
+     "error": {
+      "code": "0",
+      "message": "ui_admin.no_error"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "incidents near a point",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "incidents",
+     "by": "latlon",
+     "latitude": "-1.28730007070501",
+     "longitude": "36.8214511820082"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "incidents": [
+       {
+        "incident": {
+         "incidentid": "1",
+         "incidenttitle": "Hello Ushahidi!",
+         "incidentdescription": "Welcome to Ushahidi. Please replace this report with a valid incident",
+         "incidentdate": "2012-04-04 12:54:31",
+         "incidentmode": "1",
+         "incidentactive": "1",
+         "incidentverified": "1",
+         "locationid": "1",
+         "locationname": "Nairobi",
+         "locationlatitude": "-1.28730007070501",
+         "locationlongitude": "36.8214511820082"
+        },
+        "categories": [
+         {
+          "category": {
+           "id": 1,
+           "title": "Category 1"
+          }
+         }
+        ],
+        "media": [],
+        "comments": [],
+        "customfields": []
+       }
+      ]
+     },
+     "error": {
+      "code": "0",
+      "message": "ui_admin.no_error"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "incidents unknown filter",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "incidents",
+     "by": "nosuchfilter"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "error": {
+      "code": "002",
+      "message": "ui_admin.invalid_parameter"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "incident count",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "incidentcount"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "count": [
+       {
+        "count": "1"
+       }
+      ]
+     },
+     "error": {
+      "code": "0",
+      "message": "ui_admin.no_error"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "geographic midpoint",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "geographicmidpoint"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "geographic_midpoint": [
+       {
+        "latitude": "-1.28730007070501",
+        "longitude": "36.8214511820082"
+       }
+      ]
+     },
+     "error": {
+      "code": "0",
+      "message": "ui_admin.no_error"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "countries",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "countries"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "countries": [
+       {
+        "country": {
+         "name": "South Sudan",
+         "id": 249,
+         "iso": "SS",
+         "country": "South Sudan",
+         "capital": "Juba",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Kosovo",
+         "id": 248,
+         "iso": "XK",
+         "country": "Kosovo",
+         "capital": "Pristina",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Zimbabwe",
+         "id": 247,
+         "iso": "ZW",
+         "country": "Zimbabwe",
+         "capital": "Harare",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Zambia",
+         "id": 246,
+         "iso": "ZM",
+         "country": "Zambia",
+         "capital": "Lusaka",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "South Africa",
+         "id": 245,
+         "iso": "ZA",
+         "country": "South Africa",
+         "capital": "Pretoria",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Mayotte",
+         "id": 244,
+         "iso": "YT",
+         "country": "Mayotte",
+         "capital": "Mamoudzou",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Yemen",
+         "id": 243,
+         "iso": "YE",
+         "country": "Yemen",
+         "capital": "Sanâ€˜aâ€™",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Samoa",
+         "id": 242,
+         "iso": "WS",
+         "country": "Samoa",
+         "capital": "Apia",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Wallis and Futuna",
+         "id": 241,
+         "iso": "WF",
+         "country": "Wallis and Futuna",
+         "capital": "MatÃ¢'Utu",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Vanuatu",
+         "id": 240,
+         "iso": "VU",
+         "country": "Vanuatu",
+         "capital": "Port Vila",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Vietnam",
+         "id": 239,
+         "iso": "VN",
+         "country": "Vietnam",
+         "capital": "Hanoi",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "U.S. Virgin Islands",
+         "id": 238,
+         "iso": "VI",
+         "country": "U.S. Virgin Islands",
+         "capital": "Charlotte Amalie",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "British Virgin Islands",
+         "id": 237,
+         "iso": "VG",
+         "country": "British Virgin Islands",
+         "capital": "Road Town",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Venezuela",
+         "id": 236,
+         "iso": "VE",
+         "country": "Venezuela",
+         "capital": "Caracas",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Saint Vincent and the Grenadines",
+         "id": 235,
+         "iso": "VC",
+         "country": "Saint Vincent and the Grenadines",
+         "capital": "Kingstown",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Vatican",
+         "id": 234,
+         "iso": "VA",
+         "country": "Vatican",
+         "capital": "Vatican City",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Uzbekistan",
+         "id": 233,
+         "iso": "UZ",
+         "country": "Uzbekistan",
+         "capital": "Tashkent",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Uruguay",
+         "id": 232,
+         "iso": "UY",
+         "country": "Uruguay",
+         "capital": "Montevideo",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "United States",
+         "id": 231,
+         "iso": "US",
+         "country": "United States",
+         "capital": "Washington",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "United States Minor Outlying Islands",
+         "id": 230,
+         "iso": "UM",
+         "country": "United States Minor Outlying Islands",
+         "capital": "",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Uganda",
+         "id": 229,
+         "iso": "UG",
+         "country": "Uganda",
+         "capital": "Kampala",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Ukraine",
+         "id": 228,
+         "iso": "UA",
+         "country": "Ukraine",
+         "capital": "Kiev",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Tanzania",
+         "id": 227,
+         "iso": "TZ",
+         "country": "Tanzania",
+         "capital": "Dar es Salaam",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Taiwan",
+         "id": 226,
+         "iso": "TW",
+         "country": "Taiwan",
+         "capital": "Taipei",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Tuvalu",
+         "id": 225,
+         "iso": "TV",
+         "country": "Tuvalu",
+         "capital": "Vaiaku",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Trinidad and Tobago",
+         "id": 224,
+         "iso": "TT",
+         "country": "Trinidad and Tobago",
+         "capital": "Port of Spain",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Turkey",
+         "id": 223,
+         "iso": "TR",
+         "country": "Turkey",
+         "capital": "Ankara",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Tonga",
+         "id": 222,
+         "iso": "TO",
+         "country": "Tonga",
+         "capital": "Nuku'alofa",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Tunisia",
+         "id": 221,
+         "iso": "TN",
+         "country": "Tunisia",
+         "capital": "Tunis",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Turkmenistan",
+         "id": 220,
+         "iso": "TM",
+         "country": "Turkmenistan",
+         "capital": "Ashgabat",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "East Timor",
+         "id": 219,
+         "iso": "TL",
+         "country": "East Timor",
+         "capital": "Dili",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Tokelau",
+         "id": 218,
+         "iso": "TK",
+         "country": "Tokelau",
+         "capital": "",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Tajikistan",
+         "id": 217,
+         "iso": "TJ",
+         "country": "Tajikistan",
+         "capital": "Dushanbe",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Thailand",
+         "id": 216,
+         "iso": "TH",
+         "country": "Thailand",
+         "capital": "Bangkok",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Togo",
+         "id": 215,
+         "iso": "TG",
+         "country": "Togo",
+         "capital": "LomÃ©",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "French Southern Territories",
+         "id": 214,
+         "iso": "TF",
+         "country": "French Southern Territories",
+         "capital": "Martin-de-ViviÃ¨s",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Chad",
+         "id": 213,
+         "iso": "TD",
+         "country": "Chad",
+         "capital": "N'Djamena",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Turks and Caicos Islands",
+         "id": 212,
+         "iso": "TC",
+         "country": "Turks and Caicos Islands",
+         "capital": "Cockburn Town",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Swaziland",
+         "id": 211,
+         "iso": "SZ",
+         "country": "Swaziland",
+         "capital": "Mbabane",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Syria",
+         "id": 210,
+         "iso": "SY",
+         "country": "Syria",
+         "capital": "Damascus",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "El Salvador",
+         "id": 209,
+         "iso": "SV",
+         "country": "El Salvador",
+         "capital": "San Salvador",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Sao Tome and Principe",
+         "id": 208,
+         "iso": "ST",
+         "country": "Sao Tome and Principe",
+         "capital": "SÃ£o TomÃ©",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Suriname",
+         "id": 207,
+         "iso": "SR",
+         "country": "Suriname",
+         "capital": "Paramaribo",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Somalia",
+         "id": 206,
+         "iso": "SO",
+         "country": "Somalia",
+         "capital": "Mogadishu",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Senegal",
+         "id": 205,
+         "iso": "SN",
+         "country": "Senegal",
+         "capital": "Dakar",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "San Marino",
+         "id": 204,
+         "iso": "SM",
+         "country": "San Marino",
+         "capital": "San Marino",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Sierra Leone",
+         "id": 203,
+         "iso": "SL",
+         "country": "Sierra Leone",
+         "capital": "Freetown",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Slovakia",
+         "id": 202,
+         "iso": "SK",
+         "country": "Slovakia",
+         "capital": "Bratislava",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Svalbard and Jan Mayen",
+         "id": 201,
+         "iso": "SJ",
+         "country": "Svalbard and Jan Mayen",
+         "capital": "Longyearbyen",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Slovenia",
+         "id": 200,
+         "iso": "SI",
+         "country": "Slovenia",
+         "capital": "Ljubljana",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Saint Helena",
+         "id": 199,
+         "iso": "SH",
+         "country": "Saint Helena",
+         "capital": "Jamestown",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Singapore",
+         "id": 198,
+         "iso": "SG",
+         "country": "Singapore",
+         "capital": "Singapur",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Sweden",
+         "id": 197,
+         "iso": "SE",
+         "country": "Sweden",
+         "capital": "Stockholm",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Sudan",
+         "id": 196,
+         "iso": "SD",
+         "country": "Sudan",
+         "capital": "Khartoum",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Seychelles",
+         "id": 195,
+         "iso": "SC",
+         "country": "Seychelles",
+         "capital": "Victoria",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Solomon Islands",
+         "id": 194,
+         "iso": "SB",
+         "country": "Solomon Islands",
+         "capital": "Honiara",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Saudi Arabia",
+         "id": 193,
+         "iso": "SA",
+         "country": "Saudi Arabia",
+         "capital": "Riyadh",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Rwanda",
+         "id": 192,
+         "iso": "RW",
+         "country": "Rwanda",
+         "capital": "Kigali",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Russia",
+         "id": 191,
+         "iso": "RU",
+         "country": "Russia",
+         "capital": "Moscow",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Serbia",
+         "id": 190,
+         "iso": "RS",
+         "country": "Serbia",
+         "capital": "Belgrade",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Romania",
+         "id": 189,
+         "iso": "RO",
+         "country": "Romania",
+         "capital": "Bucharest",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Reunion",
+         "id": 188,
+         "iso": "RE",
+         "country": "Reunion",
+         "capital": "Saint-Denis",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Qatar",
+         "id": 187,
+         "iso": "QA",
+         "country": "Qatar",
+         "capital": "Doha",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Paraguay",
+         "id": 186,
+         "iso": "PY",
+         "country": "Paraguay",
+         "capital": "AsunciÃ³n",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Palau",
+         "id": 185,
+         "iso": "PW",
+         "country": "Palau",
+         "capital": "Koror",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Portugal",
+         "id": 184,
+         "iso": "PT",
+         "country": "Portugal",
+         "capital": "Lisbon",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Palestinian Territory",
+         "id": 183,
+         "iso": "PS",
+         "country": "Palestinian Territory",
+         "capital": "East Jerusalem",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Puerto Rico",
+         "id": 182,
+         "iso": "PR",
+         "country": "Puerto Rico",
+         "capital": "San Juan",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Pitcairn",
+         "id": 181,
+         "iso": "PN",
+         "country": "Pitcairn",
+         "capital": "Adamstown",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Saint Pierre and Miquelon",
+         "id": 180,
+         "iso": "PM",
+         "country": "Saint Pierre and Miquelon",
+         "capital": "Saint-Pierre",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Poland",
+         "id": 179,
+         "iso": "PL",
+         "country": "Poland",
+         "capital": "Warsaw",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Pakistan",
+         "id": 178,
+         "iso": "PK",
+         "country": "Pakistan",
+         "capital": "Islamabad",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Philippines",
+         "id": 177,
+         "iso": "PH",
+         "country": "Philippines",
+         "capital": "Manila",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Papua New Guinea",
+         "id": 176,
+         "iso": "PG",
+         "country": "Papua New Guinea",
+         "capital": "Port Moresby",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "French Polynesia",
+         "id": 175,
+         "iso": "PF",
+         "country": "French Polynesia",
+         "capital": "Papeete",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Peru",
+         "id": 174,
+         "iso": "PE",
+         "country": "Peru",
+         "capital": "Lima",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Panama",
+         "id": 173,
+         "iso": "PA",
+         "country": "Panama",
+         "capital": "Panama City",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Oman",
+         "id": 172,
+         "iso": "OM",
+         "country": "Oman",
+         "capital": "Muscat",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "New Zealand",
+         "id": 171,
+         "iso": "NZ",
+         "country": "New Zealand",
+         "capital": "Wellington",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Niue",
+         "id": 170,
+         "iso": "NU",
+         "country": "Niue",
+         "capital": "Alofi",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Nauru",
+         "id": 169,
+         "iso": "NR",
+         "country": "Nauru",
+         "capital": "Yaren",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Nepal",
+         "id": 168,
+         "iso": "NP",
+         "country": "Nepal",
+         "capital": "Kathmandu",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Norway",
+         "id": 167,
+         "iso": "NO",
+         "country": "Norway",
+         "capital": "Oslo",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Netherlands",
+         "id": 166,
+         "iso": "NL",
+         "country": "Netherlands",
+         "capital": "Amsterdam",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Nicaragua",
+         "id": 165,
+         "iso": "NI",
+         "country": "Nicaragua",
+         "capital": "Managua",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Nigeria",
+         "id": 164,
+         "iso": "NG",
+         "country": "Nigeria",
+         "capital": "Abuja",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Norfolk Island",
+         "id": 163,
+         "iso": "NF",
+         "country": "Norfolk Island",
+         "capital": "Kingston",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Niger",
+         "id": 162,
+         "iso": "NE",
+         "country": "Niger",
+         "capital": "Niamey",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "New Caledonia",
+         "id": 161,
+         "iso": "NC",
+         "country": "New Caledonia",
+         "capital": "NoumÃ©a",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Namibia",
+         "id": 160,
+         "iso": "NA",
+         "country": "Namibia",
+         "capital": "Windhoek",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Mozambique",
+         "id": 159,
+         "iso": "MZ",
+         "country": "Mozambique",
+         "capital": "Maputo",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Malaysia",
+         "id": 158,
+         "iso": "MY",
+         "country": "Malaysia",
+         "capital": "Kuala Lumpur",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Mexico",
+         "id": 157,
+         "iso": "MX",
+         "country": "Mexico",
+         "capital": "Mexico City",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Malawi",
+         "id": 156,
+         "iso": "MW",
+         "country": "Malawi",
+         "capital": "Lilongwe",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Maldives",
+         "id": 155,
+         "iso": "MV",
+         "country": "Maldives",
+         "capital": "MalÃ©",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Mauritius",
+         "id": 154,
+         "iso": "MU",
+         "country": "Mauritius",
+         "capital": "Port Louis",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Malta",
+         "id": 153,
+         "iso": "MT",
+         "country": "Malta",
+         "capital": "Valletta",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Montserrat",
+         "id": 152,
+         "iso": "MS",
+         "country": "Montserrat",
+         "capital": "Plymouth",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Mauritania",
+         "id": 151,
+         "iso": "MR",
+         "country": "Mauritania",
+         "capital": "Nouakchott",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Martinique",
+         "id": 150,
+         "iso": "MQ",
+         "country": "Martinique",
+         "capital": "Fort-de-France",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Northern Mariana Islands",
+         "id": 149,
+         "iso": "MP",
+         "country": "Northern Mariana Islands",
+         "capital": "Saipan",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Macao",
+         "id": 148,
+         "iso": "MO",
+         "country": "Macao",
+         "capital": "Macao",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Mongolia",
+         "id": 147,
+         "iso": "MN",
+         "country": "Mongolia",
+         "capital": "Ulan Bator",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Myanmar",
+         "id": 146,
+         "iso": "MM",
+         "country": "Myanmar",
+         "capital": "Yangon",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Mali",
+         "id": 145,
+         "iso": "ML",
+         "country": "Mali",
+         "capital": "Bamako",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Macedonia",
+         "id": 144,
+         "iso": "MK",
+         "country": "Macedonia",
+         "capital": "Skopje",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Marshall Islands",
+         "id": 143,
+         "iso": "MH",
+         "country": "Marshall Islands",
+         "capital": "Uliga",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Madagascar",
+         "id": 142,
+         "iso": "MG",
+         "country": "Madagascar",
+         "capital": "Antananarivo",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Saint Martin",
+         "id": 141,
+         "iso": "MF",
+         "country": "Saint Martin",
+         "capital": "Marigot",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Montenegro",
+         "id": 140,
+         "iso": "ME",
+         "country": "Montenegro",
+         "capital": "Podgorica",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Moldova",
+         "id": 139,
+         "iso": "MD",
+         "country": "Moldova",
+         "capital": "Chi_in_u",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Monaco",
+         "id": 138,
+         "iso": "MC",
+         "country": "Monaco",
+         "capital": "Monaco",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Morocco",
+         "id": 137,
+         "iso": "MA",
+         "country": "Morocco",
+         "capital": "Rabat",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Libya",
+         "id": 136,
+         "iso": "LY",
+         "country": "Libya",
+         "capital": "Tripolis",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Latvia",
+         "id": 135,
+         "iso": "LV",
+         "country": "Latvia",
+         "capital": "Riga",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Luxembourg",
+         "id": 134,
+         "iso": "LU",
+         "country": "Luxembourg",
+         "capital": "Luxembourg",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Lithuania",
+         "id": 133,
+         "iso": "LT",
+         "country": "Lithuania",
+         "capital": "Vilnius",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Lesotho",
+         "id": 132,
+         "iso": "LS",
+         "country": "Lesotho",
+         "capital": "Maseru",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Liberia",
+         "id": 131,
+         "iso": "LR",
+         "country": "Liberia",
+         "capital": "Monrovia",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Sri Lanka",
+         "id": 130,
+         "iso": "LK",
+         "country": "Sri Lanka",
+         "capital": "Colombo",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Liechtenstein",
+         "id": 129,
+         "iso": "LI",
+         "country": "Liechtenstein",
+         "capital": "Vaduz",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Saint Lucia",
+         "id": 128,
+         "iso": "LC",
+         "country": "Saint Lucia",
+         "capital": "Castries",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Lebanon",
+         "id": 127,
+         "iso": "LB",
+         "country": "Lebanon",
+         "capital": "Beirut",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Laos",
+         "id": 126,
+         "iso": "LA",
+         "country": "Laos",
+         "capital": "Vientiane",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Kazakhstan",
+         "id": 125,
+         "iso": "KZ",
+         "country": "Kazakhstan",
+         "capital": "Astana",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Cayman Islands",
+         "id": 124,
+         "iso": "KY",
+         "country": "Cayman Islands",
+         "capital": "George Town",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Kuwait",
+         "id": 123,
+         "iso": "KW",
+         "country": "Kuwait",
+         "capital": "Kuwait City",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "South Korea",
+         "id": 122,
+         "iso": "KR",
+         "country": "South Korea",
+         "capital": "Seoul",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "North Korea",
+         "id": 121,
+         "iso": "KP",
+         "country": "North Korea",
+         "capital": "Pyongyang",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Saint Kitts and Nevis",
+         "id": 120,
+         "iso": "KN",
+         "country": "Saint Kitts and Nevis",
+         "capital": "Basseterre",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Comoros",
+         "id": 119,
+         "iso": "KM",
+         "country": "Comoros",
+         "capital": "Moroni",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Kiribati",
+         "id": 118,
+         "iso": "KI",
+         "country": "Kiribati",
+         "capital": "South Tarawa",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Cambodia",
+         "id": 117,
+         "iso": "KH",
+         "country": "Cambodia",
+         "capital": "Phnom Penh",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Kyrgyzstan",
+         "id": 116,
+         "iso": "KG",
+         "country": "Kyrgyzstan",
+         "capital": "Bishkek",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Kenya",
+         "id": 115,
+         "iso": "KE",
+         "country": "Kenya",
+         "capital": "Nairobi",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Japan",
+         "id": 114,
+         "iso": "JP",
+         "country": "Japan",
+         "capital": "Tokyo",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Jordan",
+         "id": 113,
+         "iso": "JO",
+         "country": "Jordan",
+         "capital": "Amman",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Jamaica",
+         "id": 112,
+         "iso": "JM",
+         "country": "Jamaica",
+         "capital": "Kingston",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Jersey",
+         "id": 111,
+         "iso": "JE",
+         "country": "Jersey",
+         "capital": "Saint Helier",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Italy",
+         "id": 110,
+         "iso": "IT",
+         "country": "Italy",
+         "capital": "Rome",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Iceland",
+         "id": 109,
+         "iso": "IS",
+         "country": "Iceland",
+         "capital": "ReykjavÃ­k",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Iran",
+         "id": 108,
+         "iso": "IR",
+         "country": "Iran",
+         "capital": "Tehran",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Iraq",
+         "id": 107,
+         "iso": "IQ",
+         "country": "Iraq",
+         "capital": "Baghdad",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "British Indian Ocean Territory",
+         "id": 106,
+         "iso": "IO",
+         "country": "British Indian Ocean Territory",
+         "capital": "Diego Garcia",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "India",
+         "id": 105,
+         "iso": "IN",
+         "country": "India",
+         "capital": "New Delhi",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Isle of Man",
+         "id": 104,
+         "iso": "IM",
+         "country": "Isle of Man",
+         "capital": "Douglas, Isle of Man",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Israel",
+         "id": 103,
+         "iso": "IL",
+         "country": "Israel",
+         "capital": "Jerusalem",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Ireland",
+         "id": 102,
+         "iso": "IE",
+         "country": "Ireland",
+         "capital": "Dublin",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Indonesia",
+         "id": 101,
+         "iso": "ID",
+         "country": "Indonesia",
+         "capital": "Jakarta",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Hungary",
+         "id": 100,
+         "iso": "HU",
+         "country": "Hungary",
+         "capital": "Budapest",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Haiti",
+         "id": 99,
+         "iso": "HT",
+         "country": "Haiti",
+         "capital": "Port-au-Prince",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Croatia",
+         "id": 98,
+         "iso": "HR",
+         "country": "Croatia",
+         "capital": "Zagreb",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Honduras",
+         "id": 97,
+         "iso": "HN",
+         "country": "Honduras",
+         "capital": "Tegucigalpa",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Heard Island and McDonald Islands",
+         "id": 96,
+         "iso": "HM",
+         "country": "Heard Island and McDonald Islands",
+         "capital": "",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Hong Kong",
+         "id": 95,
+         "iso": "HK",
+         "country": "Hong Kong",
+         "capital": "Hong Kong",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Guyana",
+         "id": 94,
+         "iso": "GY",
+         "country": "Guyana",
+         "capital": "Georgetown",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Guinea-Bissau",
+         "id": 93,
+         "iso": "GW",
+         "country": "Guinea-Bissau",
+         "capital": "Bissau",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Guam",
+         "id": 92,
+         "iso": "GU",
+         "country": "Guam",
+         "capital": "HagÃ¥tÃ±a",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Guatemala",
+         "id": 91,
+         "iso": "GT",
+         "country": "Guatemala",
+         "capital": "Guatemala City",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "South Georgia and the South Sandwich Islands",
+         "id": 90,
+         "iso": "GS",
+         "country": "South Georgia and the South Sandwich Islands",
+         "capital": "Grytviken",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Greece",
+         "id": 89,
+         "iso": "GR",
+         "country": "Greece",
+         "capital": "Athens",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Equatorial Guinea",
+         "id": 88,
+         "iso": "GQ",
+         "country": "Equatorial Guinea",
+         "capital": "Malabo",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Guadeloupe",
+         "id": 87,
+         "iso": "GP",
+         "country": "Guadeloupe",
+         "capital": "Basse-Terre",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Guinea",
+         "id": 86,
+         "iso": "GN",
+         "country": "Guinea",
+         "capital": "Conakry",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Gambia",
+         "id": 85,
+         "iso": "GM",
+         "country": "Gambia",
+         "capital": "Banjul",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Greenland",
+         "id": 84,
+         "iso": "GL",
+         "country": "Greenland",
+         "capital": "Nuuk",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Gibraltar",
+         "id": 83,
+         "iso": "GI",
+         "country": "Gibraltar",
+         "capital": "Gibraltar",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Ghana",
+         "id": 82,
+         "iso": "GH",
+         "country": "Ghana",
+         "capital": "Accra",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Guernsey",
+         "id": 81,
+         "iso": "GG",
+         "country": "Guernsey",
+         "capital": "St Peter Port",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "French Guiana",
+         "id": 80,
+         "iso": "GF",
+         "country": "French Guiana",
+         "capital": "Cayenne",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Georgia",
+         "id": 79,
+         "iso": "GE",
+         "country": "Georgia",
+         "capital": "Tbilisi",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Grenada",
+         "id": 78,
+         "iso": "GD",
+         "country": "Grenada",
+         "capital": "St. George's",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "United Kingdom",
+         "id": 77,
+         "iso": "GB",
+         "country": "United Kingdom",
+         "capital": "London",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Gabon",
+         "id": 76,
+         "iso": "GA",
+         "country": "Gabon",
+         "capital": "Libreville",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "France",
+         "id": 75,
+         "iso": "FR",
+         "country": "France",
+         "capital": "Paris",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Faroe Islands",
+         "id": 74,
+         "iso": "FO",
+         "country": "Faroe Islands",
+         "capital": "TÃ³rshavn",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Micronesia",
+         "id": 73,
+         "iso": "FM",
+         "country": "Micronesia",
+         "capital": "Palikir",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Falkland Islands",
+         "id": 72,
+         "iso": "FK",
+         "country": "Falkland Islands",
+         "capital": "Stanley",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Fiji",
+         "id": 71,
+         "iso": "FJ",
+         "country": "Fiji",
+         "capital": "Suva",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Finland",
+         "id": 70,
+         "iso": "FI",
+         "country": "Finland",
+         "capital": "Helsinki",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Ethiopia",
+         "id": 69,
+         "iso": "ET",
+         "country": "Ethiopia",
+         "capital": "Addis Ababa",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Spain",
+         "id": 68,
+         "iso": "ES",
+         "country": "Spain",
+         "capital": "Madrid",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Eritrea",
+         "id": 67,
+         "iso": "ER",
+         "country": "Eritrea",
+         "capital": "Asmara",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Western Sahara",
+         "id": 66,
+         "iso": "EH",
+         "country": "Western Sahara",
+         "capital": "El-Aaiun",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Egypt",
+         "id": 65,
+         "iso": "EG",
+         "country": "Egypt",
+         "capital": "Cairo",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Estonia",
+         "id": 64,
+         "iso": "EE",
+         "country": "Estonia",
+         "capital": "Tallinn",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Ecuador",
+         "id": 63,
+         "iso": "EC",
+         "country": "Ecuador",
+         "capital": "Quito",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Algeria",
+         "id": 62,
+         "iso": "DZ",
+         "country": "Algeria",
+         "capital": "Algiers",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Dominican Republic",
+         "id": 61,
+         "iso": "DO",
+         "country": "Dominican Republic",
+         "capital": "Santo Domingo",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Dominica",
+         "id": 60,
+         "iso": "DM",
+         "country": "Dominica",
+         "capital": "Roseau",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Denmark",
+         "id": 59,
+         "iso": "DK",
+         "country": "Denmark",
+         "capital": "Copenhagen",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Djibouti",
+         "id": 58,
+         "iso": "DJ",
+         "country": "Djibouti",
+         "capital": "Djibouti",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Germany",
+         "id": 57,
+         "iso": "DE",
+         "country": "Germany",
+         "capital": "Berlin",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Czech Republic",
+         "id": 56,
+         "iso": "CZ",
+         "country": "Czech Republic",
+         "capital": "Prague",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Cyprus",
+         "id": 55,
+         "iso": "CY",
+         "country": "Cyprus",
+         "capital": "Nicosia",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Christmas Island",
+         "id": 54,
+         "iso": "CX",
+         "country": "Christmas Island",
+         "capital": "Flying Fish Cove",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Cape Verde",
+         "id": 53,
+         "iso": "CV",
+         "country": "Cape Verde",
+         "capital": "Praia",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Cuba",
+         "id": 52,
+         "iso": "CU",
+         "country": "Cuba",
+         "capital": "Havana",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Serbia and Montenegro",
+         "id": 51,
+         "iso": "CS",
+         "country": "Serbia and Montenegro",
+         "capital": "Belgrade",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Costa Rica",
+         "id": 50,
+         "iso": "CR",
+         "country": "Costa Rica",
+         "capital": "San JosÃ©",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Colombia",
+         "id": 49,
+         "iso": "CO",
+         "country": "Colombia",
+         "capital": "BogotÃ¡",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "China",
+         "id": 48,
+         "iso": "CN",
+         "country": "China",
+         "capital": "Beijing",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Cameroon",
+         "id": 47,
+         "iso": "CM",
+         "country": "Cameroon",
+         "capital": "YaoundÃ©",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Chile",
+         "id": 46,
+         "iso": "CL",
+         "country": "Chile",
+         "capital": "Santiago",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Cook Islands",
+         "id": 45,
+         "iso": "CK",
+         "country": "Cook Islands",
+         "capital": "Avarua",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Ivory Coast",
+         "id": 44,
+         "iso": "CI",
+         "country": "Ivory Coast",
+         "capital": "Yamoussoukro",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Switzerland",
+         "id": 43,
+         "iso": "CH",
+         "country": "Switzerland",
+         "capital": "Berne",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Congo Brazzavile",
+         "id": 42,
+         "iso": "CG",
+         "country": "Congo Brazzavile",
+         "capital": "Brazzaville",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Central African Republic",
+         "id": 41,
+         "iso": "CF",
+         "country": "Central African Republic",
+         "capital": "Bangui",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Democratic Republic of the Congo",
+         "id": 40,
+         "iso": "CD",
+         "country": "Democratic Republic of the Congo",
+         "capital": "Kinshasa",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Cocos Islands",
+         "id": 39,
+         "iso": "CC",
+         "country": "Cocos Islands",
+         "capital": "West Island",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Canada",
+         "id": 38,
+         "iso": "CA",
+         "country": "Canada",
+         "capital": "Ottawa",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Belize",
+         "id": 37,
+         "iso": "BZ",
+         "country": "Belize",
+         "capital": "Belmopan",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Belarus",
+         "id": 36,
+         "iso": "BY",
+         "country": "Belarus",
+         "capital": "Minsk",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Botswana",
+         "id": 35,
+         "iso": "BW",
+         "country": "Botswana",
+         "capital": "Gaborone",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Bouvet Island",
+         "id": 34,
+         "iso": "BV",
+         "country": "Bouvet Island",
+         "capital": "",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Bhutan",
+         "id": 33,
+         "iso": "BT",
+         "country": "Bhutan",
+         "capital": "Thimphu",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Bahamas",
+         "id": 32,
+         "iso": "BS",
+         "country": "Bahamas",
+         "capital": "Nassau",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Brazil",
+         "id": 31,
+         "iso": "BR",
+         "country": "Brazil",
+         "capital": "BrasÃ­lia",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Bolivia",
+         "id": 30,
+         "iso": "BO",
+         "country": "Bolivia",
+         "capital": "La Paz",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Brunei",
+         "id": 29,
+         "iso": "BN",
+         "country": "Brunei",
+         "capital": "Bandar Seri Begawan",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Bermuda",
+         "id": 28,
+         "iso": "BM",
+         "country": "Bermuda",
+         "capital": "Hamilton",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Saint BarthÃ©lemy",
+         "id": 27,
+         "iso": "BL",
+         "country": "Saint BarthÃ©lemy",
+         "capital": "Gustavia",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Benin",
+         "id": 26,
+         "iso": "BJ",
+         "country": "Benin",
+         "capital": "Porto-Novo",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Burundi",
+         "id": 25,
+         "iso": "BI",
+         "country": "Burundi",
+         "capital": "Bujumbura",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Bahrain",
+         "id": 24,
+         "iso": "BH",
+         "country": "Bahrain",
+         "capital": "Manama",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Bulgaria",
+         "id": 23,
+         "iso": "BG",
+         "country": "Bulgaria",
+         "capital": "Sofia",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Burkina Faso",
+         "id": 22,
+         "iso": "BF",
+         "country": "Burkina Faso",
+         "capital": "Ouagadougou",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Belgium",
+         "id": 21,
+         "iso": "BE",
+         "country": "Belgium",
+         "capital": "Brussels",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Bangladesh",
+         "id": 20,
+         "iso": "BD",
+         "country": "Bangladesh",
+         "capital": "Dhaka",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Barbados",
+         "id": 19,
+         "iso": "BB",
+         "country": "Barbados",
+         "capital": "Bridgetown",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Bosnia and Herzegovina",
+         "id": 18,
+         "iso": "BA",
+         "country": "Bosnia and Herzegovina",
+         "capital": "Sarajevo",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Azerbaijan",
+         "id": 17,
+         "iso": "AZ",
+         "country": "Azerbaijan",
+         "capital": "Baku",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Aland Islands",
+         "id": 16,
+         "iso": "AX",
+         "country": "Aland Islands",
+         "capital": "Mariehamn",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Aruba",
+         "id": 15,
+         "iso": "AW",
+         "country": "Aruba",
+         "capital": "Oranjestad",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Australia",
+         "id": 14,
+         "iso": "AU",
+         "country": "Australia",
+         "capital": "Canberra",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Austria",
+         "id": 13,
+         "iso": "AT",
+         "country": "Austria",
+         "capital": "Vienna",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "American Samoa",
+         "id": 12,
+         "iso": "AS",
+         "country": "American Samoa",
+         "capital": "Pago Pago",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Argentina",
+         "id": 11,
+         "iso": "AR",
+         "country": "Argentina",
+         "capital": "Buenos Aires",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Antarctica",
+         "id": 10,
+         "iso": "AQ",
+         "country": "Antarctica",
+         "capital": "",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Angola",
+         "id": 9,
+         "iso": "AO",
+         "country": "Angola",
+         "capital": "Luanda",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Netherlands Antilles",
+         "id": 8,
+         "iso": "AN",
+         "country": "Netherlands Antilles",
+         "capital": "Willemstad",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Armenia",
+         "id": 7,
+         "iso": "AM",
+         "country": "Armenia",
+         "capital": "Yerevan",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Albania",
+         "id": 6,
+         "iso": "AL",
+         "country": "Albania",
+         "capital": "Tirana",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Anguilla",
+         "id": 5,
+         "iso": "AI",
+         "country": "Anguilla",
+         "capital": "The Valley",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Antigua and Barbuda",
+         "id": 4,
+         "iso": "AG",
+         "country": "Antigua and Barbuda",
+         "capital": "St. John's",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Afghanistan",
+         "id": 3,
+         "iso": "AF",
+         "country": "Afghanistan",
+         "capital": "Kabul",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "United Arab Emirates",
+         "id": 2,
+         "iso": "AE",
+         "country": "United Arab Emirates",
+         "capital": "Abu Dhabi",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Andorra",
+         "id": 1,
+         "iso": "AD",
+         "country": "Andorra",
+         "capital": "Andorra la Vella",
+         "cities": 0
+        }
+       }
+      ]
+     },
+     "error": {
+      "code": "0",
+      "message": "ui_admin.no_error"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "countries limit 2",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "countries",
+     "limit": "2"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "countries": [
+       {
+        "country": {
+         "name": "South Sudan",
+         "id": 249,
+         "iso": "SS",
+         "country": "South Sudan",
+         "capital": "Juba",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Kosovo",
+         "id": 248,
+         "iso": "XK",
+         "country": "Kosovo",
+         "capital": "Pristina",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Zimbabwe",
+         "id": 247,
+         "iso": "ZW",
+         "country": "Zimbabwe",
+         "capital": "Harare",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Zambia",
+         "id": 246,
+         "iso": "ZM",
+         "country": "Zambia",
+         "capital": "Lusaka",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "South Africa",
+         "id": 245,
+         "iso": "ZA",
+         "country": "South Africa",
+         "capital": "Pretoria",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Mayotte",
+         "id": 244,
+         "iso": "YT",
+         "country": "Mayotte",
+         "capital": "Mamoudzou",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Yemen",
+         "id": 243,
+         "iso": "YE",
+         "country": "Yemen",
+         "capital": "Sanâ€˜aâ€™",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Samoa",
+         "id": 242,
+         "iso": "WS",
+         "country": "Samoa",
+         "capital": "Apia",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Wallis and Futuna",
+         "id": 241,
+         "iso": "WF",
+         "country": "Wallis and Futuna",
+         "capital": "MatÃ¢'Utu",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Vanuatu",
+         "id": 240,
+         "iso": "VU",
+         "country": "Vanuatu",
+         "capital": "Port Vila",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Vietnam",
+         "id": 239,
+         "iso": "VN",
+         "country": "Vietnam",
+         "capital": "Hanoi",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "U.S. Virgin Islands",
+         "id": 238,
+         "iso": "VI",
+         "country": "U.S. Virgin Islands",
+         "capital": "Charlotte Amalie",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "British Virgin Islands",
+         "id": 237,
+         "iso": "VG",
+         "country": "British Virgin Islands",
+         "capital": "Road Town",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Venezuela",
+         "id": 236,
+         "iso": "VE",
+         "country": "Venezuela",
+         "capital": "Caracas",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Saint Vincent and the Grenadines",
+         "id": 235,
+         "iso": "VC",
+         "country": "Saint Vincent and the Grenadines",
+         "capital": "Kingstown",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Vatican",
+         "id": 234,
+         "iso": "VA",
+         "country": "Vatican",
+         "capital": "Vatican City",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Uzbekistan",
+         "id": 233,
+         "iso": "UZ",
+         "country": "Uzbekistan",
+         "capital": "Tashkent",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Uruguay",
+         "id": 232,
+         "iso": "UY",
+         "country": "Uruguay",
+         "capital": "Montevideo",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "United States",
+         "id": 231,
+         "iso": "US",
+         "country": "United States",
+         "capital": "Washington",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "United States Minor Outlying Islands",
+         "id": 230,
+         "iso": "UM",
+         "country": "United States Minor Outlying Islands",
+         "capital": "",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Uganda",
+         "id": 229,
+         "iso": "UG",
+         "country": "Uganda",
+         "capital": "Kampala",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Ukraine",
+         "id": 228,
+         "iso": "UA",
+         "country": "Ukraine",
+         "capital": "Kiev",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Tanzania",
+         "id": 227,
+         "iso": "TZ",
+         "country": "Tanzania",
+         "capital": "Dar es Salaam",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Taiwan",
+         "id": 226,
+         "iso": "TW",
+         "country": "Taiwan",
+         "capital": "Taipei",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Tuvalu",
+         "id": 225,
+         "iso": "TV",
+         "country": "Tuvalu",
+         "capital": "Vaiaku",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Trinidad and Tobago",
+         "id": 224,
+         "iso": "TT",
+         "country": "Trinidad and Tobago",
+         "capital": "Port of Spain",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Turkey",
+         "id": 223,
+         "iso": "TR",
+         "country": "Turkey",
+         "capital": "Ankara",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Tonga",
+         "id": 222,
+         "iso": "TO",
+         "country": "Tonga",
+         "capital": "Nuku'alofa",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Tunisia",
+         "id": 221,
+         "iso": "TN",
+         "country": "Tunisia",
+         "capital": "Tunis",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Turkmenistan",
+         "id": 220,
+         "iso": "TM",
+         "country": "Turkmenistan",
+         "capital": "Ashgabat",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "East Timor",
+         "id": 219,
+         "iso": "TL",
+         "country": "East Timor",
+         "capital": "Dili",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Tokelau",
+         "id": 218,
+         "iso": "TK",
+         "country": "Tokelau",
+         "capital": "",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Tajikistan",
+         "id": 217,
+         "iso": "TJ",
+         "country": "Tajikistan",
+         "capital": "Dushanbe",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Thailand",
+         "id": 216,
+         "iso": "TH",
+         "country": "Thailand",
+         "capital": "Bangkok",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Togo",
+         "id": 215,
+         "iso": "TG",
+         "country": "Togo",
+         "capital": "LomÃ©",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "French Southern Territories",
+         "id": 214,
+         "iso": "TF",
+         "country": "French Southern Territories",
+         "capital": "Martin-de-ViviÃ¨s",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Chad",
+         "id": 213,
+         "iso": "TD",
+         "country": "Chad",
+         "capital": "N'Djamena",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Turks and Caicos Islands",
+         "id": 212,
+         "iso": "TC",
+         "country": "Turks and Caicos Islands",
+         "capital": "Cockburn Town",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Swaziland",
+         "id": 211,
+         "iso": "SZ",
+         "country": "Swaziland",
+         "capital": "Mbabane",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Syria",
+         "id": 210,
+         "iso": "SY",
+         "country": "Syria",
+         "capital": "Damascus",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "El Salvador",
+         "id": 209,
+         "iso": "SV",
+         "country": "El Salvador",
+         "capital": "San Salvador",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Sao Tome and Principe",
+         "id": 208,
+         "iso": "ST",
+         "country": "Sao Tome and Principe",
+         "capital": "SÃ£o TomÃ©",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Suriname",
+         "id": 207,
+         "iso": "SR",
+         "country": "Suriname",
+         "capital": "Paramaribo",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Somalia",
+         "id": 206,
+         "iso": "SO",
+         "country": "Somalia",
+         "capital": "Mogadishu",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Senegal",
+         "id": 205,
+         "iso": "SN",
+         "country": "Senegal",
+         "capital": "Dakar",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "San Marino",
+         "id": 204,
+         "iso": "SM",
+         "country": "San Marino",
+         "capital": "San Marino",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Sierra Leone",
+         "id": 203,
+         "iso": "SL",
+         "country": "Sierra Leone",
+         "capital": "Freetown",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Slovakia",
+         "id": 202,
+         "iso": "SK",
+         "country": "Slovakia",
+         "capital": "Bratislava",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Svalbard and Jan Mayen",
+         "id": 201,
+         "iso": "SJ",
+         "country": "Svalbard and Jan Mayen",
+         "capital": "Longyearbyen",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Slovenia",
+         "id": 200,
+         "iso": "SI",
+         "country": "Slovenia",
+         "capital": "Ljubljana",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Saint Helena",
+         "id": 199,
+         "iso": "SH",
+         "country": "Saint Helena",
+         "capital": "Jamestown",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Singapore",
+         "id": 198,
+         "iso": "SG",
+         "country": "Singapore",
+         "capital": "Singapur",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Sweden",
+         "id": 197,
+         "iso": "SE",
+         "country": "Sweden",
+         "capital": "Stockholm",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Sudan",
+         "id": 196,
+         "iso": "SD",
+         "country": "Sudan",
+         "capital": "Khartoum",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Seychelles",
+         "id": 195,
+         "iso": "SC",
+         "country": "Seychelles",
+         "capital": "Victoria",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Solomon Islands",
+         "id": 194,
+         "iso": "SB",
+         "country": "Solomon Islands",
+         "capital": "Honiara",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Saudi Arabia",
+         "id": 193,
+         "iso": "SA",
+         "country": "Saudi Arabia",
+         "capital": "Riyadh",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Rwanda",
+         "id": 192,
+         "iso": "RW",
+         "country": "Rwanda",
+         "capital": "Kigali",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Russia",
+         "id": 191,
+         "iso": "RU",
+         "country": "Russia",
+         "capital": "Moscow",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Serbia",
+         "id": 190,
+         "iso": "RS",
+         "country": "Serbia",
+         "capital": "Belgrade",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Romania",
+         "id": 189,
+         "iso": "RO",
+         "country": "Romania",
+         "capital": "Bucharest",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Reunion",
+         "id": 188,
+         "iso": "RE",
+         "country": "Reunion",
+         "capital": "Saint-Denis",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Qatar",
+         "id": 187,
+         "iso": "QA",
+         "country": "Qatar",
+         "capital": "Doha",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Paraguay",
+         "id": 186,
+         "iso": "PY",
+         "country": "Paraguay",
+         "capital": "AsunciÃ³n",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Palau",
+         "id": 185,
+         "iso": "PW",
+         "country": "Palau",
+         "capital": "Koror",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Portugal",
+         "id": 184,
+         "iso": "PT",
+         "country": "Portugal",
+         "capital": "Lisbon",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Palestinian Territory",
+         "id": 183,
+         "iso": "PS",
+         "country": "Palestinian Territory",
+         "capital": "East Jerusalem",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Puerto Rico",
+         "id": 182,
+         "iso": "PR",
+         "country": "Puerto Rico",
+         "capital": "San Juan",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Pitcairn",
+         "id": 181,
+         "iso": "PN",
+         "country": "Pitcairn",
+         "capital": "Adamstown",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Saint Pierre and Miquelon",
+         "id": 180,
+         "iso": "PM",
+         "country": "Saint Pierre and Miquelon",
+         "capital": "Saint-Pierre",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Poland",
+         "id": 179,
+         "iso": "PL",
+         "country": "Poland",
+         "capital": "Warsaw",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Pakistan",
+         "id": 178,
+         "iso": "PK",
+         "country": "Pakistan",
+         "capital": "Islamabad",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Philippines",
+         "id": 177,
+         "iso": "PH",
+         "country": "Philippines",
+         "capital": "Manila",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Papua New Guinea",
+         "id": 176,
+         "iso": "PG",
+         "country": "Papua New Guinea",
+         "capital": "Port Moresby",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "French Polynesia",
+         "id": 175,
+         "iso": "PF",
+         "country": "French Polynesia",
+         "capital": "Papeete",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Peru",
+         "id": 174,
+         "iso": "PE",
+         "country": "Peru",
+         "capital": "Lima",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Panama",
+         "id": 173,
+         "iso": "PA",
+         "country": "Panama",
+         "capital": "Panama City",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Oman",
+         "id": 172,
+         "iso": "OM",
+         "country": "Oman",
+         "capital": "Muscat",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "New Zealand",
+         "id": 171,
+         "iso": "NZ",
+         "country": "New Zealand",
+         "capital": "Wellington",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Niue",
+         "id": 170,
+         "iso": "NU",
+         "country": "Niue",
+         "capital": "Alofi",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Nauru",
+         "id": 169,
+         "iso": "NR",
+         "country": "Nauru",
+         "capital": "Yaren",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Nepal",
+         "id": 168,
+         "iso": "NP",
+         "country": "Nepal",
+         "capital": "Kathmandu",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Norway",
+         "id": 167,
+         "iso": "NO",
+         "country": "Norway",
+         "capital": "Oslo",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Netherlands",
+         "id": 166,
+         "iso": "NL",
+         "country": "Netherlands",
+         "capital": "Amsterdam",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Nicaragua",
+         "id": 165,
+         "iso": "NI",
+         "country": "Nicaragua",
+         "capital": "Managua",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Nigeria",
+         "id": 164,
+         "iso": "NG",
+         "country": "Nigeria",
+         "capital": "Abuja",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Norfolk Island",
+         "id": 163,
+         "iso": "NF",
+         "country": "Norfolk Island",
+         "capital": "Kingston",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Niger",
+         "id": 162,
+         "iso": "NE",
+         "country": "Niger",
+         "capital": "Niamey",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "New Caledonia",
+         "id": 161,
+         "iso": "NC",
+         "country": "New Caledonia",
+         "capital": "NoumÃ©a",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Namibia",
+         "id": 160,
+         "iso": "NA",
+         "country": "Namibia",
+         "capital": "Windhoek",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Mozambique",
+         "id": 159,
+         "iso": "MZ",
+         "country": "Mozambique",
+         "capital": "Maputo",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Malaysia",
+         "id": 158,
+         "iso": "MY",
+         "country": "Malaysia",
+         "capital": "Kuala Lumpur",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Mexico",
+         "id": 157,
+         "iso": "MX",
+         "country": "Mexico",
+         "capital": "Mexico City",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Malawi",
+         "id": 156,
+         "iso": "MW",
+         "country": "Malawi",
+         "capital": "Lilongwe",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Maldives",
+         "id": 155,
+         "iso": "MV",
+         "country": "Maldives",
+         "capital": "MalÃ©",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Mauritius",
+         "id": 154,
+         "iso": "MU",
+         "country": "Mauritius",
+         "capital": "Port Louis",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Malta",
+         "id": 153,
+         "iso": "MT",
+         "country": "Malta",
+         "capital": "Valletta",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Montserrat",
+         "id": 152,
+         "iso": "MS",
+         "country": "Montserrat",
+         "capital": "Plymouth",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Mauritania",
+         "id": 151,
+         "iso": "MR",
+         "country": "Mauritania",
+         "capital": "Nouakchott",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Martinique",
+         "id": 150,
+         "iso": "MQ",
+         "country": "Martinique",
+         "capital": "Fort-de-France",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Northern Mariana Islands",
+         "id": 149,
+         "iso": "MP",
+         "country": "Northern Mariana Islands",
+         "capital": "Saipan",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Macao",
+         "id": 148,
+         "iso": "MO",
+         "country": "Macao",
+         "capital": "Macao",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Mongolia",
+         "id": 147,
+         "iso": "MN",
+         "country": "Mongolia",
+         "capital": "Ulan Bator",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Myanmar",
+         "id": 146,
+         "iso": "MM",
+         "country": "Myanmar",
+         "capital": "Yangon",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Mali",
+         "id": 145,
+         "iso": "ML",
+         "country": "Mali",
+         "capital": "Bamako",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Macedonia",
+         "id": 144,
+         "iso": "MK",
+         "country": "Macedonia",
+         "capital": "Skopje",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Marshall Islands",
+         "id": 143,
+         "iso": "MH",
+         "country": "Marshall Islands",
+         "capital": "Uliga",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Madagascar",
+         "id": 142,
+         "iso": "MG",
+         "country": "Madagascar",
+         "capital": "Antananarivo",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Saint Martin",
+         "id": 141,
+         "iso": "MF",
+         "country": "Saint Martin",
+         "capital": "Marigot",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Montenegro",
+         "id": 140,
+         "iso": "ME",
+         "country": "Montenegro",
+         "capital": "Podgorica",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Moldova",
+         "id": 139,
+         "iso": "MD",
+         "country": "Moldova",
+         "capital": "Chi_in_u",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Monaco",
+         "id": 138,
+         "iso": "MC",
+         "country": "Monaco",
+         "capital": "Monaco",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Morocco",
+         "id": 137,
+         "iso": "MA",
+         "country": "Morocco",
+         "capital": "Rabat",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Libya",
+         "id": 136,
+         "iso": "LY",
+         "country": "Libya",
+         "capital": "Tripolis",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Latvia",
+         "id": 135,
+         "iso": "LV",
+         "country": "Latvia",
+         "capital": "Riga",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Luxembourg",
+         "id": 134,
+         "iso": "LU",
+         "country": "Luxembourg",
+         "capital": "Luxembourg",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Lithuania",
+         "id": 133,
+         "iso": "LT",
+         "country": "Lithuania",
+         "capital": "Vilnius",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Lesotho",
+         "id": 132,
+         "iso": "LS",
+         "country": "Lesotho",
+         "capital": "Maseru",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Liberia",
+         "id": 131,
+         "iso": "LR",
+         "country": "Liberia",
+         "capital": "Monrovia",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Sri Lanka",
+         "id": 130,
+         "iso": "LK",
+         "country": "Sri Lanka",
+         "capital": "Colombo",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Liechtenstein",
+         "id": 129,
+         "iso": "LI",
+         "country": "Liechtenstein",
+         "capital": "Vaduz",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Saint Lucia",
+         "id": 128,
+         "iso": "LC",
+         "country": "Saint Lucia",
+         "capital": "Castries",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Lebanon",
+         "id": 127,
+         "iso": "LB",
+         "country": "Lebanon",
+         "capital": "Beirut",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Laos",
+         "id": 126,
+         "iso": "LA",
+         "country": "Laos",
+         "capital": "Vientiane",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Kazakhstan",
+         "id": 125,
+         "iso": "KZ",
+         "country": "Kazakhstan",
+         "capital": "Astana",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Cayman Islands",
+         "id": 124,
+         "iso": "KY",
+         "country": "Cayman Islands",
+         "capital": "George Town",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Kuwait",
+         "id": 123,
+         "iso": "KW",
+         "country": "Kuwait",
+         "capital": "Kuwait City",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "South Korea",
+         "id": 122,
+         "iso": "KR",
+         "country": "South Korea",
+         "capital": "Seoul",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "North Korea",
+         "id": 121,
+         "iso": "KP",
+         "country": "North Korea",
+         "capital": "Pyongyang",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Saint Kitts and Nevis",
+         "id": 120,
+         "iso": "KN",
+         "country": "Saint Kitts and Nevis",
+         "capital": "Basseterre",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Comoros",
+         "id": 119,
+         "iso": "KM",
+         "country": "Comoros",
+         "capital": "Moroni",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Kiribati",
+         "id": 118,
+         "iso": "KI",
+         "country": "Kiribati",
+         "capital": "South Tarawa",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Cambodia",
+         "id": 117,
+         "iso": "KH",
+         "country": "Cambodia",
+         "capital": "Phnom Penh",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Kyrgyzstan",
+         "id": 116,
+         "iso": "KG",
+         "country": "Kyrgyzstan",
+         "capital": "Bishkek",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Kenya",
+         "id": 115,
+         "iso": "KE",
+         "country": "Kenya",
+         "capital": "Nairobi",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Japan",
+         "id": 114,
+         "iso": "JP",
+         "country": "Japan",
+         "capital": "Tokyo",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Jordan",
+         "id": 113,
+         "iso": "JO",
+         "country": "Jordan",
+         "capital": "Amman",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Jamaica",
+         "id": 112,
+         "iso": "JM",
+         "country": "Jamaica",
+         "capital": "Kingston",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Jersey",
+         "id": 111,
+         "iso": "JE",
+         "country": "Jersey",
+         "capital": "Saint Helier",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Italy",
+         "id": 110,
+         "iso": "IT",
+         "country": "Italy",
+         "capital": "Rome",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Iceland",
+         "id": 109,
+         "iso": "IS",
+         "country": "Iceland",
+         "capital": "ReykjavÃ­k",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Iran",
+         "id": 108,
+         "iso": "IR",
+         "country": "Iran",
+         "capital": "Tehran",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Iraq",
+         "id": 107,
+         "iso": "IQ",
+         "country": "Iraq",
+         "capital": "Baghdad",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "British Indian Ocean Territory",
+         "id": 106,
+         "iso": "IO",
+         "country": "British Indian Ocean Territory",
+         "capital": "Diego Garcia",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "India",
+         "id": 105,
+         "iso": "IN",
+         "country": "India",
+         "capital": "New Delhi",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Isle of Man",
+         "id": 104,
+         "iso": "IM",
+         "country": "Isle of Man",
+         "capital": "Douglas, Isle of Man",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Israel",
+         "id": 103,
+         "iso": "IL",
+         "country": "Israel",
+         "capital": "Jerusalem",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Ireland",
+         "id": 102,
+         "iso": "IE",
+         "country": "Ireland",
+         "capital": "Dublin",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Indonesia",
+         "id": 101,
+         "iso": "ID",
+         "country": "Indonesia",
+         "capital": "Jakarta",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Hungary",
+         "id": 100,
+         "iso": "HU",
+         "country": "Hungary",
+         "capital": "Budapest",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Haiti",
+         "id": 99,
+         "iso": "HT",
+         "country": "Haiti",
+         "capital": "Port-au-Prince",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Croatia",
+         "id": 98,
+         "iso": "HR",
+         "country": "Croatia",
+         "capital": "Zagreb",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Honduras",
+         "id": 97,
+         "iso": "HN",
+         "country": "Honduras",
+         "capital": "Tegucigalpa",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Heard Island and McDonald Islands",
+         "id": 96,
+         "iso": "HM",
+         "country": "Heard Island and McDonald Islands",
+         "capital": "",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Hong Kong",
+         "id": 95,
+         "iso": "HK",
+         "country": "Hong Kong",
+         "capital": "Hong Kong",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Guyana",
+         "id": 94,
+         "iso": "GY",
+         "country": "Guyana",
+         "capital": "Georgetown",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Guinea-Bissau",
+         "id": 93,
+         "iso": "GW",
+         "country": "Guinea-Bissau",
+         "capital": "Bissau",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Guam",
+         "id": 92,
+         "iso": "GU",
+         "country": "Guam",
+         "capital": "HagÃ¥tÃ±a",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Guatemala",
+         "id": 91,
+         "iso": "GT",
+         "country": "Guatemala",
+         "capital": "Guatemala City",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "South Georgia and the South Sandwich Islands",
+         "id": 90,
+         "iso": "GS",
+         "country": "South Georgia and the South Sandwich Islands",
+         "capital": "Grytviken",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Greece",
+         "id": 89,
+         "iso": "GR",
+         "country": "Greece",
+         "capital": "Athens",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Equatorial Guinea",
+         "id": 88,
+         "iso": "GQ",
+         "country": "Equatorial Guinea",
+         "capital": "Malabo",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Guadeloupe",
+         "id": 87,
+         "iso": "GP",
+         "country": "Guadeloupe",
+         "capital": "Basse-Terre",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Guinea",
+         "id": 86,
+         "iso": "GN",
+         "country": "Guinea",
+         "capital": "Conakry",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Gambia",
+         "id": 85,
+         "iso": "GM",
+         "country": "Gambia",
+         "capital": "Banjul",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Greenland",
+         "id": 84,
+         "iso": "GL",
+         "country": "Greenland",
+         "capital": "Nuuk",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Gibraltar",
+         "id": 83,
+         "iso": "GI",
+         "country": "Gibraltar",
+         "capital": "Gibraltar",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Ghana",
+         "id": 82,
+         "iso": "GH",
+         "country": "Ghana",
+         "capital": "Accra",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Guernsey",
+         "id": 81,
+         "iso": "GG",
+         "country": "Guernsey",
+         "capital": "St Peter Port",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "French Guiana",
+         "id": 80,
+         "iso": "GF",
+         "country": "French Guiana",
+         "capital": "Cayenne",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Georgia",
+         "id": 79,
+         "iso": "GE",
+         "country": "Georgia",
+         "capital": "Tbilisi",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Grenada",
+         "id": 78,
+         "iso": "GD",
+         "country": "Grenada",
+         "capital": "St. George's",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "United Kingdom",
+         "id": 77,
+         "iso": "GB",
+         "country": "United Kingdom",
+         "capital": "London",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Gabon",
+         "id": 76,
+         "iso": "GA",
+         "country": "Gabon",
+         "capital": "Libreville",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "France",
+         "id": 75,
+         "iso": "FR",
+         "country": "France",
+         "capital": "Paris",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Faroe Islands",
+         "id": 74,
+         "iso": "FO",
+         "country": "Faroe Islands",
+         "capital": "TÃ³rshavn",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Micronesia",
+         "id": 73,
+         "iso": "FM",
+         "country": "Micronesia",
+         "capital": "Palikir",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Falkland Islands",
+         "id": 72,
+         "iso": "FK",
+         "country": "Falkland Islands",
+         "capital": "Stanley",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Fiji",
+         "id": 71,
+         "iso": "FJ",
+         "country": "Fiji",
+         "capital": "Suva",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Finland",
+         "id": 70,
+         "iso": "FI",
+         "country": "Finland",
+         "capital": "Helsinki",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Ethiopia",
+         "id": 69,
+         "iso": "ET",
+         "country": "Ethiopia",
+         "capital": "Addis Ababa",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Spain",
+         "id": 68,
+         "iso": "ES",
+         "country": "Spain",
+         "capital": "Madrid",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Eritrea",
+         "id": 67,
+         "iso": "ER",
+         "country": "Eritrea",
+         "capital": "Asmara",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Western Sahara",
+         "id": 66,
+         "iso": "EH",
+         "country": "Western Sahara",
+         "capital": "El-Aaiun",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Egypt",
+         "id": 65,
+         "iso": "EG",
+         "country": "Egypt",
+         "capital": "Cairo",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Estonia",
+         "id": 64,
+         "iso": "EE",
+         "country": "Estonia",
+         "capital": "Tallinn",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Ecuador",
+         "id": 63,
+         "iso": "EC",
+         "country": "Ecuador",
+         "capital": "Quito",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Algeria",
+         "id": 62,
+         "iso": "DZ",
+         "country": "Algeria",
+         "capital": "Algiers",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Dominican Republic",
+         "id": 61,
+         "iso": "DO",
+         "country": "Dominican Republic",
+         "capital": "Santo Domingo",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Dominica",
+         "id": 60,
+         "iso": "DM",
+         "country": "Dominica",
+         "capital": "Roseau",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Denmark",
+         "id": 59,
+         "iso": "DK",
+         "country": "Denmark",
+         "capital": "Copenhagen",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Djibouti",
+         "id": 58,
+         "iso": "DJ",
+         "country": "Djibouti",
+         "capital": "Djibouti",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Germany",
+         "id": 57,
+         "iso": "DE",
+         "country": "Germany",
+         "capital": "Berlin",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Czech Republic",
+         "id": 56,
+         "iso": "CZ",
+         "country": "Czech Republic",
+         "capital": "Prague",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Cyprus",
+         "id": 55,
+         "iso": "CY",
+         "country": "Cyprus",
+         "capital": "Nicosia",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Christmas Island",
+         "id": 54,
+         "iso": "CX",
+         "country": "Christmas Island",
+         "capital": "Flying Fish Cove",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Cape Verde",
+         "id": 53,
+         "iso": "CV",
+         "country": "Cape Verde",
+         "capital": "Praia",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Cuba",
+         "id": 52,
+         "iso": "CU",
+         "country": "Cuba",
+         "capital": "Havana",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Serbia and Montenegro",
+         "id": 51,
+         "iso": "CS",
+         "country": "Serbia and Montenegro",
+         "capital": "Belgrade",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Costa Rica",
+         "id": 50,
+         "iso": "CR",
+         "country": "Costa Rica",
+         "capital": "San JosÃ©",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Colombia",
+         "id": 49,
+         "iso": "CO",
+         "country": "Colombia",
+         "capital": "BogotÃ¡",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "China",
+         "id": 48,
+         "iso": "CN",
+         "country": "China",
+         "capital": "Beijing",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Cameroon",
+         "id": 47,
+         "iso": "CM",
+         "country": "Cameroon",
+         "capital": "YaoundÃ©",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Chile",
+         "id": 46,
+         "iso": "CL",
+         "country": "Chile",
+         "capital": "Santiago",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Cook Islands",
+         "id": 45,
+         "iso": "CK",
+         "country": "Cook Islands",
+         "capital": "Avarua",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Ivory Coast",
+         "id": 44,
+         "iso": "CI",
+         "country": "Ivory Coast",
+         "capital": "Yamoussoukro",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Switzerland",
+         "id": 43,
+         "iso": "CH",
+         "country": "Switzerland",
+         "capital": "Berne",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Congo Brazzavile",
+         "id": 42,
+         "iso": "CG",
+         "country": "Congo Brazzavile",
+         "capital": "Brazzaville",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Central African Republic",
+         "id": 41,
+         "iso": "CF",
+         "country": "Central African Republic",
+         "capital": "Bangui",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Democratic Republic of the Congo",
+         "id": 40,
+         "iso": "CD",
+         "country": "Democratic Republic of the Congo",
+         "capital": "Kinshasa",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Cocos Islands",
+         "id": 39,
+         "iso": "CC",
+         "country": "Cocos Islands",
+         "capital": "West Island",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Canada",
+         "id": 38,
+         "iso": "CA",
+         "country": "Canada",
+         "capital": "Ottawa",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Belize",
+         "id": 37,
+         "iso": "BZ",
+         "country": "Belize",
+         "capital": "Belmopan",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Belarus",
+         "id": 36,
+         "iso": "BY",
+         "country": "Belarus",
+         "capital": "Minsk",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Botswana",
+         "id": 35,
+         "iso": "BW",
+         "country": "Botswana",
+         "capital": "Gaborone",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Bouvet Island",
+         "id": 34,
+         "iso": "BV",
+         "country": "Bouvet Island",
+         "capital": "",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Bhutan",
+         "id": 33,
+         "iso": "BT",
+         "country": "Bhutan",
+         "capital": "Thimphu",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Bahamas",
+         "id": 32,
+         "iso": "BS",
+         "country": "Bahamas",
+         "capital": "Nassau",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Brazil",
+         "id": 31,
+         "iso": "BR",
+         "country": "Brazil",
+         "capital": "BrasÃ­lia",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Bolivia",
+         "id": 30,
+         "iso": "BO",
+         "country": "Bolivia",
+         "capital": "La Paz",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Brunei",
+         "id": 29,
+         "iso": "BN",
+         "country": "Brunei",
+         "capital": "Bandar Seri Begawan",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Bermuda",
+         "id": 28,
+         "iso": "BM",
+         "country": "Bermuda",
+         "capital": "Hamilton",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Saint BarthÃ©lemy",
+         "id": 27,
+         "iso": "BL",
+         "country": "Saint BarthÃ©lemy",
+         "capital": "Gustavia",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Benin",
+         "id": 26,
+         "iso": "BJ",
+         "country": "Benin",
+         "capital": "Porto-Novo",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Burundi",
+         "id": 25,
+         "iso": "BI",
+         "country": "Burundi",
+         "capital": "Bujumbura",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Bahrain",
+         "id": 24,
+         "iso": "BH",
+         "country": "Bahrain",
+         "capital": "Manama",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Bulgaria",
+         "id": 23,
+         "iso": "BG",
+         "country": "Bulgaria",
+         "capital": "Sofia",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Burkina Faso",
+         "id": 22,
+         "iso": "BF",
+         "country": "Burkina Faso",
+         "capital": "Ouagadougou",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Belgium",
+         "id": 21,
+         "iso": "BE",
+         "country": "Belgium",
+         "capital": "Brussels",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Bangladesh",
+         "id": 20,
+         "iso": "BD",
+         "country": "Bangladesh",
+         "capital": "Dhaka",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Barbados",
+         "id": 19,
+         "iso": "BB",
+         "country": "Barbados",
+         "capital": "Bridgetown",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Bosnia and Herzegovina",
+         "id": 18,
+         "iso": "BA",
+         "country": "Bosnia and Herzegovina",
+         "capital": "Sarajevo",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Azerbaijan",
+         "id": 17,
+         "iso": "AZ",
+         "country": "Azerbaijan",
+         "capital": "Baku",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Aland Islands",
+         "id": 16,
+         "iso": "AX",
+         "country": "Aland Islands",
+         "capital": "Mariehamn",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Aruba",
+         "id": 15,
+         "iso": "AW",
+         "country": "Aruba",
+         "capital": "Oranjestad",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Australia",
+         "id": 14,
+         "iso": "AU",
+         "country": "Australia",
+         "capital": "Canberra",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Austria",
+         "id": 13,
+         "iso": "AT",
+         "country": "Austria",
+         "capital": "Vienna",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "American Samoa",
+         "id": 12,
+         "iso": "AS",
+         "country": "American Samoa",
+         "capital": "Pago Pago",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Argentina",
+         "id": 11,
+         "iso": "AR",
+         "country": "Argentina",
+         "capital": "Buenos Aires",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Antarctica",
+         "id": 10,
+         "iso": "AQ",
+         "country": "Antarctica",
+         "capital": "",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Angola",
+         "id": 9,
+         "iso": "AO",
+         "country": "Angola",
+         "capital": "Luanda",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Netherlands Antilles",
+         "id": 8,
+         "iso": "AN",
+         "country": "Netherlands Antilles",
+         "capital": "Willemstad",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Armenia",
+         "id": 7,
+         "iso": "AM",
+         "country": "Armenia",
+         "capital": "Yerevan",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Albania",
+         "id": 6,
+         "iso": "AL",
+         "country": "Albania",
+         "capital": "Tirana",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Anguilla",
+         "id": 5,
+         "iso": "AI",
+         "country": "Anguilla",
+         "capital": "The Valley",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Antigua and Barbuda",
+         "id": 4,
+         "iso": "AG",
+         "country": "Antigua and Barbuda",
+         "capital": "St. John's",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Afghanistan",
+         "id": 3,
+         "iso": "AF",
+         "country": "Afghanistan",
+         "capital": "Kabul",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "United Arab Emirates",
+         "id": 2,
+         "iso": "AE",
+         "country": "United Arab Emirates",
+         "capital": "Abu Dhabi",
+         "cities": 0
+        }
+       },
+       {
+        "country": {
+         "name": "Andorra",
+         "id": 1,
+         "iso": "AD",
+         "country": "Andorra",
+         "capital": "Andorra la Vella",
+         "cities": 0
+        }
+       }
+      ]
+     },
+     "error": {
+      "code": "0",
+      "message": "ui_admin.no_error"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "country by id",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "countries",
+     "by": "countryid",
+     "id": "115"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "countries": [
+       {
+        "country": {
+         "name": "Kenya",
+         "id": 115,
+         "iso": "KE",
+         "country": "Kenya",
+         "capital": "Nairobi",
+         "cities": 0
+        }
+       }
+      ]
+     },
+     "error": {
+      "code": "0",
+      "message": "ui_admin.no_error"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "country by iso",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "countries",
+     "by": "countryiso",
+     "iso": "KE"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "countries": [
+       {
+        "country": {
+         "name": "Kenya",
+         "id": 115,
+         "iso": "KE",
+         "country": "Kenya",
+         "capital": "Nairobi",
+         "cities": 0
+        }
+       }
+      ]
+     },
+     "error": {
+      "code": "0",
+      "message": "ui_admin.no_error"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "country by name",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "countries",
+     "by": "countryname",
+     "name": "Kenya"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "countries": [
+       {
+        "country": {
+         "name": "Kenya",
+         "id": 115,
+         "iso": "KE",
+         "country": "Kenya",
+         "capital": "Nairobi",
+         "cities": 0
+        }
+       }
+      ]
+     },
+     "error": {
+      "code": "0",
+      "message": "ui_admin.no_error"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "country missing id",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "countries",
+     "by": "countryid",
+     "id": "99999"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "success": "true"
+     },
+     "error": {
+      "code": "007",
+      "message": "ui_admin.no_data"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "locations",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "locations"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "locations": [
+       {
+        "location": {
+         "name": "Nairobi",
+         "id": 1,
+         "location_name": "Nairobi",
+         "country_id": 115,
+         "latitude": -1.287300070705,
+         "longitude": 36.821451182008,
+         "location_date": "2009-06-30 00:00:00"
+        }
+       }
+      ]
+     },
+     "error": {
+      "code": "0",
+      "message": "ui_admin.no_error"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "location by id",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "locations",
+     "by": "locid",
+     "id": "1"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "locations": [
+       {
+        "location": {
+         "name": "Nairobi",
+         "id": 1,
+         "location_name": "Nairobi",
+         "country_id": 115,
+         "latitude": -1.287300070705,
+         "longitude": 36.821451182008,
+         "location_date": "2009-06-30 00:00:00"
+        }
+       }
+      ]
+     },
+     "error": {
+      "code": "0",
+      "message": "ui_admin.no_error"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "locations in a country",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "locations",
+     "by": "country",
+     "id": "115"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "locations": [
+       {
+        "location": {
+         "name": "Nairobi",
+         "id": 1,
+         "location_name": "Nairobi",
+         "country_id": 115,
+         "latitude": -1.287300070705,
+         "longitude": 36.821451182008,
+         "location_date": "2009-06-30 00:00:00"
+        }
+       }
+      ]
+     },
+     "error": {
+      "code": "0",
+      "message": "ui_admin.no_error"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "custom forms",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "customforms",
+     "by": "all"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "customforms": [
+       {
+        "id": 1,
+        "title": "Default Form",
+        "description": "Default form, for report entry"
+       }
+      ]
+     },
+     "error": {
+      "code": "0",
+      "message": "ui_admin.no_error"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "map center",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "mapcenter"
+    }
+   },
+   "answer": {
+    "status": 500,
+    "type": "text/html",
+    "body": "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Strict//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd\">\r\n<html xmlns=\"http://www.w3.org/1999/xhtml\" xml:lang=\"en\" lang=\"en\">\r\n<head>\r\n<meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\"/>\r\n<title>Database Error</title>\r\n<link rel=\"stylesheet\" type=\"text/css\" href=\"http://ushahidi/index.php/media/css/error.css\" />\n<script type=\"text/javascript\" src=\"http://ushahidi/index.php/media/js/jquery.js\"></script>\n<script type=\"text/javascript\" src=\"http://ushahidi/index.php/media/js/jquery.ui.min.js\"></script>\n<script type=\"text/javascript\" src=\"http://ushahidi/index.php/media/js/bugs.js\"></script>\n</head>\r\n<body>\r\n<div id=\"ushahidi_login_logo\"><img src=\"http://ushahidi/media/img/admin/logo_login.gif\" /></div>\r\n<div id=\"framework_error\" style=\"width:42em;margin:20px auto;\">\r\n<h3>Database Error</h3>\r\n<p>A database error occurred while performing the requested procedure. Please review the database error below for more information.</p>\r\n<p><tt>system/libraries/drivers/Database/Mysqli.php <strong>[159]:</strong></tt></p>\r\n<p><code class=\"block\">Unknown Exception: database.error</code></p>\r\n<p class=\"ushahidi_bugs\">core.report_bug</p>\r\n<div id=\"loader\"></div>\r\n<div id=\"bug_form\">\r\n\t<p class=\"bug_form_desc\">Found a bug? Submit a bug report to the Ushahidi <a href=\"https://github.com/ushahidi/Ushahidi_Web/issues\">Github issues page</a>- help us make Ushahidi better software -- Thanks!</p>\r\n</div>\r\n<p class=\"stats\">Loaded in 0.0268 seconds, using 5.27MB of memory. Generated by Kohana v2.3.1.</p>\r\n</div>\r\n</body>\r\n</html>"
+   },
+   "noise": {
+    "fields": [
+     "body"
+    ],
+    "unordered": []
+   }
+  },
+  {
+   "name": "statistics",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "statistics"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "application/json",
+    "body": {
+     "incidents": {
+      "total": 1,
+      "approved": 1,
+      "unapproved": 0
+     },
+     "incoming_media": {
+      "total_feed_items": 0
+     },
+     "categories": {
+      "total": 4
+     },
+     "locations": {
+      "total": 1
+     },
+     "messages": {
+      "SMS": 0,
+      "Email": 0,
+      "Twitter": 0,
+      "total": 0
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "comments",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "comments",
+     "by": "all"
+    }
+   },
+   "answer": {
+    "status": 401,
+    "type": "application/json",
+    "body": {
+     "payload": {
+      "domain": "http://ushahidi/",
+      "success": "true"
+     },
+     "error": {
+      "code": "007",
+      "message": "ui_admin.no_data"
+     }
+    }
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  },
+  {
+   "name": "xml response",
+   "request": {
+    "path": "/index.php/api",
+    "query": {
+     "task": "categories",
+     "resp": "xml"
+    }
+   },
+   "answer": {
+    "status": 200,
+    "type": "text/xml",
+    "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<response><payload><domain>http://ushahidi/</domain><categories><category><id>1</id><parent_id>0</parent_id><title>Category 1</title><description>Category 1</description><color>9900CC</color><position>0</position><icon></icon><translations/></category><category><id>2</id><parent_id>0</parent_id><title>Category 2</title><description>Category 2</description><color>3300FF</color><position>1</position><icon></icon><translations/></category><category><id>3</id><parent_id>0</parent_id><title>Category 3</title><description>Category 3</description><color>663300</color><position>2</position><icon></icon><translations/></category><category><id>4</id><parent_id>0</parent_id><title>Trusted Reports</title><description>Reports from trusted reporters</description><color>339900</color><position>3</position><icon></icon><translations/></category></categories></payload><error><code>0</code><message>ui_admin.no_error</message></error></response>"
+   },
+   "noise": {
+    "fields": [],
+    "unordered": []
+   }
+  }
+ ],
+ "app": {
+  "organ": "ushahidi-v2",
+  "commit": "1d9d46bf8f792fb104b889795c31ddf32d3e73a9",
+  "database": "mysql:5.5",
+  "built_from": "the repo's own Dockerfile and docker/entrypoint.sh, CRLF fixed"
+ }
+}

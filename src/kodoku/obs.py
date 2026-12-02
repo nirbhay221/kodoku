@@ -15,6 +15,15 @@ cannot leak them.
 
 from __future__ import annotations
 
+import unicodedata as _ud
+
+
+def plain(text: str) -> str:
+    """Text safe to show a person who is about to decide: control, invisible and direction-changing characters
+    are written out as escapes, so text from a record or a model cannot hide, reorder or overwrite anything."""
+    return "".join(c if c == "\n" or _ud.category(c) not in ("Cc", "Cf", "Cs", "Zl", "Zp") else
+                   f"\\u{ord(c):04x}" for c in text)
+
 import contextvars
 import json
 import logging

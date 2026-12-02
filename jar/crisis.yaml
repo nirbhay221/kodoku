@@ -12,11 +12,21 @@ organs:
     license: LGPL (repo license file)
     status: abandoned for v3
     role: crowd reports, categories, verification, map
+    exclude:
+      - application/i18n/  # its own translations submodule: 5,365 language files, no rules
+    bundled:
+      - system/  # Kohana
+      - media/
+      - application/libraries/htmlpurifier/
+      - application/libraries/cloudfiles/
   - id: smssync
     repo: https://github.com/ushahidi/SMSSync
     license: LGPL-3.0
     status: no pushes since 2021
     role: SMS gateway for reports from people without internet
+    bundled:
+      - libraries/
+      - website-src/
   - id: crisismap
     repo: https://github.com/googlearchive/googlecrisismap
     license: Apache-2.0
@@ -32,6 +42,17 @@ organs:
     license: AGPL-3.0
     status: no pushes since 2018
     role: classifying disaster messages (trapped, injured, damage)
+    look_first:
+      - aidr-tagger/src/main/java/qa/qcri/aidr/predict/classification/nominal/Model.java
+      - aidr-tagger/src/main/java/qa/qcri/aidr/predict/classification/nominal/ModelController.java
+      - aidr-tagger/src/main/java/qa/qcri/aidr/predict/classification/nominal/ModelFactory.java
+      - aidr-tagger/src/main/java/qa/qcri/aidr/predict/classification/nominal/ModelRetrainTrigger.java
+      - aidr-tagger/src/main/java/qa/qcri/aidr/predict/classification/nominal/NominalLabelFilter.java
+      - aidr-tagger/src/main/java/qa/qcri/aidr/predict/classification/LabelingTaskWriter.java
+      - aidr-tagger/
+      - aidr-tagger-api/
+      - aidr-trainer-api/src/main/java/qa/qcri/aidr/trainer/api/service/
+      - aidr-trainer-pybossa/
   - id: vesuvius
     repo: https://github.com/sahana/vesuvius
     license: MIT

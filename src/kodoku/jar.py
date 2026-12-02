@@ -27,6 +27,9 @@ class Organ:
     commit: str | None = None
     license: str | None = None
     exclude: tuple[str, ...] = field(default_factory=tuple)
+    bundled: tuple[str, ...] = field(default_factory=tuple)  # folders of other projects' code; not looked at twice
+    look_first: tuple[str, ...] = field(default_factory=tuple)  # where the behavior the organ exists for is
+    role: str | None = None  # what the project did, in the words of the person who filled the jar
 
 
 @dataclass(frozen=True)
@@ -156,7 +159,11 @@ def parse_jar(data: object, allow_file: bool = False) -> Jar:
         for pat in excludes:
             if pat.startswith("/") or "\\" in pat or ".." in pat.split("/"):
                 problems.append(f"{where}/exclude: {pat!r} must be a relative path pattern using '/'")
-        organs.append(Organ(o["id"], o["repo"], o.get("commit"), o.get("license"), excludes))
+        bundled = o.get("bundled", ())
+        for b in bundled:
+            if b.startswith("/") or "\\" in b or ".." in b.split("/") or not b.endswith("/"):
+                problems.append(f"{where}/bundled: {b!r} must be a relative folder ending in '/'")
+        organs.append(Organ(o["id"], o["repo"], o.get("commit"), o.get("license"), excludes, tuple(bundled), tuple(o.get("look_first", ())), o.get("role")))
     if problems:
         raise JarError(problems)
     return Jar(data["field"], tuple(organs))

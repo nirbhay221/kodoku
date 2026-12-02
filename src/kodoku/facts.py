@@ -193,12 +193,16 @@ _RENAME = re.compile(rf"\bRENAME\s+TABLE\s+({_QNAME})\s+TO\s+({_QNAME})", re.I)
 _ROLLBACK = re.compile(r"(^|[./_-])down\.sql$|(^|/)(rollbacks?|downgrades?|uninstall)(/|[^/]*\.sql$)", re.I)
 _DOWN_HALF = re.compile(r"^[ \t]*--[ \t]*(\+goose[ \t]+Down|\+migrate[ \t]+Down|migrate:down)\b", re.I | re.M)
 _POSTGRES = re.compile(r"search_path|::|\b(?:big)?serial\b|character varying|with(?:out)? time zone|pg_catalog", re.I)
+_MYSQL = re.compile(r"^[ \t]*\)[^;'\n]*\bENGINE[ \t]*=|^[ \t]*CREATE[ \t]+TABLE[ \t]+(?:IF[ \t]+NOT[ \t]+EXISTS[ \t]+)?`|"
+                    r"^[ \t]*-- MySQL dump|^[ \t]*/\*!\d{5}[ \t]", re.I | re.M)
 _COLUMN_END = re.compile(r"\s(?:NOT\s+NULL|NULL|DEFAULT|PRIMARY|UNIQUE|REFERENCES|AUTO_?INCREMENT|COMMENT|COLLATE|"
                          r"CHECK|CONSTRAINT|GENERATED|ON\s+UPDATE|CHARACTER\s+SET|CHARSET|AFTER|FIRST)\b", re.I)
 
 
 def is_postgres(text: str) -> bool:
-    return bool(_POSTGRES.search(text))
+    """A MySQL dump may hold `::` or a Postgres word inside its data. What only MySQL writes outside its data
+    (a table engine, a name in backticks at the start of a definition) settles it."""
+    return bool(_POSTGRES.search(text)) and not _MYSQL.search(text)
 
 
 def _sql_code(text: str, postgres: bool) -> str:
@@ -928,30 +932,76 @@ def find_gitleaks(explicit: str | None = None) -> str | None:
     return shutil.which("gitleaks")
 
 
-def secret_scan(tool: str | list[str] | None, repo, sha: str, timeout: int = 600) -> dict:
+GITLEAKS_RULES = __import__("pathlib").Path(__file__).with_name("gitleaks.toml")
+
+
+HIDDEN = b"[secret hidden by Kodoku]"
+MIN_HIDDEN = 8  # shorter matches are too likely to be ordinary words
+
+
+class MaskedReader:
+    """Reads blobs with every secret gitleaks found replaced by HIDDEN, so no fact, dossier or model sees it.
+    Only exact copies are caught: a secret written in another encoding (escaped, base64) is not."""
+
+    def __init__(self, reader, values: set[str]):
+        self._reader = reader
+        self._values = sorted({v.encode("utf-8") for v in values if len(v) >= MIN_HIDDEN}, key=len, reverse=True)
+
+    def read(self, oid: str) -> bytes:
+        data = self._reader.read(oid)
+        for v in self._values:
+            if v in data:
+                data = data.replace(v, HIDDEN)
+        return data
+
+
+def secret_scan(tool: str | list[str] | None, repo, sha: str, timeout: int = 600,
+                values: set[str] | None = None) -> dict:
     """Secrets committed to the organ at the pinned commit (and its history, if fetched).
-    Only rule, file, line and commit are kept: never the secret, the matched text or the author."""
+    Only rule, file, line and commit are kept: never the secret, the matched text or the author.
+    The secret values go only into `values`, in memory, for MaskedReader; the report is read from
+    gitleaks' stdout, so they are never written to disk."""
     import json
     import subprocess
     import tempfile
     from pathlib import Path
     if not tool:
         return {"tool": "gitleaks", "outcome": "not-installed", "findings": []}
+    import os
     cmd = [tool] if isinstance(tool, str) else list(tool)
+    # The organ is untrusted: its own config, ignore files and inline "gitleaks:allow" comments are not obeyed.
+    # gitleaks runs git itself. No git setting of this machine reaches it: Git for Windows' system config
+    # routes *.docx and *.pdf through a converter, which then runs on organ files and can hide what they hold.
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("GITLEAKS", "GIT_"))}
+    if (Path(repo) / ".gitleaksignore").exists():  # gitleaks always obeys this file in the scanned folder
+        return {"tool": "gitleaks", "outcome": "error", "findings": [],
+                "detail": "the scanned folder holds a .gitleaksignore, which gitleaks would obey; scan a bare fetch"}
     with tempfile.TemporaryDirectory(prefix="kodoku-leaks-") as tmp:
-        report = Path(tmp) / "report.json"
+        (Path(tmp) / "empty.gitconfig").write_text("", encoding="utf-8")
+        env.update({"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": str(Path(tmp) / "empty.gitconfig"),
+                    "GIT_CONFIG_COUNT": "0", "HOME": tmp, "XDG_CONFIG_HOME": tmp, "GIT_TERMINAL_PROMPT": "0"})
         try:
-            p = subprocess.run(cmd + ["git", "--no-banner", "--redact", "--exit-code", "0", "--report-format", "json",
-                                      "--report-path", str(report), "--log-opts", sha, str(repo)],
-                               capture_output=True, text=True, timeout=timeout)
+            p = subprocess.run(cmd + ["git", "--no-banner", "--exit-code", "0", "--report-format", "json",
+                                      "--config", str(GITLEAKS_RULES), "--gitleaks-ignore-path", tmp,
+                                      "--ignore-gitleaks-allow", "--report-path", "-",
+                                      "--no-color", "--log-opts", f"--no-textconv --no-ext-diff {sha}", str(Path(repo).resolve())],
+                               capture_output=True, text=True, timeout=timeout, env=env, cwd=tmp)
         except (OSError, subprocess.TimeoutExpired) as e:
             return {"tool": "gitleaks", "outcome": "error", "detail": f"{type(e).__name__}", "findings": []}
-        if p.returncode != 0 or not report.exists():
+        if p.returncode != 0:
             return {"tool": "gitleaks", "outcome": "error", "detail": (p.stderr or "")[-300:], "findings": []}
+        # gitleaks logs git's own failures and still exits 0 with whatever it read before them
+        failed = [ln for ln in (p.stderr or "").splitlines() if re.search(r"\sERR\s|\bfatal:", ln)]
+        if failed:
+            return {"tool": "gitleaks", "outcome": "error", "detail": " | ".join(failed)[-300:], "findings": []}
         try:
-            raw = json.loads(report.read_text(encoding="utf-8") or "[]")
+            raw = json.loads(p.stdout or "[]")
         except ValueError:
             return {"tool": "gitleaks", "outcome": "error", "detail": "report is not JSON", "findings": []}
+    if not isinstance(raw, list):
+        return {"tool": "gitleaks", "outcome": "error", "detail": "report is not a list", "findings": []}
+    if values is not None:
+        values.update(str(f["Secret"]) for f in raw if isinstance(f, dict) and f.get("Secret"))
     findings = [{"rule": str(f.get("RuleID", "")), "description": str(f.get("Description", ""))[:200],
                  "file": str(f.get("File", "")), "line": int(f.get("StartLine") or 0),
                  "commit": str(f.get("Commit", ""))[:40]}

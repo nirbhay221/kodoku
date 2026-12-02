@@ -35,7 +35,7 @@ kodoku = "kodoku.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-kodoku = ["schemas/*.json", "standards/*.json", "mcp_tools.lock.json"]
+kodoku = ["schemas/*.json", "standards/*.json", "mcp_tools.lock.json", "gitleaks.toml", "web/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

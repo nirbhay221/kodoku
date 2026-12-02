@@ -164,13 +164,15 @@ def build_server(runs_root: str | Path, audit_path: str | Path | None = None, wh
     @audited
     def get_plan(run: str) -> dict[str, Any]:
         """The Judge's fusion plan for a run: status, organ fates, capabilities with AI placement,
-        shared data model and baseline gaps. Says whether a person has approved it."""
+        shared data model, the links between the revived parts, and baseline gaps. Says whether a
+        person has approved it."""
         p = run_dir(run) / "judge" / "plan.json"
         if not p.is_file():
             raise ToolError(f"run {run} has no plan yet")
         plan = _load(p)
         return {"status": plan["status"], "approval": plan["approval"], "organs": plan["organs"],
                 "capabilities": plan["capabilities"], "shared_model": plan["shared_model"],
+                "links": plan.get("links", []), "unlinked": plan.get("unlinked", []),
                 "gaps": [b for b in plan["baseline_checks"] if b["status"] == "gap"],
                 "check_errors": plan["check_errors"]}
 

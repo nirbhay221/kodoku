@@ -26,12 +26,12 @@ from langgraph.types import Send
 
 from . import deps, facts, license
 from .agent import Budget
-from .gitrepo import BlobReader, Git, GitError, TreeEntry
+from .gitrepo import Git, GitError, MultiReader, TreeEntry, include_parts
 from .index import (
     BINARY_SNIFF_BYTES, MAX_FILE_BYTES, classify, excluded, index_source, is_minified, is_vendored, language_of,
 )
-from .jar import Organ, load_jar
-from .llm import Model
+from .jar import JarError, Organ, load_jar
+from .llm import Model, for_reading
 
 ASSESSOR_PENDING = "assessor not run (no model configured): rules, entities and workflows are empty"
 
@@ -68,20 +68,44 @@ def _readable(entry: TreeEntry) -> bool:
 
 
 def _drain_core(organ: Organ, git: Git, scanner: str | None, history: bool = False,
-                ) -> tuple[dict, list[dict], Path | None, list[TreeEntry]]:
+                ) -> tuple[dict, list[dict], Path | None, list[TreeEntry], set[str]]:
     d = empty_dossier(organ)
     try:
         repo, sha = git.fetch(organ.repo, organ.commit)
     except GitError as e:
         d["status"] = "unreachable"
         d["status_reasons"].append(str(e))
-        return d, [], None, []
+        return d, [], None, [], set()
     d["commit"] = sha
     d["stages_done"].append("fetch")
     entries = git.ls_tree(repo, sha)
+    # First-party submodules are part of the organ; third-party ones are libraries and stay out.
+    entries, parts, vendored, missing = include_parts(git, organ.repo, repo, sha, entries,
+                                                      skip=lambda p: excluded(p, organ.exclude))
+    caches = [(part.pop("cache"), part) for part in parts]  # local paths never go in the dossier
+    d["inventory"]["parts"] = parts
+    d["inventory"]["vendored_submodules"] = vendored
     files: list[dict] = []
+    # Secrets first, so every later reader gets the files with them already hidden.
+    history_error = None
+    if history:
+        try:
+            git.deepen(organ.repo, repo)
+        except GitError as e:
+            history_error = f"git failed: {str(e)[:300]}"
+    hidden: set[str] = set()
+    leaks_tool = facts.find_gitleaks()
+    secrets = facts.secret_scan(leaks_tool, repo, sha, values=hidden)
+    for cache, part in caches:
+        got = facts.secret_scan(leaks_tool, cache, part["commit"], values=hidden)
+        if got["outcome"] == "scanned":
+            secrets["findings"] = (secrets["findings"] + [dict(f, file=f"{part['path']}/{f['file']}")
+                                                          for f in got["findings"]])[:facts.MAX_PER_KIND]
+        elif got["outcome"] == "error":
+            d["status_reasons"].append(f"secret scan failed for part {part['path']}: {got.get('detail', '')[:200]}")
 
-    with BlobReader(git, repo) as reader:
+    with MultiReader(git, repo, entries) as raw_reader:
+        reader = facts.MaskedReader(raw_reader, hidden)
         # License: root-level files are the organ's own; deeper ones are usually vendored code.
         root_texts = {}
         for e in entries:
@@ -107,7 +131,8 @@ def _drain_core(organ: Organ, git: Git, scanner: str | None, history: bool = Fal
         manifests: dict[str, bytes] = {}
         for e in entries:
             if e.is_submodule:
-                inv["submodules"].append(e.path)
+                if e.path in missing:
+                    inv["submodules"].append(e.path)
                 continue
             inv["files_total"] += 1
             if e.is_symlink:
@@ -144,8 +169,9 @@ def _drain_core(organ: Organ, git: Git, scanner: str | None, history: bool = Fal
         d["stages_done"] += ["inventory", "index"]
         if inv["submodules"]:
             d["status_reasons"].append(
-                f"{len(inv['submodules'])} git submodules were not fetched, so code inside them is missing "
-                f"from this dossier; add them to the jar as their own organs if they matter: "
+                f"{len(inv['submodules'])} git submodules could not be read (not from the organ's own owner's "
+                f"listed URL, or the fetch failed), so code inside them is missing from this dossier; add them "
+                f"to the jar as their own organs if they matter: "
                 + ", ".join(inv["submodules"])
             )
         if inv["files_indexed"] == 0:
@@ -165,12 +191,12 @@ def _drain_core(organ: Organ, git: Git, scanner: str | None, history: bool = Fal
         d["facts"] = fx.as_dict()
 
     try:
-        if history:
-            git.deepen(organ.repo, repo)
+        if history_error:
+            raise GitError(history_error)
         d["facts"]["history"] = facts.history(git, repo, sha)
     except GitError as e:
-        d["facts"]["history"] = {"available": False, "reason": f"git failed: {str(e)[:300]}"}
-    d["facts"]["secrets"] = facts.secret_scan(facts.find_gitleaks(), repo, sha)
+        d["facts"]["history"] = {"available": False, "reason": f"git failed: {str(e)[:300]}"[:320]}
+    d["facts"]["secrets"] = secrets
     if d["facts"]["secrets"]["findings"]:
         d["status_reasons"].append(f"{len(d['facts']['secrets']['findings'])} committed secrets found by gitleaks; "
                                    "treat them as leaked and never reuse them")
@@ -184,12 +210,12 @@ def _drain_core(organ: Organ, git: Git, scanner: str | None, history: bool = Fal
         d["status_reasons"].append(f"dependency scan failed: {d['dependencies'].get('detail', outcome)}")
     elif outcome == "no-manifests":
         d["status_reasons"].append("no dependency manifests found; bundled libraries are not scanned")
-    return d, files, repo, entries
+    return d, files, repo, entries, hidden  # hidden: secret values, in memory only, never in the dossier
 
 
 def drain_organ(organ: Organ, git: Git, scanner: str | None, history: bool = False) -> tuple[dict, list[dict]]:
     """Deterministic stages only. Returns (dossier, index entries). Never raises for problems with the organ."""
-    d, files, _, _ = _drain_core(organ, git, scanner, history)
+    d, files, _, _, _ = _drain_core(organ, git, scanner, history)
     if d["status"] != "unreachable":
         d["status_reasons"].append(ASSESSOR_PENDING)
     return d, files
@@ -207,6 +233,7 @@ def settle_status(d: dict) -> None:
         not d["license"]["detected"],
         d["license"]["matches_declared"] is False,
         d["inventory"]["files_indexed"] == 0,
+        any(c["missed"] for c in d.get("coverage", [])),
         any(r.startswith("internal error") for r in d["status_reasons"]),
     ]
     d["status"] = "incomplete" if any(blocking) else "complete"
@@ -293,6 +320,11 @@ def render_markdown(d: dict) -> str:
     section("Open questions", d["open_questions"], lambda r: f"- **{r['id']}** {r['question']} ({r['why_unresolved']})")
     if d["rejected"]:
         lines += ["", "## Rejected claims", f"{len(d['rejected'])} claims failed the source check; see dossier.json."]
+    if d.get("coverage"):
+        lines += ["", "## Code the findings cover"] + [
+            f"- {c['area']}: {c['cited']} of {c['files']} files cited"
+            + (" **MISSED**" if c["missed"] else "") + (f" (nothing to report: {c['reason']})" if c["reason"] else "")
+            for c in d["coverage"]]
     lines += ["", "## Open items"] + [f"- {r}" for r in d["status_reasons"]]
     return "\n".join(lines) + "\n"
 
@@ -339,13 +371,19 @@ class OrganState(TypedDict, total=False):
     files: list
     repo: Any
     entries: list
+    hidden: set  # secret values found by gitleaks; kept in memory, never written
     results: Annotated[list, operator.add]
 
 
 def build_graph(git: Git, scanner: str | None, model: Model | None, out: Path, cache_dir: Path,
-                budget: Budget = Budget(), history: bool = False):
-    from .assessor import assess
+                budget: Budget = Budget(), history: bool = False, base_run: Path | None = None,
+                second_look: bool = True, claim_check: bool = False,
+                folders: tuple[str, ...] = ()):
+    from . import coverage as cov
+    from . import obs
+    from .assessor import Assessment, assess
     from .organ_tools import OrganView
+    from .verify import number_questions
 
     validator = jsonschema.Draft202012Validator(_dossier_schema())
 
@@ -357,10 +395,10 @@ def build_graph(git: Git, scanner: str | None, model: Model | None, out: Path, c
 
     def inventory(state: OrganState) -> dict:
         try:
-            d, files, repo, entries = _drain_core(state["organ"], git, scanner, history)
-            return {"dossier": d, "files": files, "repo": repo, "entries": entries}
+            d, files, repo, entries, hidden = _drain_core(state["organ"], git, scanner, history)
+            return {"dossier": d, "files": files, "repo": repo, "entries": entries, "hidden": hidden}
         except Exception as e:  # noqa: BLE001
-            return fail(state, "inventory", e) | {"files": [], "repo": None, "entries": []}
+            return fail(state, "inventory", e) | {"files": [], "repo": None, "entries": [], "hidden": set()}
 
     def after_inventory(state: OrganState) -> str:
         if model is None or state.get("repo") is None or state["dossier"]["status"] == "unreachable":
@@ -370,9 +408,57 @@ def build_graph(git: Git, scanner: str | None, model: Model | None, out: Path, c
     def assess_node(state: OrganState) -> dict:
         organ, d = state["organ"], state["dossier"]
         try:
-            with BlobReader(git, state["repo"]) as reader:
+            with MultiReader(git, state["repo"], state["entries"]) as raw_reader:
+                reader = facts.MaskedReader(raw_reader, state.get("hidden", set()))
                 view = OrganView(organ.id, d["commit"], state["entries"], reader, state["files"], organ.exclude)
-                a = assess(view, d, model, cache_dir, budget, organ.exclude)
+                old, why = None, ""
+                if base_run is not None:
+                    try:
+                        old = json.loads((base_run / organ.id / "dossier.json").read_text(encoding="utf-8"))
+                    except (OSError, ValueError):
+                        old = None
+                    why = cov.reusable(old, d)
+                if base_run is not None and not why:  # already paid for, whichever model wrote it
+                    items, purpose, rejected, meta = cov.reuse(view, old, d)
+                    a = Assessment(items, purpose, rejected, meta, True)
+                else:
+                    if base_run is not None:
+                        obs.log("findings of the earlier run not reused", organ=organ.id, reason=why)
+                    a = assess(view, d, model, cache_dir, budget, organ.exclude)
+                if a.submitted:
+                    found = a.items
+                    if extra := cov.kept_findings(cache_dir, organ.id, d["commit"]):
+                        a.items, bad = cov.add_findings(view, a.items, extra, d.get("facts") or {})
+                        a.rejected = a.rejected + bad
+                    gap = cov.coverage(view, found)
+                    if second_look:
+                        a.items, more, gap, spent = cov.fill_gaps(view, d, a.items, model, cache_dir, budget,
+                                                                  organ.role or "", organ.bundled, organ.look_first,
+                                                                  found, folders)
+                        a.rejected = a.rejected + more
+                        a.meta = dict(a.meta, turns=a.meta["turns"] + spent["turns"],
+                                      tool_calls=a.meta["tool_calls"] + spent["tool_calls"],
+                                      usage={k: a.meta["usage"].get(k, 0) + spent["usage"].get(k, 0)
+                                             for k in {**a.meta["usage"], **spent["usage"]}})
+                        d["status_reasons"] += spent["detail"]
+                    if claim_check:
+                        from .claims import check_claims
+                        a.items, fell, seen = check_claims(view, a.items, model, cache_dir, budget)
+                        a.rejected = a.rejected + [dict(r, round=2) for r in fell]
+                        a.meta = dict(a.meta, turns=a.meta["turns"] + seen["turns"],
+                                      usage={k: a.meta["usage"].get(k, 0) + seen["usage"].get(k, 0)
+                                             for k in {**a.meta["usage"], **seen["usage"]}})
+                        d["status_reasons"] += seen["detail"]
+                        if seen["unchecked"]:
+                            d["status_reasons"].append(f"{seen['unchecked']} rules and workflows were not read "
+                                                       "against their code by a second reader")
+                    if ask := number_questions(view, a.items):
+                        a.items, _ = cov.add_findings(view, a.items, {"open_questions": ask}, d.get("facts") or {})
+                    d["coverage"] = gap
+                    if left := [g["area"] for g in gap if g["missed"]]:
+                        d["status_reasons"].append(
+                            f"{len(left)} code folders have no or almost no findings, so rules there may be missing: "
+                            f"{', '.join(left[:20])}" + (" ..." if len(left) > 20 else ""))
             d["assessor"] = a.meta
             if a.submitted:
                 d.update(a.items)
@@ -434,8 +520,14 @@ def build_graph(git: Git, scanner: str | None, model: Model | None, out: Path, c
 
 def run_drain(jar_path: str | Path, out_root: str | Path = "runs", cache_dir: str | Path = ".kodoku-cache",
               workers: int = 4, allow_file: bool = False, scanner: str | None = None,
-              model: Model | None = None, budget: Budget = Budget(), history: bool = False) -> Path:
+              model: Model | None = None, budget: Budget = Budget(), history: bool = False,
+              base_run: str | Path | None = None, second_look: bool = True, claim_check: bool = False,
+              only: list[str] | None = None, folders: tuple[str, ...] = ()) -> Path:
+    model = for_reading(model)  # Drain reads old code: on Kiro the cheaper reading model does it
     jar = load_jar(jar_path, allow_file=allow_file)
+    if unknown := sorted(set(only or []) - {o.id for o in jar.organs}):
+        raise JarError(f"not in the jar: {', '.join(unknown)}")
+    picked = [o for o in jar.organs if not only or o.id in only]
     git = Git(Path(cache_dir), allow_file=allow_file)
     scanner = deps.find_scanner(scanner)
 
@@ -448,8 +540,9 @@ def run_drain(jar_path: str | Path, out_root: str | Path = "runs", cache_dir: st
         out = Path(out_root) / f"{run_id}-{n}"
     out.mkdir(parents=True)
 
-    graph = build_graph(git, scanner, model, out, Path(cache_dir), budget, history)
-    final = graph.invoke({"organs": list(jar.organs), "results": []},
+    graph = build_graph(git, scanner, model, out, Path(cache_dir), budget, history,
+                        Path(base_run) if base_run else None, second_look, claim_check, folders)
+    final = graph.invoke({"organs": picked, "results": []},
                          config={"max_concurrency": max(1, workers), "recursion_limit": 50})
     order = {o.id: i for i, o in enumerate(jar.organs)}
     organs = sorted(final["results"], key=lambda r: order[r["id"]])

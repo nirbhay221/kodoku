@@ -54,3 +54,13 @@ After a person approves the fusion plan, every kept organ and every fuse group (
 1. THE SYSTEM SHALL re-check every lock, re-run every target's spec tests and compare the MCP protocol version on each beat.
 2. THE SYSTEM SHALL scan installed dependencies with OSV-Scanner and count a missing scanner as a failed beat.
 3. THE SYSTEM SHALL offer a CI workflow with every action pinned to a full commit SHA, and a Renovate config.
+4. THE SYSTEM SHALL check every link again on each beat, and count a broken link as a failed beat.
+
+## Requirement 9: Links between targets
+**User story:** As a coordinator, I want records to flow from one revived part to the next (a message becomes a report, an admission answers a search).
+
+1. THE SYSTEM SHALL give each end of a link one tool of a fixed shape: the from side reads, needs no input and returns `records`; the to side takes one `record`; both in the carried entity's field names.
+2. WHEN a link hands on personal records or needs human confirmation THE SYSTEM SHALL mark its to side as needing confirmation.
+3. THE SYSTEM SHALL check a link by code: both ends locked, every field the to side requires always given by the from side, and records generated from the from side's output schema handed to the to side in a scratch store through the isolated worker. Any record that does not fit or crashes fails the link; at least one must be taken in.
+4. THE SYSTEM SHALL serve only links that passed their check with both ends unchanged since.
+5. WHEN a person passes a link THE SYSTEM SHALL confirm once per pass where needed, hand on at most 200 records, and audit each record under the link's name.

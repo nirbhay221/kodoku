@@ -31,3 +31,16 @@
   - Two overlapping fixture organs plus an unreachable one, a known good plan, 25 broken variants each caught by a named check, and full flows for approve, edit, revise, reject and failure.
 - [ ] 11. First real plan
   - Judge the crisis jar dossiers after Drain task 11. Review by hand. Needs a go-ahead because it costs money.
+- [x] 12. Links
+  - `links` and `unlinked` in the plan; `check_links` refuses bad ends, entities outside the shared model, rules of neither end, duplicates and `ai` on personal records, and requires one connected body (union-find over targets). The Markdown plan lists dropped organs and links for the approver, `kodoku answer --edits` can remove a link or change its mode, and the read-only MCP `get_plan` returns links. Schema version 2.
+  - _Requirements: 9.1 to 9.6_
+- [x] 13. Revisions that are checked, and cheaper on Kiro
+  - Found in the first real revise round on Kiro: the Judge answered 9 objections `changed` and changed the plan for 2. `unchanged_but_said_changed` now refuses a `changed` answer when the part the objection targets is the same as before the round; run on that real revision it flags exactly the 7.
+  - A person's revise now gets one more critic round (`stop_at`) before the plan comes back, with new objection IDs; before, a revision reached the person unreviewed.
+  - A revision gets `focused_pack`: items the objections cite, and items the targeted parts cite, in full; the rest as ID and a short line, with `get_item` for detail (39% smaller on the real run). Prompts use compact JSON.
+  - Every tool call is logged (`tool called`, with the problem when refused), so a run shows what the model did, not only what it claimed. The no-tool nudge no longer tells every agent to "check the code".
+- [x] 14. Robust revisions and a lighter critic
+  - A submit refused for the same problems with no work in between is named as such ("you submitted again without doing anything"); the third Kiro try submitted three times without one change. "has no response" now says how to answer.
+  - A revision that fails (a model error, a time limit, the budget) no longer ends the run: the accepted plan stands and goes back to the person with a note, and the unaccepted changes are kept in `wip` so the next revise continues from them. The changed check still compares with the last accepted plan.
+  - The critic reads `shared_model.entities` and `mappings` through `view_plan` instead of in every turn's prompt, and after a person's revise it gets the focused evidence: 20% and 40% smaller on the real plan.
+  - `view_draft` and `view_plan` page whole items under the agent's 20,000 character tool-result limit. Before, a section over the limit was cut off and could never be read in full (the real capabilities and mappings sections were).

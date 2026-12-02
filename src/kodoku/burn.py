@@ -20,6 +20,7 @@ code tend to track the code, arXiv 2603.23443). The implementer may read the tes
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import re
 import shutil
@@ -45,11 +46,15 @@ from hypothesis import HealthCheck, settings
 from kodoku.isolation import OrganCrashed, OrganProcess
 from kodoku.organ_runtime import Organ, Rejected, Store
 
-settings.register_profile("kodoku", derandomize=True, database=None, max_examples=40, deadline=None,
-                          suppress_health_check=[HealthCheck.too_slow])
-settings.load_profile("kodoku")
-
 _HERE = pathlib.Path(__file__).parent
+_SEED = int((_HERE / "seed.txt").read_text()) if (_HERE / "seed.txt").exists() else None
+settings.register_profile("kodoku", derandomize=_SEED is None, database=None, max_examples=40 if _SEED is None else 150,
+                          deadline=None, suppress_health_check=[HealthCheck.too_slow])
+settings.load_profile("kodoku")
+if _SEED is not None:  # inputs the implementer never saw; the seed is fixed, so a failure can be repeated
+    from hypothesis import core
+    core.global_force_seed = _SEED
+
 _CONTRACT = json.loads((_HERE / "contract.json").read_text(encoding="utf-8"))
 _WORKER = OrganProcess(_HERE / "impl.py", Store(), call_timeout=5.0)
 _CRASHED = []
@@ -61,12 +66,12 @@ class _Impl:
     def __init__(self, store):
         self.store = store
 
-    def call(self, tool, args):
+    def call(self, tool, args, store=None):
         if _CRASHED:  # shrinking would otherwise wait out the same hang again and again
             raise OrganCrashed(_CRASHED[0])
         _WORKER.store = self.store
         try:
-            return _WORKER.call(tool, args)
+            return _WORKER.call(tool, args, store)
         except OrganCrashed as e:
             _CRASHED.append(str(e))
             raise
@@ -256,12 +261,15 @@ def _env(work: Path) -> dict:
     return {**_minimal_env(), **here, "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"}
 
 
-def run_tests(contract: dict, impl_source: str, test_source: str, timeout: int = 180) -> RunResult:
+def run_tests(contract: dict, impl_source: str, test_source: str, timeout: int = 180,
+              seed: int | None = None) -> RunResult:
     work = Path(tempfile.mkdtemp(prefix="kodoku-burn-"))
     try:
         (work / "contract.json").write_text(json.dumps(contract), encoding="utf-8")
         (work / "impl.py").write_text(impl_source, encoding="utf-8")
         (work / "harness.py").write_text(HARNESS, encoding="utf-8")
+        if seed is not None:
+            (work / "seed.txt").write_text(str(seed), encoding="utf-8")
         (work / "test_organ.py").write_text(test_source, encoding="utf-8")
         xml = work / "report.xml"
         cmd = [sys.executable, "-I", "-m", "pytest", "-q", "-p", "no:cacheprovider", "-o", "addopts=",
@@ -276,6 +284,9 @@ def run_tests(contract: dict, impl_source: str, test_source: str, timeout: int =
         for case in ET.parse(xml).getroot().iter("testcase"):
             bad = case.find("failure") if case.find("failure") is not None else case.find("error")
             tests[case.get("name", "").split("[")[0]] = bad is None and tests.get(case.get("name", "").split("[")[0], True)
+            if case.find("skipped") is not None:  # a skipped or expected-to-fail test checked nothing
+                tests[case.get("name", "").split("[")[0]] = False
+                notes.append(f"{case.get('name')}: skipped, and a skipped test proves nothing")
             if bad is not None:
                 notes.append(f"{case.get('name')}: {(bad.get('message') or '')[:300]}")
         if not tests:
@@ -336,14 +347,26 @@ def burn(contract: dict, impl_source: str, test_source: str, rules: list[str],
             runs = list(pool.map(lambda m: run_tests(contract, m[1], test_source, timeout), ms))
         killed = 0
         for (label, _), r in zip(ms, runs):
-            # A mutant that crashes the run or times out counts as caught.
-            if not r.ok or not all(r.tests.values()):
+            if not r.ok and not r.detail.startswith("timed out"):
+                # the run itself broke, which says nothing about the tests: not evidence either way
+                total -= 1
+            # a mutant that hangs counts as caught; the unchanged code just ran inside the same limit
+            elif not r.ok or not all(r.tests.values()):
                 killed += 1
             else:
                 survivors.append(label)
         score = killed / total if total else None
 
     broken = contract_check(contract, impl_source, timeout) if not failing else []
+    if not failing and not broken:  # the implementer saw the tests, so hold it to inputs nobody has seen
+        base = int(hashlib.sha256(impl_source.encode("utf-8")).hexdigest()[:8], 16)
+        for seed in (base, base + 1):  # repeatable for this code, different for any other
+            fresh = run_tests(contract, impl_source, test_source, timeout * 3, seed)
+            bad = sorted(n for n, ok in fresh.tests.items() if not ok)
+            if bad or not fresh.ok:
+                broken = [f"fails on inputs the implementer had not seen: {', '.join(bad) or 'the run broke'}; "
+                          f"{fresh.detail[:1500]}"]
+                break
     unchecked = conformance.lifecycles(contract)[1]
     passed = not failing and not vacuous and not broken and score is not None and score >= threshold
     return BurnReport(passed, not failing, failing, main.detail, vacuous, score, total, survivors, threshold,

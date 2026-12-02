@@ -69,7 +69,7 @@ def test_hostile_repo_is_drained_safely(repo_factory, git):
 
     inv = d["inventory"]
     assert inv["symlinks"] == ["escape"] and inv["submodules"] == ["lib/sub"]
-    assert any("1 git submodules were not fetched" in r and "lib/sub" in r for r in d["status_reasons"])
+    assert any("1 git submodules could not be read" in r and "lib/sub" in r for r in d["status_reasons"])
     assert inv["files_total"] == len(HOSTILE) - 1  # submodule is not a file
     assert d["dependencies"]["outcome"] == "scanner-missing"
     assert d["dependencies"]["manifests"] == ["requirements.txt"]  # vendored package.json excluded
