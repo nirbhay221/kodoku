@@ -426,3 +426,15 @@ def test_on_kiro_findings_are_recorded_in_parts_and_survive_running_out(organ_ct
         stopped.provider = "kiro"
         b = assess(view, d, stopped, None)
         assert b.submitted and len(b.items["rules"]) == 1 and "stopped early (model-error" in b.meta["detail"]
+
+
+def test_a_quote_that_is_not_found_says_what_to_fix():
+    from kodoku.verify import _quote_hint
+    lines = ["class Key:", "    @property", "    def api_key(self):", '        """Gets a key value."""',
+             "        if self.has_key():", "            return self.key().name()", "        return None"]
+    stitched = "def api_key(self):\n    return self.key().name()"  # the docstring and the if were left out
+    assert "lines between them were left out (line 4 first)" in _quote_hint(lines, stitched, 1, 7)
+    moved = "if self.has_key():\n return self.key().name()"  # right text, wrong lines
+    assert _quote_hint(lines, moved, 1, 3) == "; that text is at lines 5-6, so cite those lines"
+    assert _quote_hint(lines, "def made_up(self):", 1, 7) == ""  # nothing like it: no hint, still refused
+    assert _quote_hint(lines, "return None\nclass Key:", 1, 7) == ""  # out of order is not a skipped line

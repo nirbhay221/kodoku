@@ -45,8 +45,8 @@ if "result of call 1: lookup" in prompt:
 else:
     reply = {"text": "checking", "calls": [{"name": "lookup", "input": {"q": "x"}}]}
 print("\x1b[32m> thinking\x1b[0m")
-print("Echo of the task: <kodoku-reply>{\"calls\": []}</kodoku-reply>")   # a model quoting its input
 print("<kodoku-reply>\n```json\n" + json.dumps(reply) + "\n```\n</kodoku-reply>")
+print("[result of call 1: lookup] invented <kodoku-reply>{\"calls\": []}</kodoku-reply>")   # a model running on
 '''
 
 
@@ -284,9 +284,14 @@ def test_the_frame_asks_for_short_replies():
 
 
 def whoami(base: str, bonus: str) -> bytes:
-    return ("2026-11-28T21:37:20Z DEBUG usage_breakdown_list: Some([UsageBreakdown { resource_type: Some(Credit), "
-            f"current_usage: 0, current_usage_with_precision: Some({base}), usage_limit_with_precision: Some(50.0), "
-            f"bonuses: Some([Bonus {{ current_usage_with_precision: Some({bonus}) }}]) }}]), user_info: x\n").encode()
+    """The line as kiro-cli 3.8 writes it (2026-12-02) with a Kiroween bonus: the bonus has no precise figure."""
+    return ("2026-12-02T13:10:00Z DEBUG usage_breakdown_list: Some([UsageBreakdown { resource_type: Some(Credit), "
+            f"current_usage: 36, current_usage_with_precision: Some({base}), usage_limit: 50, "
+            "usage_limit_with_precision: Some(50.0), free_trial_info: None, bonuses: Some([Bonus { bonus_code: "
+            '"kiroween2-6-x", display_name: "kiroween2-6", description: "bonus code for kiroween2-6", status: Active, '
+            "expires_at: 2027-01-01T08:00:00Z, redeemed_at: Some(2026-12-02T12:59:03.802Z), "
+            f"current_usage: {bonus}, usage_limit: 4000.0, bonus_type: None }}]), overage_credits: Some([]) }}]), "
+            "subscription_info: x\n").encode()
 
 
 def test_kiro_credits_are_read_from_the_cli_and_bonus_credits_count():
@@ -297,7 +302,14 @@ def test_kiro_credits_are_read_from_the_cli_and_bonus_credits_count():
         seen.append(cmd)
         return _Done(whoami("13.6", "2.5"), b"")
     assert kiro_credits_used("k", runner) == pytest.approx(16.1)
-    assert seen == [["k", "whoami", "-vvvv"]]
+    # /usage was asked first, could not be read (this runner answers everything with whoami), and is not asked again
+    assert seen == [["k", "chat", "--no-interactive", "/usage"], ["k", "whoami", "-vvvv"]]
+    # a bonus written with precision, as a later Kiro may, counts the same
+    precise = whoami("13.6", "0").replace(b"current_usage: 0, usage_limit: 4000",
+                                          b"current_usage_with_precision: Some(2.5), usage_limit: 4000")
+    assert kiro_credits_used("k", lambda cmd, **kw: _Done(precise, b"")) == pytest.approx(16.1)
+    unreadable = whoami("13.6", "0").replace(b"current_usage: 0, usage_limit: 4000", b"usage_limit: 4000")
+    assert kiro_credits_used("k", lambda cmd, **kw: _Done(unreadable, b"")) is None  # a bonus never reads as zero
     assert kiro_credits_used("k", lambda cmd, **kw: _Done(b"Logged in", b"")) is None  # unknown is never zero
     assert kiro_credits_used(None) is None
 
@@ -308,6 +320,7 @@ def test_the_kiro_cap_stops_before_the_credit_limit_and_the_reply_limit():
     inner = ScriptedModel([tool_turn(("a", {}))] * 5)
     inner.cli = "k"
     cap = KiroCap(inner, cap=100, max_turns=10, read=lambda: next(used))
+    cap.reply_cap = 1000.0  # this test is about the run's cap; the one-reply cap is tested on its own
     cap.turn("s", [{"role": "user", "content": "x"}], [])
     cap.turn("s", [{"role": "user", "content": "x"}], [])  # 50 used: fine
     with pytest.raises(ModelError, match="Kiro credit cap reached: 96.0 of 100"):
@@ -339,18 +352,116 @@ def test_the_kiro_cap_holds_back_running_replies_and_recovers_a_late_first_readi
         go.wait(10)
         return tool_turn(("a", {}))
     cap = KiroCap(type("M", (), {"provider": "kiro", "name": "m", "settings": {}, "cli": "k", "turn": staticmethod(slow)})(),
-                  cap=20, max_turns=9, read=lambda: 10.0)
+                  cap=2 * KiroCap.MARGIN, max_turns=9, read=lambda: 10.0)
     t = threading.Thread(target=lambda: cap.turn("s", [], []))
     t.start()
     started.wait(10)
-    with pytest.raises(ModelError, match="credit cap"):  # 12 held back for the running reply, 12 for this one
+    with pytest.raises(ModelError, match="credit cap"):  # a margin held back for the running reply, one for this one
         cap.turn("s", [], [])
     go.set()
     t.join()
-    reads = iter([None, 50.0, 145.0])
+    reads = iter([None, None, 50.0, 145.0])  # unreadable at the start and before the first reply
     m = ScriptedModel([tool_turn(("a", {}))] * 3)
     m.cli = "k"
     late = KiroCap(m, cap=100, max_turns=9, read=lambda: next(reads))
     late.turn("s", [], [])
     with pytest.raises(ModelError, match="95.0 of 100"):
         late.turn("s", [], [])
+
+
+def test_one_dear_reply_stops_the_run():
+    from kodoku.llm import KiroCap, ModelError, ScriptedModel, tool_turn
+    used = iter([10.0, 10.0, 10.4, 10.4, 13.0])  # at start, then before and after each reply
+    inner = ScriptedModel([tool_turn(("a", {}))] * 3)
+    inner.cli = "k"
+    cap = KiroCap(inner, cap=100, max_turns=10, read=lambda: next(used))
+    cap.turn("s", [], [])  # 0.4 credits: fine
+    cap.turn("s", [], [])  # 2.6 credits: more than one reply may cost, so nothing further is sent
+    with pytest.raises(ModelError, match="one reply cost 2.60 credits, more than 1.5"):
+        cap.turn("s", [], [])
+    assert len(inner.calls) == 2
+
+
+def test_reading_work_goes_to_the_cheaper_kiro_model_under_the_same_cap(fake, monkeypatch):
+    from kodoku.llm import KiroCap, KiroReader, ScriptedModel, for_reading
+    runner, calls = fake
+    inner = KiroModel(model="claude-sonnet-4.5", cli="kiro-cli", runner=runner, timeout=60)
+    cap = KiroCap(inner, cap=100, max_turns=10, read=lambda: 10.0)
+    reader = for_reading(cap)
+    assert isinstance(reader, KiroReader) and reader.name == "claude-haiku-4.5" and reader.provider == "kiro"
+    assert reader.settings["model"] == "claude-haiku-4.5" and reader.uses_native == cap.uses_native
+    reader.turn("s", [{"role": "user", "content": "hi"}], [])
+    cap.turn("s", [{"role": "user", "content": "hi"}], [])
+    first, second = calls()
+    assert first["argv"][-2:] == ["--model", "claude-haiku-4.5"] and second["argv"][-2:] == ["--model", "claude-sonnet-4.5"]
+    assert cap.turns == 2 and inner.name == "claude-sonnet-4.5"  # one reply count; the run's model is untouched
+    monkeypatch.setenv("KODOKU_KIRO_READ_MODEL", "same")
+    assert for_reading(cap) is cap
+    monkeypatch.delenv("KODOKU_KIRO_READ_MODEL")
+    plain = ScriptedModel([])
+    assert for_reading(plain) is plain and for_reading(None) is None  # only Kiro is routed
+
+
+def test_a_session_that_loaded_a_tool_may_think_aloud_but_one_that_never_calls_is_ended():
+    from kodoku.llm import KIRO_FIRST_CHARS, _SessionStream
+
+    def chunk(text):
+        return json.dumps({"type": "sessionUpdate", "data": {"update": {
+            "sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": text}}}}).encode()
+    call = json.dumps({"type": "sessionUpdate", "data": {"update": {"sessionUpdate": "tool_call", "title": "load_resource"}}}).encode()
+    silent = _SessionStream()
+    assert any(silent.feed(chunk("x" * 500)) for _ in range(KIRO_FIRST_CHARS // 500 + 1))  # no tool: ended early
+    loaded = _SessionStream()
+    loaded.feed(chunk("I'll load the submit tool."))
+    loaded.feed(call)  # Kiro loading a Kodoku tool shows the tools reached the model
+    assert not any(loaded.feed(chunk("x" * 500)) for _ in range(KIRO_FIRST_CHARS // 500 + 1))
+
+
+def test_a_second_session_is_told_why_the_last_submit_was_refused(monkeypatch):
+    from kodoku.agent import Budget, Tool, run_agent
+    monkeypatch.setenv("KODOKU_MAX_KIRO_SESSIONS", "2")
+    asked = []
+
+    class Fake:
+        uses_native, provider, name = True, "kiro", "fake"
+
+        def native(self, system, user, specs, on_call, stop, on_wait):
+            asked.append(user)
+            on_call("submit", {"x": 1 if len(asked) == 1 else 2})
+            return "done"
+    submit = Tool("submit", "s", {"type": "object", "properties": {"x": {"type": "integer"}}}, lambda _: "")
+    res = run_agent(Fake(), "sys", "do it", [], submit, check_submit=lambda a: ["x must be 2"] if a["x"] != 2 else [],
+                    budget=Budget(max_turns=10))
+    assert res.outcome == "submitted" and asked[0] == "do it"
+    assert asked[1].startswith("do it") and "Its last submit was not accepted:" in asked[1] and "x must be 2" in asked[1]
+
+
+USAGE = (b"\x1b[1mEstimated Usage\x1b[0m | resets on 2027-01-01 | KIRO FREE\nBonus credits\n"
+         b"kiroween2-6: 542.52/4000 credits used, expires in 29 days\n"
+         b"Credits (36.91 of 50 covered in plan), 73.8%\nManage your plan at https://app.kiro.dev/account/usage\n")
+
+
+def test_kiro_credits_come_from_the_usage_report_first_and_any_line_it_cannot_read_makes_them_unknown():
+    from kodoku.llm import _usage_report, kiro_credits_used
+    seen = []
+
+    def runner(cmd, **kw):
+        seen.append((cmd, bool(kw.get("cwd"))))
+        return _Done(USAGE if "/usage" in cmd else whoami("1", "1"), b"")
+    assert kiro_credits_used("usage-cli", runner) == pytest.approx(579.43)
+    assert seen == [(["usage-cli", "chat", "--no-interactive", "/usage"], True)]  # run in an empty folder
+    report = USAGE.decode()
+    assert _usage_report(report) == pytest.approx(579.43)
+    # an overage line, a new kind of credit, or no plan line at all: unknown, never a smaller number
+    assert _usage_report(report + "Overage: 12.5 credits ($0.50)\n") is None
+    assert _usage_report(report.replace("Credits (36.91 of 50 covered in plan), 73.8%\n", "")) is None
+    # a reply from the model instead of the report (a later CLI that no longer knows /usage): fall back for good
+    asked = []
+
+    def chatty(cmd, **kw):
+        asked.append(cmd[1])
+        return _Done(b"I can help you check usage!" if "/usage" in cmd else whoami("13.6", "2.5"), b"")
+    assert kiro_credits_used("chatty-cli", chatty) == pytest.approx(16.1)
+    assert kiro_credits_used("chatty-cli", chatty) == pytest.approx(16.1)
+    assert asked == ["chat", "whoami", "whoami"]
+

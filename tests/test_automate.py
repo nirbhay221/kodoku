@@ -336,3 +336,41 @@ def test_the_reviewer_sees_the_whole_change_and_no_hidden_text(run):
         assert not any(x.startswith("P-0099") for x in shown.splitlines())
     finally:
         q.close()
+
+
+def test_a_change_to_no_ones_data_runs_by_policy_through_the_same_checks(run, monkeypatch):
+    from kodoku import fuse
+    tool = {"read_only": False, "needs_confirmation": False, "input_schema": {"properties": {"ward": {}}}}
+    job = {"mode": "ai", "touches_personal_records": False}
+    assert A.runs_by_policy(job, tool)
+    assert not A.runs_by_policy(dict(job, mode="ai-assisted with human confirmation"), tool)
+    assert not A.runs_by_policy(dict(job, touches_personal_records=True), tool)
+    assert not A.runs_by_policy(job, dict(tool, input_schema={"properties": {"record": {"properties": {"name": {}}}}}))
+    # the plan's flags say plain ai and no personal records, and the tool is taken as holding none
+    real_jobs = A.jobs
+    monkeypatch.setattr(A, "jobs", lambda plan, served: [dict(j, mode="ai", touches_personal_records=False)
+                                                         for j in real_jobs(plan, served)])
+    monkeypatch.setattr(fuse, "asks_a_person", lambda t: False)
+    model = ScriptedModel(reads_then(proposal()))
+    (res,) = A.run_automate(run, model)
+    assert res.proposed == ["P-0001"]
+    assert "P-0001 ran by policy: done" in json.dumps(model.calls[-1]["messages"])
+    q, gw = A.open_queue(run), open_app(run, who="check")
+    try:
+        p = q.get("P-0001")
+        assert p["status"] == "done" and p["decided_by"] == "policy"
+        assert gw.organs["finder"].call("missing")["found"] == [["Ana", "W3"]]
+    finally:
+        q.close()
+        gw.close()
+    lines = (run / "live" / "audit.jsonl").read_text("utf-8")
+    assert "ok P-0001 approved by policy" in lines
+
+
+def test_a_change_to_a_persons_record_still_waits_for_a_person(run):
+    (res,) = A.run_automate(run, ScriptedModel(reads_then(proposal())))  # CAP-sighting-match touches people
+    q = A.open_queue(run)
+    try:
+        assert [p["id"] for p in q.all("pending")] == ["P-0001"]
+    finally:
+        q.close()

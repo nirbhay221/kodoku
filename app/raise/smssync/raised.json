@@ -1,0 +1,10 @@
+{
+  "target": "smssync",
+  "prompt_version": "raise-3",
+  "plan_sha256": "6c2829a75c6e06f601ea699c9cc79ba6e1c634b0e02047c6057f9839850add65",
+  "contract_sha256": "dba73df2963e6c829324b96af7bb5190fce45a782465b7c432c24a06d018d1ed",
+  "impl_sha256": "93a1d4ddd603b7e6622598db56f5578d243dba7f46270a1a708613bd43fa74ab",
+  "tests_sha256": "fba894dfd1ca059f1a2bcc4574f8ff4c5521983214285535bf279b325c3c5292",
+  "mutation_score": 0.725,
+  "mcp_protocol": "2026-07-28"
+}

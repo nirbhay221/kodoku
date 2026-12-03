@@ -70,3 +70,14 @@ def repo_factory(tmp_path):
 
     (tmp_path / "remotes").mkdir()
     return factory
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _no_loss_check_unless_asked():
+    """The Judge's loss check calls a model in every critic round. Tests built before it script only the Judge and
+    the critic, so it reads nothing for them; the tests of the loss check put the real one back."""
+    from kodoku import judge
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(judge, "check_losses", lambda plan, dossiers, model, budget, store: (
+            [], {"read": 0, "misfits": 0, "unread": 0, "detail": []}))
+        yield

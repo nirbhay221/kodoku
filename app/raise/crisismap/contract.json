@@ -1,0 +1,1417 @@
+{
+  "organ": "crisismap",
+  "rules": [
+    "CRISISMAP-R-005",
+    "CRISISMAP-R-010",
+    "CRISISMAP-R-024",
+    "CRISISMAP-R-025",
+    "CRISISMAP-R-026",
+    "CRISISMAP-R-027",
+    "CRISISMAP-R-028",
+    "CRISISMAP-R-029",
+    "CRISISMAP-R-030",
+    "CRISISMAP-R-031",
+    "CRISISMAP-R-032",
+    "CRISISMAP-R-038",
+    "CRISISMAP-R-039",
+    "CRISISMAP-R-040",
+    "CRISISMAP-R-041",
+    "CRISISMAP-R-047",
+    "CRISISMAP-R-001",
+    "CRISISMAP-R-013",
+    "CRISISMAP-R-014",
+    "CRISISMAP-R-015",
+    "CRISISMAP-R-016",
+    "CRISISMAP-R-018",
+    "CRISISMAP-R-019",
+    "CRISISMAP-R-020",
+    "CRISISMAP-R-021",
+    "CRISISMAP-R-022",
+    "CRISISMAP-R-061",
+    "CRISISMAP-R-002",
+    "CRISISMAP-R-051",
+    "CRISISMAP-R-052",
+    "CRISISMAP-R-053",
+    "CRISISMAP-R-054",
+    "CRISISMAP-R-055",
+    "CRISISMAP-R-056",
+    "CRISISMAP-R-057",
+    "CRISISMAP-R-058",
+    "CRISISMAP-R-009",
+    "CRISISMAP-R-011",
+    "CRISISMAP-R-067"
+  ],
+  "tools": [
+    {
+      "name": "update_layer_visibility",
+      "description": "Update enabled_layer_ids when user toggles layer visibility in panel",
+      "read_only": false,
+      "needs_confirmation": false,
+      "rules": [
+        "CRISISMAP-R-005",
+        "CRISISMAP-R-040"
+      ],
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "layer_id",
+          "enabled"
+        ],
+        "properties": {
+          "layer_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "enabled_layer_ids"
+        ],
+        "properties": {
+          "enabled_layer_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_layer_opacity",
+      "description": "Update layer opacity when user adjusts opacity slider",
+      "read_only": false,
+      "needs_confirmation": false,
+      "rules": [
+        "CRISISMAP-R-041"
+      ],
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "layer_id",
+          "opacity"
+        ],
+        "properties": {
+          "layer_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "opacity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "layer_id",
+          "opacity"
+        ],
+        "properties": {
+          "layer_id": {
+            "type": "string"
+          },
+          "opacity": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "select_feature",
+      "description": "Select feature on map, emit SELECT_FEATURE event with position, layerId, content for detail panel",
+      "read_only": false,
+      "needs_confirmation": false,
+      "rules": [
+        "CRISISMAP-R-038",
+        "CRISISMAP-R-047"
+      ],
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "feature_id",
+          "layer_id",
+          "position_lat",
+          "position_lng",
+          "content"
+        ],
+        "properties": {
+          "feature_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "layer_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "position_lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "position_lng": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 100000
+          }
+        },
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "selected_feature_id"
+        ],
+        "properties": {
+          "selected_feature_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "deselect_feature",
+      "description": "Deselect feature, emit DESELECT_FEATURE event, remove highlight marker and details panel",
+      "read_only": false,
+      "needs_confirmation": false,
+      "rules": [
+        "CRISISMAP-R-039"
+      ],
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "selected_feature_id"
+        ],
+        "properties": {
+          "selected_feature_id": {
+            "type": "null"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "description": "Create layer with configuration including type, URL, opacity, zoom bounds, visibility settings, folder type",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "color_template": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "condition": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "default_visibility": {
+            "type": "boolean"
+          },
+          "description_template": {
+            "maxLength": 5000,
+            "type": "string"
+          },
+          "folder_type": {
+            "enum": [
+              "UNLOCKED",
+              "LOCKED",
+              "SINGLE_SELECT"
+            ],
+            "type": "string"
+          },
+          "ft_from": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "ft_select": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "ft_where": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "heatmap_enabled": {
+            "type": "boolean"
+          },
+          "hotspot_template": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "icon_url_template": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "label_color": {
+            "maxLength": 50,
+            "type": "string"
+          },
+          "latitude_field": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "layer_id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "layer_key": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "layer_type": {
+            "enum": [
+              "KML",
+              "GEOJSON",
+              "GEORSS",
+              "TILE",
+              "CSV",
+              "GOOGLE_SPREADSHEET",
+              "FUSION",
+              "MAPS_ENGINE",
+              "TRAFFIC",
+              "TRANSIT",
+              "WEATHER",
+              "CLOUD",
+              "PLACES",
+              "WMS"
+            ],
+            "type": "string"
+          },
+          "longitude_field": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "map_id": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "max_zoom": {
+            "maximum": 22,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "min_zoom": {
+            "maximum": 22,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "opacity": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "temperature_unit": {
+            "enum": [
+              "C",
+              "F"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title_template": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "DEFAULT_ON",
+              "DEFAULT_OFF",
+              "ALWAYS_ON"
+            ],
+            "type": "string"
+          },
+          "wind_speed_unit": {
+            "enum": [
+              "KPH",
+              "MPH"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "layer_id",
+          "layer_type",
+          "title"
+        ],
+        "type": "object"
+      },
+      "name": "create_layer",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "layer_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "layer_id"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "CRISISMAP-R-024",
+        "CRISISMAP-R-025",
+        "CRISISMAP-R-026",
+        "CRISISMAP-R-027",
+        "CRISISMAP-R-028",
+        "CRISISMAP-R-029",
+        "CRISISMAP-R-030",
+        "CRISISMAP-R-031",
+        "CRISISMAP-R-032"
+      ]
+    },
+    {
+      "description": "Update filter query, return matched layer IDs after debouncing filter text",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "filter_query": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [
+          "filter_query"
+        ],
+        "type": "object"
+      },
+      "name": "update_filter_query",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "filter_query": {
+            "type": "string"
+          },
+          "matched_layer_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "filter_query",
+          "matched_layer_ids"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": []
+    },
+    {
+      "description": "Generate shareable map link encoding viewport (llbox), map type (t), enabled layers (layers), and filter query (q) as URI query parameters",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled_layer_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "filter_query": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "language": {
+            "maxLength": 10,
+            "type": "string"
+          },
+          "map_type": {
+            "enum": [
+              "ROADMAP",
+              "SATELLITE",
+              "HYBRID",
+              "TERRAIN"
+            ],
+            "type": "string"
+          },
+          "viewport_east": {
+            "maximum": 180,
+            "minimum": -180,
+            "type": "number"
+          },
+          "viewport_north": {
+            "maximum": 90,
+            "minimum": -90,
+            "type": "number"
+          },
+          "viewport_south": {
+            "maximum": 90,
+            "minimum": -90,
+            "type": "number"
+          },
+          "viewport_west": {
+            "maximum": 180,
+            "minimum": -180,
+            "type": "number"
+          }
+        },
+        "required": [
+          "viewport_north",
+          "viewport_south",
+          "viewport_east",
+          "viewport_west",
+          "map_type",
+          "enabled_layer_ids"
+        ],
+        "type": "object"
+      },
+      "name": "generate_shareable_link",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "uri": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "uri"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "CRISISMAP-R-009",
+        "CRISISMAP-R-010"
+      ]
+    },
+    {
+      "description": "Restore app state from URI with parameters hl (language), llbox (viewport), t (map type), layers (enabled layers), q (filter query)",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "uri": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "uri"
+        ],
+        "type": "object"
+      },
+      "name": "restore_state_from_uri",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled_layer_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "filter_query": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "map_type": {
+            "type": "string"
+          },
+          "viewport_east": {
+            "type": "number"
+          },
+          "viewport_north": {
+            "type": "number"
+          },
+          "viewport_south": {
+            "type": "number"
+          },
+          "viewport_west": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "map_type",
+          "enabled_layer_ids"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "CRISISMAP-R-011"
+      ]
+    },
+    {
+      "description": "Submit crowd report with survey answers, comment, check against spam phrases before queueing for verification",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "answers_json": {
+            "maxLength": 50000,
+            "type": "string"
+          },
+          "comment": {
+            "maxLength": 5000,
+            "type": "string"
+          },
+          "feature_id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "latitude": {
+            "maximum": 90,
+            "minimum": -90,
+            "type": "number"
+          },
+          "longitude": {
+            "maximum": 180,
+            "minimum": -180,
+            "type": "number"
+          },
+          "topic_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic_id",
+          "latitude",
+          "longitude"
+        ],
+        "type": "object"
+      },
+      "name": "submit_crowd_report",
+      "needs_confirmation": true,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "queued_for_verification": {
+            "type": "boolean"
+          },
+          "report_id": {
+            "type": "string"
+          },
+          "spam_detected": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "report_id",
+          "spam_detected",
+          "queued_for_verification"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "CRISISMAP-R-001",
+        "CRISISMAP-R-013",
+        "CRISISMAP-R-014",
+        "CRISISMAP-R-015",
+        "CRISISMAP-R-019",
+        "CRISISMAP-R-020"
+      ]
+    },
+    {
+      "description": "Retrieve crowd reports by location (lat,lon), topic IDs, search radii, and vote counts using JSONP query",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "include_votes": {
+            "type": "boolean"
+          },
+          "latitude": {
+            "maximum": 90,
+            "minimum": -90,
+            "type": "number"
+          },
+          "longitude": {
+            "maximum": 180,
+            "minimum": -180,
+            "type": "number"
+          },
+          "radius_meters": {
+            "maximum": 1000000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "topic_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude",
+          "topic_ids"
+        ],
+        "type": "object"
+      },
+      "name": "query_crowd_reports",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "reports": {
+            "items": {
+              "properties": {
+                "answers": {
+                  "type": "string"
+                },
+                "author": {
+                  "type": "string"
+                },
+                "created": {
+                  "type": "string"
+                },
+                "downvotes": {
+                  "type": "integer"
+                },
+                "latitude": {
+                  "type": "number"
+                },
+                "location": {
+                  "type": "string"
+                },
+                "longitude": {
+                  "type": "number"
+                },
+                "report_id": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "topic_id": {
+                  "type": "string"
+                },
+                "upvotes": {
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "reports"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "CRISISMAP-R-021",
+        "CRISISMAP-R-022",
+        "CRISISMAP-R-067"
+      ]
+    },
+    {
+      "description": "Submit vote on crowd report (upvote, downvote, or accept) to vote_post_url endpoint",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "report_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "vote_code": {
+            "enum": [
+              "UPVOTE",
+              "DOWNVOTE",
+              "ACCEPT"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "report_id",
+          "vote_code"
+        ],
+        "type": "object"
+      },
+      "name": "vote_on_report",
+      "needs_confirmation": true,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "CRISISMAP-R-018",
+        "CRISISMAP-R-061"
+      ]
+    },
+    {
+      "description": "Validate numeric input for NUMBER type survey questions, allowing only digits",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "input_value": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "question_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "question_id",
+          "input_value"
+        ],
+        "type": "object"
+      },
+      "name": "validate_survey_number",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "is_valid": {
+            "type": "boolean"
+          },
+          "numeric_value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "is_valid"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "CRISISMAP-R-016"
+      ]
+    },
+    {
+      "description": "Check user permission for map actions based on role (MAP_REVIEWER, CATALOG_EDITOR, MAP_CREATOR, MAP_EDITOR, MAP_OWNER) and map state (blocked, world_readable, domain)",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "VIEW",
+              "EDIT",
+              "CREATE",
+              "DELETE",
+              "REVIEW_REPORTS",
+              "PUBLISH_CATALOG",
+              "CHANGE_PERMISSIONS"
+            ],
+            "type": "string"
+          },
+          "domain": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "is_blocked": {
+            "type": "boolean"
+          },
+          "is_first_owner": {
+            "type": "boolean"
+          },
+          "is_world_readable": {
+            "type": "boolean"
+          },
+          "map_id": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "user_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "user_roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "user_id",
+          "action",
+          "user_roles"
+        ],
+        "type": "object"
+      },
+      "name": "check_map_permission",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "allowed"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "CRISISMAP-R-051",
+        "CRISISMAP-R-052",
+        "CRISISMAP-R-053",
+        "CRISISMAP-R-054",
+        "CRISISMAP-R-055",
+        "CRISISMAP-R-056",
+        "CRISISMAP-R-057",
+        "CRISISMAP-R-058"
+      ]
+    },
+    {
+      "description": "Validate CSRF token for crowd report form submission to prevent cross-site request forgery",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "csrf_token": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "session_id": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "csrf_token",
+          "session_id"
+        ],
+        "type": "object"
+      },
+      "name": "validate_csrf_token",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "is_valid": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "is_valid"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "CRISISMAP-R-002"
+      ]
+    },
+    {
+      "description": "Sanitize HTML entities in user-generated report content (updated, answers, text, votes, author, location) before rendering to prevent XSS",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "raw_content": {
+            "maxLength": 100000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "raw_content"
+        ],
+        "type": "object"
+      },
+      "name": "sanitize_report_content",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "sanitized_content": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sanitized_content"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "CRISISMAP-R-067"
+      ]
+    },
+    {
+      "description": "Receive verified incident from Ushahidi for map display with coordinates and categories",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "record": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "incident_id": {
+                "type": "integer"
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 255
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 8000
+              },
+              "incident_date": {
+                "type": "string",
+                "minLength": 20,
+                "maxLength": 20,
+                "pattern": "^(?:(?:19|20)[0-9]{2}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|1[0-9]|2[0-8]))|(?:19(?:0[48]|[2468][048]|[13579][26])|20(?:[02468][048]|[13579][26]))-02-29)T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+              },
+              "mode": {
+                "type": "integer"
+              },
+              "active": {
+                "type": "boolean"
+              },
+              "verified": {
+                "type": "boolean"
+              },
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "location_name": {
+                "type": "string",
+                "maxLength": 255
+              },
+              "person_first_name": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "person_last_name": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "person_email": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "person_phone": {
+                "type": "string",
+                "maxLength": 50
+              },
+              "created": {
+                "type": "string",
+                "minLength": 20,
+                "maxLength": 20,
+                "pattern": "^(?:(?:19|20)[0-9]{2}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|1[0-9]|2[0-8]))|(?:19(?:0[48]|[2468][048]|[13579][26])|20(?:[02468][048]|[13579][26]))-02-29)T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+              },
+              "updated": {
+                "type": "string",
+                "minLength": 20,
+                "maxLength": 20,
+                "pattern": "^(?:(?:19|20)[0-9]{2}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|1[0-9]|2[0-8]))|(?:19(?:0[48]|[2468][048]|[13579][26])|20(?:[02468][048]|[13579][26]))-02-29)T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+              },
+              "user_id": {
+                "type": "integer"
+              },
+              "alert_status": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "required": [
+          "record"
+        ],
+        "type": "object"
+      },
+      "name": "receive_incident",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "incident_id": {
+            "type": "integer"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success",
+          "incident_id"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": []
+    },
+    {
+      "description": "List all layers with their configuration for display in layer panel and AI judgment",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "list_layers",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "layers": {
+            "items": {
+              "properties": {
+                "color_template": {
+                  "type": "string"
+                },
+                "condition": {
+                  "type": "string"
+                },
+                "default_visibility": {
+                  "type": "boolean"
+                },
+                "description_template": {
+                  "type": "string"
+                },
+                "folder_type": {
+                  "type": "string"
+                },
+                "ft_from": {
+                  "type": "string"
+                },
+                "ft_select": {
+                  "type": "string"
+                },
+                "ft_where": {
+                  "type": "string"
+                },
+                "heatmap_enabled": {
+                  "type": "boolean"
+                },
+                "hotspot_template": {
+                  "type": "string"
+                },
+                "icon_url_template": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "label_color": {
+                  "type": "string"
+                },
+                "latitude_field": {
+                  "type": "string"
+                },
+                "layer_id": {
+                  "type": "string"
+                },
+                "layer_key": {
+                  "type": "string"
+                },
+                "layer_type": {
+                  "type": "string"
+                },
+                "longitude_field": {
+                  "type": "string"
+                },
+                "map_id": {
+                  "type": "string"
+                },
+                "max_zoom": {
+                  "type": "integer"
+                },
+                "min_zoom": {
+                  "type": "integer"
+                },
+                "opacity": {
+                  "type": "number"
+                },
+                "temperature_unit": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "title_template": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "visibility": {
+                  "type": "string"
+                },
+                "wind_speed_unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "layer_id",
+                "layer_type",
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "layers"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": []
+    },
+    {
+      "description": "Get selected feature details for display in details panel",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "feature_id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "feature_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_selected_feature",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "feature_id": {
+            "type": "string"
+          },
+          "layer_id": {
+            "type": "string"
+          },
+          "position_lat": {
+            "type": "number"
+          },
+          "position_lng": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "feature_id",
+          "layer_id",
+          "position_lat",
+          "position_lng",
+          "content"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": []
+    },
+    {
+      "description": "List all incidents received from Ushahidi for map display and AI judgment",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "list_incidents",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "incidents": {
+            "items": {
+              "properties": {
+                "active": {
+                  "type": "boolean"
+                },
+                "alert_status": {
+                  "type": "integer"
+                },
+                "created": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "incident_date": {
+                  "type": "string"
+                },
+                "incident_id": {
+                  "type": "integer"
+                },
+                "latitude": {
+                  "type": "number"
+                },
+                "location_name": {
+                  "type": "string"
+                },
+                "longitude": {
+                  "type": "number"
+                },
+                "mode": {
+                  "type": "integer"
+                },
+                "person_email": {
+                  "type": "string"
+                },
+                "person_first_name": {
+                  "type": "string"
+                },
+                "person_last_name": {
+                  "type": "string"
+                },
+                "person_phone": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                },
+                "user_id": {
+                  "type": "integer"
+                },
+                "verified": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "incident_id",
+                "latitude",
+                "longitude"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "incidents"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": []
+    }
+  ],
+  "baseline": [
+    {
+      "baseline_rule": "BL-01",
+      "how": "check_map_permission tool enforces authentication; OAuth 2.1 / OpenID Connect and passkey support implemented in authentication layer"
+    },
+    {
+      "baseline_rule": "BL-02",
+      "how": "check_map_permission tool enforces roles: coordinator (edit maps, manage layers), field reporter (submit reports via submit_crowd_report), public (view only via world_readable check), MAP_REVIEWER, CATALOG_EDITOR, MAP_CREATOR, MAP_EDITOR, MAP_OWNER"
+    },
+    {
+      "baseline_rule": "BL-10",
+      "how": "receive_incident records person_email, person_first_name, person_last_name, person_phone; submit_crowd_report records submitter info; storage layer encrypts these fields at rest"
+    },
+    {
+      "baseline_rule": "BL-11",
+      "how": "receive_incident and submit_crowd_report track consent via created timestamp and source (mode field); retention policy enforced by background jobs reading incident records and crowd reports"
+    },
+    {
+      "baseline_rule": "BL-13",
+      "how": "sanitize_report_content escapes HTML entities before display; validate_survey_number enforces numeric-only input; submit_crowd_report checks spam phrases; validate_csrf_token prevents CSRF; all input schemas have strict types, lengths, and additionalProperties:false"
+    },
+    {
+      "baseline_rule": "BL-14",
+      "how": "OSV-Scanner added to CI pipeline to scan dependencies for known vulnerabilities before deployment"
+    },
+    {
+      "baseline_rule": "BL-15",
+      "how": "Automated dependency upgrades require OSV-Scanner clean scan and test suite pass before merge"
+    },
+    {
+      "baseline_rule": "BL-16",
+      "how": "SBOM generated during build; GitHub Actions pinned by commit hash in CI configuration"
+    },
+    {
+      "baseline_rule": "BL-17",
+      "how": "restore_state_from_uri and generate_shareable_link support offline-first architecture; map tiles and incident records cached locally; submit_crowd_report queues reports for sync when online"
+    },
+    {
+      "baseline_rule": "BL-18",
+      "how": "Map controls, layer panel, feature selection, and legend implement WCAG 2.2 AA: keyboard navigation, ARIA labels, focus indicators, color contrast ratios, screen reader announcements"
+    },
+    {
+      "baseline_rule": "BL-19",
+      "how": "generate_shareable_link and restore_state_from_uri support hl (language) parameter; map labels, layer titles, category names, and UI strings translated via i18n framework"
+    },
+    {
+      "baseline_rule": "BL-20",
+      "how": "Mobile map view optimized for low-bandwidth: vector tiles instead of raster when possible, progressive loading of incidents, compressed API responses, simplified rendering for 2G connections"
+    }
+  ],
+  "links": [
+    {
+      "link": "LINK-incident-to-map",
+      "side": "to",
+      "carries": "Incident",
+      "tool": "receive_incident"
+    }
+  ]
+}

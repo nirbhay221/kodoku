@@ -501,3 +501,54 @@ def test_organs_raised_for_another_plan_or_with_a_broken_lock_are_not_served(run
     gw = Gateway(run / "raise", Store())
     assert "unreadable" in gw.refused["finder"]
     gw.close()
+
+
+def test_a_change_to_no_ones_data_runs_without_asking_and_is_audited(run, monkeypatch):
+    from kodoku import fuse
+    from kodoku.fuse import asks_a_person, personal_fields
+    room = {"read_only": False, "needs_confirmation": False, "input_schema": {"type": "object", "properties": {
+        "ward": {"type": "string"}, "beds": {"type": "integer"}, "location_name": {"type": "string"}}}}
+    assert personal_fields(room) == [] and not asks_a_person(room)
+    # whatever the marks say, a person's own data is asked about: by name, nested, camelCase too
+    for fields in ({"name": {}}, {"record": {"type": "object", "properties": {"dateOfBirth": {}}}},
+                   {"items": {"type": "array", "items": {"properties": {"reporter_phone": {}}}}}):
+        assert asks_a_person(dict(room, input_schema={"properties": fields}))
+    assert not asks_a_person(dict(room, read_only=True, input_schema={"properties": {"name": {}}}))
+    # through the gateway: a change no rule says a person decides runs at once, and is audited
+    monkeypatch.setattr(fuse, "asks_a_person", lambda tool: False)
+    live = run / "live"
+    live.mkdir()
+    gw = Gateway(run / "raise", Store(live / "store.sqlite"), live / "audit.jsonl")
+    try:
+        go, asked = _session(gw, [])
+        ((err, _),) = anyio.run(go, [("call_tool", {"name": "hospital__admit", "arguments": {"name": "Amina"}})])
+        assert not err and asked == [] and len(gw.store.all("Admission")) == 1
+        assert '"tool": "hospital__admit"' in (live / "audit.jsonl").read_text(encoding="utf-8")
+    finally:
+        gw.close()
+
+
+def test_a_question_a_model_answers_asks_about_every_change_and_passes_no_link(run, monkeypatch):
+    import mcp_types as t
+    from mcp import Client
+    from kodoku import fuse
+    monkeypatch.setattr(fuse, "asks_a_person", lambda tool: False)
+    L.check_links(run, samples=5)
+    gw = Gateway(run / "raise", Store())
+    asked = []
+
+    async def elicit(ctx, params):
+        asked.append(params.message)
+        return t.ElicitResult(action="decline")
+
+    async def go():
+        async with Client(serve_gateway(gw, ask_every_change=True), elicitation_callback=elicit) as c:
+            a = await c.call_tool("call_tool", {"name": "hospital__admit", "arguments": {"name": "Amina"}})
+            b = await c.call_tool("pass_link", {"link": LINK["id"]})
+            return a, b
+    try:
+        a, b = anyio.run(go)
+        assert a.is_error and len(asked) == 1 and gw.store.all("Admission") == []
+        assert b.is_error and "not from a question" in b.content[0].text
+    finally:
+        gw.close()

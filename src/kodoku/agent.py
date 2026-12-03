@@ -150,7 +150,9 @@ def _agent_loop(model, model_name, system, user, tools, submit, check_submit, bu
         if not turn.tool_calls:
             nudges += 1
             if nudges > budget.max_nudges:
-                res.outcome, res.detail = "no-tool-use", "the model stopped calling tools"
+                said = (turn.text or "").strip()  # its own reason, which may be a dispute it never filed
+                res.outcome, res.detail = "no-tool-use", "the model stopped calling tools" + (f": {said[-1500:]}"
+                                                                                              if said else "")
                 break
             messages.append({"role": "user", "content":
                              f"Your reply called no tool. Each reply must call at least one tool; when the "
@@ -254,6 +256,7 @@ def _native_loop(model, model_name, system, user, tools, submit, check_submit, b
         return ended
 
     specs = [t.spec() for t in tools] + [submit.spec()]
+    asked = user
     while True:
         before = res.tool_calls
         with obs.span(f"chat {model_name}", **{"gen_ai.operation.name": "chat", "gen_ai.request.model": model_name}) as sp:
@@ -270,9 +273,12 @@ def _native_loop(model, model_name, system, user, tools, submit, check_submit, b
                 res.outcome, res.detail = "budget", why
             break
         if res.turns >= max_sessions or res.tool_calls == before:
-            res.outcome, res.detail = "no-tool-use", f"the session ended without submitting: {said.strip()[-300:]}"
+            res.outcome, res.detail = "no-tool-use", f"the session ended without submitting: {said.strip()[-1500:]}"
             break
-        user = user if user.endswith(KIRO_AGAIN) else user + KIRO_AGAIN
+        # The next session is told what the last submit was refused for: one that was not believed it was done, and
+        # another took a fixable problem for one its tools could not fix.
+        user = asked + KIRO_AGAIN + (f"\n\nIts last submit was not accepted:\n{last_refusal[-4000:]}"
+                                     if last_refusal else "")
     return res
 
 

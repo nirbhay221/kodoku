@@ -110,6 +110,15 @@ def check_tests(source: str, rules: list[str]) -> list[str]:
             extra = sorted({a.name for a in node.names} - {"Rejected", "new_organ"})
             if extra:
                 problems.append(f"line {node.lineno}: harness offers only Rejected and new_organ, not {', '.join(extra)}")
+        # A spec test makes its records through the tools. On a real raise strengthened tests put records into
+        # organ.store directly, with ids no tool would make, and the implementer could not pass them. Reading the
+        # store stays allowed: it is how a test proves erased personal data is really gone, which no tool shows.
+        elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Attribute) and node.value.attr == "store" \
+                and node.attr not in ("get", "all", "find"):
+            problems.append(f"line {node.lineno}: tests may read organ.store but not change it (.{node.attr}); make the "
+                            "records a test needs with the tools that make them")
+        elif isinstance(node, ast.Attribute) and node.attr in ("impl", "worker"):
+            problems.append(f"line {node.lineno}: tests reach the code only through organ.call(...), not .{node.attr}")
     if problems:
         return problems
     by_rule: dict[str, list[ast.FunctionDef]] = {}
@@ -229,6 +238,36 @@ class _Mutator(ast.NodeTransformer):
         return node
 
 
+_LINE = re.compile(r"^line ([0-9]+): (.*)$")
+
+
+def describe_survivor(source: str, label: str) -> str:
+    """A survivor as the test writer can act on it: the function it is in and the line it changed. Line numbers
+    alone ("line 74: IsNot -> Is") told a test writer who never sees the code nothing, and a strengthened suite
+    on a real run killed no more mutants than the first. MuTAP (arXiv 2308.16557) and MUTGEN show the model the
+    surviving mutant itself; this shows the one line, not the module."""
+    m = _LINE.match(label)
+    if not m:
+        return label
+    n, change = int(m.group(1)), m.group(2)
+    lines = source.splitlines()
+    text = lines[n - 1].strip()[:200] if 0 < n <= len(lines) else "?"
+    where = "module level"
+    try:
+        for node in ast.parse(source).body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) \
+                    and node.lineno <= n <= (node.end_lineno or node.lineno):
+                where = f"{node.name}"
+                if isinstance(node, ast.ClassDef):
+                    inner = [f for f in node.body if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef))
+                             and f.lineno <= n <= (f.end_lineno or f.lineno)]
+                    where += f".{inner[0].name}" if inner else ""
+                break
+    except SyntaxError:
+        pass
+    return f"in {where}: `{text}` with {change} still passed every test"
+
+
 def mutants(source: str, limit: int) -> list[tuple[str, str]]:
     """Up to `limit` single-change mutants, spread evenly over the mutation sites. Deterministic."""
     counter = _Mutator(None)
@@ -253,12 +292,15 @@ class RunResult:
     ok: bool                         # the process ran and pytest reported results
     tests: dict[str, bool] = field(default_factory=dict)   # test name -> passed
     detail: str = ""
+    notes: list[str] = field(default_factory=list)  # every failure note in full; detail is cut to fit a prompt
 
 
 def _env(work: Path) -> dict:
     """No keys, no PATH, and home and temp folders are the throwaway work folder."""
     here = {k: str(work) for k in ("TEMP", "TMP", "TMPDIR", "HOME", "USERPROFILE")}
-    return {**_minimal_env(), **here, "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"}
+    # UTF-8 out, whatever the Windows code page: a test input of "µ" once came back as cp1252 and killed the reader
+    return {**_minimal_env(), **here, "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1", "PYTHONUTF8": "1",
+            "PYTHONIOENCODING": "utf-8"}
 
 
 def run_tests(contract: dict, impl_source: str, test_source: str, timeout: int = 180,
@@ -275,7 +317,7 @@ def run_tests(contract: dict, impl_source: str, test_source: str, timeout: int =
         cmd = [sys.executable, "-I", "-m", "pytest", "-q", "-p", "no:cacheprovider", "-o", "addopts=",
                "--rootdir", str(work), f"--junitxml={xml}", "test_organ.py"]
         try:
-            p = run_limited(cmd, timeout, cwd=work, env=_env(work), text=True)
+            p = run_limited(cmd, timeout, cwd=work, env=_env(work), text=True, encoding="utf-8", errors="replace")
         except subprocess.TimeoutExpired:
             return RunResult(False, detail=f"timed out after {timeout}s")
         if not xml.exists():
@@ -283,7 +325,13 @@ def run_tests(contract: dict, impl_source: str, test_source: str, timeout: int =
         tests, notes = {}, []
         for case in ET.parse(xml).getroot().iter("testcase"):
             bad = case.find("failure") if case.find("failure") is not None else case.find("error")
-            tests[case.get("name", "").split("[")[0]] = bad is None and tests.get(case.get("name", "").split("[")[0], True)
+            if bad is not None and (bad.get("message") or "").startswith("collection failure"):
+                # The module did not load, so no test ran. Reported as one failing "test", it once passed the
+                # rule-by-rule check (no rule had a test that passed) and left an implementer 30 refusals with
+                # no reason it could act on.
+                return RunResult(False, detail="the test module could not be loaded:\n"
+                                 + (bad.text or "")[-2500:])
+            tests[case.get("name", "").split("[")[0]] =bad is None and tests.get(case.get("name", "").split("[")[0], True)
             if case.find("skipped") is not None:  # a skipped or expected-to-fail test checked nothing
                 tests[case.get("name", "").split("[")[0]] = False
                 notes.append(f"{case.get('name')}: skipped, and a skipped test proves nothing")
@@ -291,7 +339,7 @@ def run_tests(contract: dict, impl_source: str, test_source: str, timeout: int =
                 notes.append(f"{case.get('name')}: {(bad.get('message') or '')[:300]}")
         if not tests:
             return RunResult(False, detail=(p.stdout + p.stderr)[-2000:])
-        return RunResult(True, tests, "\n".join(notes)[:6000])
+        return RunResult(True, tests, "\n".join(notes)[:6000], notes)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -309,6 +357,8 @@ class BurnReport:
     threshold: float
     contract_problems: list[str] = field(default_factory=list)
     lifecycle_unchecked: list[str] = field(default_factory=list)
+    survivor_lines: list[str] = field(default_factory=list)  # each survivor with its function and its line
+    held_out_seed: int | None = None  # the seed of the run on unseen inputs that failed, to repeat it
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -321,6 +371,26 @@ def contract_check(contract: dict, impl_source: str, timeout: int = 180) -> list
         return [f"the contract checks did not run: {r.detail[-1000:]}"]
     bad = [n for n, ok in r.tests.items() if not ok]
     return [f"failing: {', '.join(sorted(bad))}", *r.detail.splitlines()[:10]] if bad else []
+
+
+def mutation_run(contract: dict, impl_source: str, test_source: str, mutant_limit: int = 20, timeout: int = 180,
+                 workers: int = 4) -> tuple[float | None, list[str], int]:
+    """(score, survivors, mutants counted) of a test module against the planted bugs of one implementation."""
+    ms = mutants(impl_source, mutant_limit)
+    total = len(ms)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        runs = list(pool.map(lambda m: run_tests(contract, m[1], test_source, timeout), ms))
+    killed, survivors = 0, []
+    for (label, _), r in zip(ms, runs):
+        if not r.ok and not r.detail.startswith("timed out"):
+            # the run itself broke, which says nothing about the tests: not evidence either way
+            total -= 1
+        # a mutant that hangs counts as caught; the unchanged code just ran inside the same limit
+        elif not r.ok or not all(r.tests.values()):
+            killed += 1
+        else:
+            survivors.append(label)
+    return (killed / total if total else None), survivors, total
 
 
 def burn(contract: dict, impl_source: str, test_source: str, rules: list[str],
@@ -341,21 +411,7 @@ def burn(contract: dict, impl_source: str, test_source: str, rules: list[str],
 
     score, survivors, total = None, [], 0
     if not failing:
-        ms = mutants(impl_source, mutant_limit)
-        total = len(ms)
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            runs = list(pool.map(lambda m: run_tests(contract, m[1], test_source, timeout), ms))
-        killed = 0
-        for (label, _), r in zip(ms, runs):
-            if not r.ok and not r.detail.startswith("timed out"):
-                # the run itself broke, which says nothing about the tests: not evidence either way
-                total -= 1
-            # a mutant that hangs counts as caught; the unchanged code just ran inside the same limit
-            elif not r.ok or not all(r.tests.values()):
-                killed += 1
-            else:
-                survivors.append(label)
-        score = killed / total if total else None
+        score, survivors, total = mutation_run(contract, impl_source, test_source, mutant_limit, timeout, workers)
 
     broken = contract_check(contract, impl_source, timeout) if not failing else []
     if not failing and not broken:  # the implementer saw the tests, so hold it to inputs nobody has seen
@@ -368,6 +424,7 @@ def burn(contract: dict, impl_source: str, test_source: str, rules: list[str],
                           f"{fresh.detail[:1500]}"]
                 break
     unchecked = conformance.lifecycles(contract)[1]
+    held = seed if broken and broken[0].startswith("fails on inputs") else None
     passed = not failing and not vacuous and not broken and score is not None and score >= threshold
     return BurnReport(passed, not failing, failing, main.detail, vacuous, score, total, survivors, threshold,
-                      broken, unchecked)
+                      broken, unchecked, [describe_survivor(impl_source, x) for x in survivors], held)

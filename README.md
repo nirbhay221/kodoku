@@ -2,11 +2,41 @@
 
 > Seal the dead in one jar. What crawls out carries all of them.
 
+**Kiroween 2026, Frankenstein category.**
+
 In Japanese folklore, *kodoku* is a curse: poisonous creatures are sealed in a jar until they devour each other, and the one that survives holds the poison of all the rest.
 
-Kodoku does that to dead software. Feed it several abandoned open-source projects from the same field. It drains what each one knew, decides what should be fused, raises the survivors with modern AI and today's security, and keeps the result alive after the revival.
+Kodoku does that to dead software. Feed it several abandoned open-source projects from the same field. It drains what each one knew, decides what should be fused, kept or dropped, raises the survivors as new code with today's security, proves the new code with tests written blind, and joins them into one app behind one MCP gateway.
 
 Other tools bring one dead project back. Kodoku makes one living app out of many.
+
+## Results on the first jar
+
+Seven dead crisis-response projects went in. Everything below ran for real through the Kiro CLI under a credit cap (Drain on Claude Haiku 4.5; Judge, Raise, Ask and automate on Claude Sonnet 4.5), not on a scripted model.
+
+| Stage | What happened on the real run |
+|---|---|
+| **Drain** | 7 projects read at pinned commits without running them. **795 rules** kept, each pointing to the file and lines it came from. **1,496 claims rejected** by code because the cited file, lines or quote did not check out. |
+| **Judge** | 38 capabilities, 5 links between parts, 123 decision records, 252 critic objections argued. Person Finder and Sahana Vesuvius **fused** into one person locator. SwiftRiver **dropped** ("a general-purpose content aggregator, not crisis-specific"). Plan approved and hashed. |
+| **Raise + Burn** | 3 of 5 targets passed every gate (table below). 2 did not, and are not served. |
+| **Fused app** | One MCP gateway serves the 3 raised parts: 65 tools, found on demand. Records about people needed a person's yes before they were written; map layers did not. |
+| **Ask** | *"Who is still missing, what are people texting in about, and which map layers show shelters?"* One answer, drawn from all three parts, citing only the 3 tools it called. |
+| **Automate** | A background job read the person-search tools, found real gaps (no search by description) and changed nothing: it may only propose. |
+| **Heartbeat** | All 3 raised parts re-checked and alive, 0 known vulnerabilities in their dependencies, audit log hash chain intact. |
+
+### Raised parts
+
+Each part was rebuilt by three agents that never see each other's work in full: a contract writer, a test writer that never sees the code, and an implementer that cannot change the tests. Burn then plants 40 bugs (mutants) in the code; the tests must catch at least half, and must fail on code that does nothing.
+
+| Part | Raised from | Tools | Rules | Blind tests | Mutants caught |
+|---|---|---|---|---|---|
+| crisismap | Google Crisis Map | 19 | 39 | 70 | **27 of 40** |
+| person-locator | Person Finder + Sahana Vesuvius | 22 | 34 | 67 | **21 of 40** |
+| smssync | SMSSync | 24 | 37 | 58 | **29 of 40** |
+| aidr | AIDR | 40 | 71 | 199 | 19 of 40, failed (needs 20) |
+| ushahidi-v2 | Ushahidi v2 | 33 | 74 | 90 | 18 of 40 at best over 4 rounds, failed |
+
+The 5 links all pass through Ushahidi (a text becomes a report, a report reaches the map and the person locator), so **no link is served yet**. Kodoku refuses them and shows why, instead of joining parts that did not pass.
 
 ## The first jar: crisis response
 
@@ -22,23 +52,49 @@ When the next earthquake hits, the software that helped find people in Haiti, Ja
 | [AIDR](https://github.com/qcri-social/AIDR) | Sorted disaster messages (trapped, injured, damage) for responders | AGPL-3.0 | Dead since 2018 |
 | [Sahana Vesuvius](https://github.com/sahana/vesuvius) | Hospital patient locator for mass casualties | MIT | Dead since 2015 |
 
-What crawls out is one crisis command app. A coordinator asks: *"Who is still unaccounted for in sector 4, and which shelters have space?"* and one answer draws on every organ.
+What crawls out is one crisis command app. A coordinator asks *"Who is still unaccounted for in sector 4, and which shelters have space?"* and one answer draws on every part.
 
-Kodoku drains the rules and behavior of each organ into specs. The agents that write the new code are given those rules and never the old source; nothing checks the result against the old source line by line. Every organ is disclosed above with its license.
+Kodoku drains the rules and behavior of each project into specs. The agents that write the new code are given those rules and never the old source. Every project is disclosed above with its license.
 
 ## How it works
 
 | Stage | What happens |
 |---|---|
-| **Drain** | One assessor agent per dead repo. It parses the code first and reads some facts with no model (this extractor is experimental: partial coverage, known errors, see the pre-AI task list), then uses a model to pull out rules, data model and workflows. Every rule points back to the file and line it came from and carries a confidence mark. Gaps stay open for a human. The result is a dossier and a Kiro spec. |
-| **Judge** | An orchestrator reads every dossier and writes a fusion plan: which organs fuse, which stay separate, which are dropped, one shared data model, the links that make the revived parts work together (every part joined into one body), where AI helps and where plain rules are better, and what each organ needs to meet today's security and feature baseline. A critic agent challenges every decision. A human approves the plan. |
-| **Raise** | Each surviving organ comes back as a typed API, and from that an MCP server that can do only what its spec allows. |
-| **Burn** | Property-based tests generated from the spec check every raised organ, and must fail on an implementation that does nothing and kill most mutants. Anything that breaks the drained rules is burned and raised again. Planned: where the dead app can still boot in a container, old and new run side by side on the same inputs. |
-| **Fuse** | The organs join behind one MCP gateway with a shared data model. Tools load on demand so the model is never handed a pile of look-alike tools. Links hand records from one part to the next: a text becomes a report, a hospital admission answers a missing-person record. |
-| **Live** | One app with AI on top. Ask once, and it uses every organ to answer. |
-| **Heartbeat** | Revival without upkeep is a short reprieve. Dependency upgrades are proposed continuously, every change is scanned against known vulnerabilities and must pass the Burn tests before it merges, and every organ is re-checked when the MCP spec changes. |
+| **Drain** | One assessor agent per dead repo pulls out rules, data model and workflows. Code re-checks every claim at the pinned commit: the file must exist, the lines must be in range, the quote must be in those lines. Confidence is computed from what was cited, never taken from the model. |
+| **Judge** | An orchestrator writes a fusion plan: what fuses, what stays separate, what is dropped, one shared data model, and the links that make the parts work together. A critic agent argues every decision. Code checks the plan rule by rule. A person approves it, and the plan's hash is stored so a changed plan cannot reach Raise. |
+| **Raise** | Per target: a contract writer (tools, JSON schemas, rule IDs), a test writer that sees only the spec, an implementer that sees the tests but cannot edit them. A test that is wrong goes back to its writer as a dispute, not into the code. |
+| **Burn** | In a separate process: spec tests must pass, must fail on code that does nothing, and must catch at least half of the planted bugs. Contract checks make sure what was created can be read back and what was deleted is gone. Held-out random seeds catch code bent to one test run. Only what passes gets a lock (hashes of contract, code and tests). |
+| **Fuse** | Every locked part joins one MCP gateway. Tools load on demand, namespaced per part. Each part runs in its own worker process with no secrets, a time limit and a memory cap (or a locked-down Docker container). Any change to people's records is confirmed by a person first, through MCP elicitation, and written to a hash-chained audit log. |
+| **Live** | Ask once, and the AI uses every part to answer. It cannot cite a tool it did not call. Background jobs read the app and queue proposals; a person approves or rejects each one. |
+| **Heartbeat** | Re-checks every lock, spec test and link, scans dependencies against OSV, and can add a pinned CI workflow and Renovate config. |
+
+## Built with Kiro
+
+- **Kiro CLI as the model.** Every agent in the real run (assessors, orchestrator, critic, contract writers, test writers, implementers, Ask, automate) ran through the Kiro CLI in headless mode with `--provider kiro`. Kiro gets Kodoku's tools as a real MCP server (`kiro_bridge.py`) through a custom agent that has nothing else, so a model cannot write a tool's result itself. Every command runs under a credit cap (`KODOKU_MAX_KIRO_CREDITS`), read back from Kiro's own usage report.
+- **Specs.** Every dossier and the fusion plan are written as Kiro specs; Kodoku's own stages are specced in `.kiro/specs/` (drain, judge, raise, pre-ai).
+- **Steering.** The security and feature baselines live in `.kiro/steering/`, so every agent and every generated line follows them.
+- **Hooks.** Saving a jar file under `jar/` runs Drain on it (`.kiro/hooks/drain-on-jar-save.json`).
+- **MCP.** Kiro connects to two Kodoku servers (`.kiro/settings/mcp.json`): dossiers and plans read-only, and the fused app itself.
+- **Agents and skills.** `.kiro/agents/coroner.json` and `.kiro/skills/read-a-dossier`.
+- **Property-based testing.** Burn turns every spec rule into Hypothesis property tests, the same idea as Kiro's spec property tests, and adds mutation testing and a do-nothing check on top.
+
+## How Kodoku is tested
+
+- **The pipeline itself:** 701 tests with scripted models, all passing, cover every stage, including the failure paths found on real runs (a model that quits, a test the schema refuses, a contract that cannot be met, code bent to one random seed). No network calls except one marked test.
+- **The raised code:** tests written blind to the code, a do-nothing check, mutation testing, contract checks, held-out seeds, then a lock.
+- **A hand-written bar:** `reference/raise/pfif` is a PFIF 1.4 part written by hand from the spec. It passes the same gates as a raised one (78 of 80 mutants caught) and is the bar raised parts are measured against.
+- **Against the old apps:** the old Ushahidi v2 was booted for real, offline, and its answers recorded on two fresh copies so noise can be told from behavior (33 cases; a third copy matched all 33). See `docs/golden-master.md`.
+
+## Honest limits
+
+- 2 of 5 targets (AIDR, Ushahidi v2) did not pass Burn, so the 5 links are not served yet. Kodoku shows why rather than serving them.
+- 3 of 5 raised parts pass the 50% mutation bar, with room to go higher (52% to 72%).
+- The fusion plan was approved by an automated operator on the owner's instruction for this end-to-end run, not by a domain expert. It still has open critic objections.
+- No raised part has been compared against the golden master of its old app yet; Burn does not require it.
+- Review was run, but had no proposal to decide on in this run.
 
 ## Architecture
+
 
 ```mermaid
 flowchart TD
@@ -117,38 +173,20 @@ flowchart TD
 
 Every arrow into a diamond is a check done by code, not by a model. Ovals are the two places a person decides: the fusion plan, and any change to records.
 
-## Built with Kiro
+## Run it
 
-- **Specs**: every dossier and the fusion plan are Kiro specs (`.kiro/specs/`).
-- **Steering**: the security and feature baselines live in `.kiro/steering/`, so every agent and every generated line follows them.
-- **Hooks**: saving a jar file under `jar/` runs Drain on it (`.kiro/hooks/drain-on-jar-save.json`).
-- **MCP**: Kiro connects to two Kodoku servers (`.kiro/settings/mcp.json`): dossiers and plans read-only, and the fused app itself.
-- **Kiro CLI as the model**: `--provider kiro` can run any agent through the Kiro CLI in headless mode, on your own Kiro sign-in, with Kiro's own tools switched off, under a credit cap (`KODOKU_MAX_KIRO_CREDITS`, default 100 per command, and `KODOKU_MAX_KIRO_TURNS`). What has run on it for real so far: small jobs, such as an automate job that read two parts of the app and proposed the right matches. Judge revision rounds on Kiro's Auto model did not finish: on prompts of tens of thousands of tokens it once claimed changes it had not made, once wrote one reply too long to finish, and once submitted without working. Kodoku accepted the first of these; the false answers were found by hand, the plan was restored from a backup, and the check that now refuses such answers was written because of it. The other two ended without a plan change.
-- **Property-based testing**: Burn turns every spec rule into Hypothesis property tests, the same idea as Kiro's spec property tests, and adds a mutation score on top.
-
-## Status
-
-Every stage runs end to end with a scripted model in the tests. Drain and Judge have also run with a real model on the seven crisis organs; that plan is waiting for a person, with open objections. Raise, the fused app and automate have not yet run with a real model on the crisis organs.
-
-- **Drain** fetches, license-checks, indexes and scans every organ without checking it out or running it. Then one assessor agent per organ, orchestrated as a LangGraph map-reduce, reports what the organ did. Code re-checks every claim at the pinned commit: the file must exist, the line range must be inside it, and the quoted snippet must be in those lines. Claims that fail are kept under `rejected` with the reason. Confidence is computed from what was cited, never taken from the model.
-- **Second look** (new, not yet run on a real model): code works out which folders of an organ no finding cites and sends an assessor to each. It exists because the first real Drain cited 16 of AIDR's 953 code files and none from its classifier. The first real tries (2026-12-01, AIDR only) did not finish: replies ran on past their first step, invented tool results and were read at the wrong end, so most steps and credits were lost. Replies are now streamed and ended at the first step, and only the first step is read; that has not been run yet. Findings lost that way were recovered from the CLI's own records and kept only where a reading of the real code agreed. The crisis dossiers still have most of that gap.
-- **Native tools for Kiro** (new, not yet run): Kiro now gets Kodoku's tools as a real MCP server (`kiro_bridge.py`) through a custom agent that has nothing else, so it can no longer write a tool's result itself. One session replaces many replies. `KODOKU_KIRO_TOOLS=text` goes back to the old way.
-- **Claim check** (`--check-claims`, new, not yet run): a quote in the cited lines does not prove the sentence about it. One recovered rule had its condition backwards and passed the source check. A second reader writes what the code does and compares. A rule is taken out only when two separate readings contradict it; a doubt becomes an open question. Rules drained before this have not been checked that way.
-- **Numbers and old tests**: a rule that states a number its cited lines do not show gets an open question (a new one is refused). The second look and the claim check are shown the old project's own tests named after the cited files.
-- **Small runs**: `kodoku drain jar/crisis.yaml --only aidr --folder aidr-tagger/` looks at one folder of one organ.
-- **Judge** drafts a fusion plan, a separate critic argues with it for up to three rounds, and code checks it rule by rule. Then it waits for a person: a LangGraph `interrupt()` checkpointed to SQLite. Approval stores a hash of the plan, so a plan changed after approval cannot reach Raise.
-- **Raise** gives every target of the approved plan three agents with separate views: a contract writer, a test writer that never sees the code, and an implementer that cannot change the tests.
-- **Burn** runs the spec tests in a separate process, refuses tests that pass against an implementation that does nothing, and requires a mutation score. With no written test at all it also fuzzes every tool from its own schema and checks that what was created can be read back and what was deleted is gone. Only what passes gets a lock.
-- **Reference organ**: `reference/raise/pfif` is a PFIF 1.4 organ written by hand from the spec. It passes the same gates as a raised one (mutation 78 of 80) and is the bar a raised organ has to meet.
-- **Fuse** serves every locked target behind one MCP gateway: tools found on demand, namespaced per target, and any change to records confirmed by a person first. Each organ runs in its own worker process with no secrets, a time limit per call and, on Windows, a job object capping memory and processes. Store access goes through the gateway. With `KODOKU_SANDBOX=docker` each organ runs in a locked-down container instead: no network, read-only, no capabilities, an unprivileged user, and only its own code visible.
-- **Links**: the plan says how the revived parts work together, and code checks that every part is joined into one body. Each link end gets a tool of a fixed shape, and a link is served only after records the one side may give are handed to the other side for real, in a scratch store, with none refused for not fitting and none crashing it. The gateway's `pass_link` hands records on, with a person's confirmation where people's records are involved, and Heartbeat checks every link again.
-- **Golden master**: the old app is booted for real, offline, and its answers recorded on two fresh copies, so noise can be told from behaviour (Ushahidi v2: 33 cases, a third copy matched all 33). `golden.check` compares a raised organ's answers to them; no raised organ has been compared yet, and Burn does not require it. See `docs/golden-master.md`.
-- **Web page** (new, not yet tried with a raised app): the gateway in a browser, standard library only. A change shows the gateway's own confirmation text first, and runs only if that exact text comes back.
-- **Live** answers a coordinator's question through the gateway, and cannot cite a tool it did not call.
-- **Heartbeat** re-checks locks, spec tests and the MCP version, scans dependencies, and can add a pinned CI workflow and Renovate config.
+The fused app from the real run is committed in `app/`: the approved plan, and for each raised part its contract, code, blind tests, Burn report and lock. Try it with no model and no cost:
 
 ```
 pip install -e ".[test]"
+kodoku web app                                  # the fused app in a browser at http://127.0.0.1:8008/
+kodoku gateway app                              # the same app over MCP, for Kiro or any MCP client
+kodoku heartbeat app                            # re-check every lock, test and link
+```
+
+Run the whole pipeline on a jar:
+
+```
 kodoku drain jar/crisis.yaml                    # deterministic stages, no model
 kodoku drain jar/crisis.yaml --history          # plus full git history for history facts
 kodoku drain jar/crisis.yaml --assess           # plus assessors (Claude via the Anthropic API or Bedrock,

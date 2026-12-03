@@ -985,7 +985,7 @@ def secret_scan(tool: str | list[str] | None, repo, sha: str, timeout: int = 600
                                       "--config", str(GITLEAKS_RULES), "--gitleaks-ignore-path", tmp,
                                       "--ignore-gitleaks-allow", "--report-path", "-",
                                       "--no-color", "--log-opts", f"--no-textconv --no-ext-diff {sha}", str(Path(repo).resolve())],
-                               capture_output=True, text=True, timeout=timeout, env=env, cwd=tmp)
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, env=env, cwd=tmp)
         except (OSError, subprocess.TimeoutExpired) as e:
             return {"tool": "gitleaks", "outcome": "error", "detail": f"{type(e).__name__}", "findings": []}
         if p.returncode != 0:

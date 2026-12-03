@@ -15,6 +15,7 @@ from kodoku.fuse import Gateway, open_app, serve_gateway
 from kodoku.heartbeat import PINS, beat, write_ci
 from kodoku.judge import answer_judge, run_judge
 from kodoku.live import ask
+from kodoku.agent import Budget
 from kodoku.llm import ScriptedModel, tool_turn
 from kodoku.organ_runtime import (
     ALLOWED_IMPORTS, Organ, Rejected, Store, code_problems, load_impl, signature_problems,
@@ -329,11 +330,46 @@ def test_raise_end_to_end(raised):
     assert "def admit_patient" not in json.dumps(tests_call["messages"])
     # its only tools edit its own draft; none reaches the tests or the plan
     assert [t["name"] for t in model.calls[4]["tools"]] == ["put_section", "remove_sections", "view_source",
-                                                            "submit_implementation"]
+                                                            "dispute_test", "contract_problem", "submit_implementation"]
     d = run / "raise" / "people"
     lock = json.loads((d / "raised.json").read_text(encoding="utf-8"))
     assert lock["plan_sha256"] and lock["mcp_protocol"] and not (d / "failure.txt").exists()
     assert json.loads((d / "burn.json").read_text(encoding="utf-8"))["passed"] is True
+
+
+def test_a_disputed_test_goes_back_to_its_writer_once(tmp_path):
+    run = approved_run(tmp_path)
+    disputed = "test_finder_r_001_report_matching_admission_merges"
+    other = "test_finder_r_001_report_without_match_is_new"  # the implementation that never merges fails it too
+    why = "FINDER-R-001 says a report that matches an admission is merged; this test asks for more than that"
+    model = ScriptedModel([
+        tool_turn(("submit_contract", CONTRACT)),
+        tool_turn(("submit_tests", {"source": TESTS})),
+        tool_turn(("dispute_test", {"test": "test_nothing_like_this", "rule": "FINDER-R-001", "why": why}),
+                  ("dispute_test", {"test": disputed, "rule": "NOT-A-RULE", "why": why}),
+                  ("dispute_test", {"test": disputed, "rule": "FINDER-R-001", "why": why}),
+                  ("submit_implementation", {"source": BUGGY_IMPL})),  # refused: the other failing test is not disputed
+        tool_turn(("dispute_test", {"test": other, "rule": "FINDER-R-001", "why": why}),
+                  ("submit_implementation", {"source": BUGGY_IMPL})),
+        tool_turn(("submit_tests", {"source": TESTS})),  # the writer reads the rule and keeps its test
+        tool_turn(("submit_implementation", {"source": IMPL})),
+    ])
+    res = run_raise(run, model, mutant_limit=6, threshold=0.5)
+    assert res[0]["passed"] is True, res
+    results = [json.dumps(m["content"]) for c in model.calls for m in c["messages"] if m["role"] == "user"]
+    assert any("there is no test named 'test_nothing_like_this'" in r for r in results)
+    assert any("'NOT-A-RULE' is not a rule of this organ" in r for r in results)
+    assert any(f"failing: {other}" in r for r in results)
+    # the test writer got the dispute, from someone who never wrote the tests
+    back = json.dumps(model.calls[4]["messages"])
+    assert model.calls[4]["system"].startswith("You write the spec tests")
+    assert "contradict their rules" in back and disputed in back and other in back and "def admit_patient" not in back
+    # one round only: the second implementer cannot dispute again
+    assert "dispute_test" not in [t["name"] for t in model.calls[5]["tools"]]
+    log = json.loads((run / "raise" / "people" / "log.json").read_text(encoding="utf-8"))
+    assert [x["step"] for x in log] == ["contract", "tests", "implement", "tests", "implement", "burn"]
+    assert log[2]["disputed"] == [{"test": n, "rule": "FINDER-R-001", "why": why} for n in sorted([disputed, other])]
+    assert log[3]["answering"] == log[2]["disputed"]
 
 
 def test_raise_refuses_unapproved_or_unknown(tmp_path, raised):
@@ -513,6 +549,18 @@ def test_heartbeat_alive_then_sick(run_copy):
     assert "tests changed after it passed Burn" in beat(run_copy, None)["targets"][0]["problems"][0]
 
 
+
+def test_heartbeat_calls_a_part_sick_when_the_approved_plan_was_changed(run_copy):
+    # the gateway refuses every part raised for another plan; Heartbeat once still called them alive
+    plan = run_copy / "judge" / "plan.json"
+    assert plan.is_file()
+    data = json.loads(plan.read_text(encoding="utf-8"))
+    data["organs"][0]["reason"] += " (changed after approval)"
+    plan.write_text(json.dumps(data), encoding="utf-8")
+    assert open_app(run_copy).organs == {}
+    t = beat(run_copy, None, scan=False)["targets"][0]
+    assert t["ok"] is False and "another plan than the one a person approved" in t["problems"][0]
+
 def test_heartbeat_ci_pins_every_action(tmp_path):
     wf, ren = write_ci(tmp_path, "app/run")
     doc = yaml.safe_load(wf.read_text(encoding="utf-8"))
@@ -651,7 +699,7 @@ def test_a_rerun_never_trusts_changed_leftovers(run_copy):
     (people / "burn.json").write_text(json.dumps({**rep, "contract_problems": ["fails on unseen inputs"]}), encoding="utf-8")
     assert kept_work(people, brief)["redo"] == "fails on unseen inputs"           # not simply run again
     (people / "test_organ.py").write_text(VACUOUS_TESTS, encoding="utf-8")
-    assert set(kept_work(people, brief)) == {"contract"}                          # tests that prove nothing
+    assert set(kept_work(people, brief)) == {"contract", "impl"}  # tests that prove nothing; the code stays a draft
     (people / "contract.json").write_text("{}", encoding="utf-8")
     assert kept_work(people, brief) == {}
 
@@ -695,3 +743,376 @@ def test_live_reads_a_long_result_to_its_end(run_copy):
         assert ask(gw, model, "q", lambda m: False).answer == "ok" and len(model.calls) > 4
     finally:
         gw.close()
+
+
+def test_field_types_in_the_words_of_old_code_get_the_shape_of_their_family():
+    from kodoku.raising import DATE, DATETIME, field_shape
+    assert field_shape("bigint") == field_shape("INT64") == field_shape(" Integer ") == {"type": "integer"}
+    assert field_shape("double") == field_shape("decimal(10, 2)") == field_shape("Double Precision") == {"type": "number"}
+    assert field_shape("tinyint(1)") == field_shape("bool") == {"type": "boolean"}
+    assert field_shape("tinyint(4)") == {"type": "integer"}
+    assert field_shape("string(100)") == field_shape("VARCHAR(100)") == {"type": "string", "maxLength": 100}
+    assert field_shape("character varying (20)") == {"type": "string", "maxLength": 20}
+    assert field_shape("timestamp with time zone") == field_shape("DATETIME") == DATETIME
+    assert field_shape("date") == DATE
+    # unknown or odd: text, never refused
+    assert field_shape("geometry(Point,4326)") == field_shape("") == field_shape("List<String>") == \
+        {"type": "string", "maxLength": 8000}
+    assert field_shape("varchar(0)") == {"type": "string", "maxLength": 8000}
+
+
+def test_a_contract_whose_stored_records_no_tool_shows_is_refused():
+    from kodoku.conformance import unseen_creates
+    typed = json.loads(json.dumps(CONTRACT))
+    typed["tools"][2]["output_schema"]["properties"]["people"] = {"type": "array", "items": {
+        "type": "object", "additionalProperties": False, "properties": {"id": {"type": "string"}, "name": NAME}}}
+    # find_person shows a name: report_missing (name) is seen, admit_patient (name, ward) is seen by half
+    assert unseen_creates(typed) == []
+    typed["tools"][0]["input_schema"]["properties"].update(bed={"type": "integer"}, doctor={"type": "string"})
+    assert unseen_creates(typed) == ["admit_patient"]  # only 1 of its 4 fields ever comes back
+    # a read tool of undeclared shape may show anything: nothing is refused on a guess
+    assert unseen_creates(CONTRACT) == []
+
+
+def test_a_test_that_breaks_before_it_checks_anything_is_sent_back():
+    from kodoku.raising import _null_check
+    broken = '''from hypothesis import given, strategies as st
+from harness import new_organ
+
+
+@given()
+def test_hospital_r_001_admits():
+    assert new_organ().call("admit_patient", name="A", ward="B")["id"]
+'''
+    errs = _null_check(dict(CONTRACT, rules=["HOSPITAL-R-001", "FINDER-R-001"]), broken)
+    assert any(e.startswith("test_hospital_r_001_admits is broken, not failing: hypothesis.errors.InvalidArgument")
+               for e in errs), errs
+
+
+def test_a_write_tool_of_many_values_that_nothing_shows_is_refused_whatever_its_verb():
+    from kodoku.conformance import creates, unseen_creates
+    S = {"type": "string"}
+    configure = {"name": "configure_layer", "read_only": False, "needs_confirmation": False, "rules": [],
+                 "input_schema": {"type": "object", "properties": {"layer_id": S, "url": S, "opacity": S, "title": S}},
+                 "output_schema": {"type": "object", "properties": {"layer_id": S}}}
+    toggle = dict(configure, name="set_layer_on", input_schema={"type": "object", "properties": {"layer_id": S, "on": S}})
+    status = {"name": "app_status", "read_only": True, "needs_confirmation": False, "rules": [],
+              "input_schema": {"type": "object", "properties": {}},
+              "output_schema": {"type": "object", "properties": {"ok": S}}}
+    assert not creates(configure)  # it takes its id: an upsert, not a create
+    assert unseen_creates({"tools": [configure, toggle, status]}) == ["configure_layer"]  # a toggle is left alone
+    echo = dict(configure, output_schema={"type": "object", "properties": {"layer_id": S, "url": S, "title": S}})
+    assert unseen_creates({"tools": [echo, status]}) == []  # its own reply shows what it stored
+    made = dict(configure, name="new_layer", input_schema={"type": "object", "properties": {"url": S}})
+    assert creates(made)  # hands back an id it did not take: it makes something
+
+
+def test_lifecycle_takes_whole_number_ids():
+    from kodoku.conformance import _holds, _is_id
+    assert _is_id(7) and _is_id("a") and not _is_id(True) and not _is_id(None) and not _is_id(1.5)
+    assert _holds({"records": [{"incident_id": 7}]}, 7)
+
+
+def test_a_contract_the_implementer_cannot_meet_goes_back_to_its_writer_once(tmp_path, monkeypatch):
+    from kodoku import raising
+    run = approved_run(tmp_path)
+    fixed = json.loads(json.dumps(CONTRACT))
+    fixed["tools"][2]["description"] = "Find people whose name contains the text; each with id, name and ward."
+    real = raising.contract_check
+    monkeypatch.setattr(raising, "contract_check", lambda c, src, *a: (
+        ["failing: test_contract_lifecycle_0", "find_person broke its output schema"]
+        if c["tools"][2]["description"] == CONTRACT["tools"][2]["description"] else real(c, src, *a)))
+    why = "find_person's output schema forbids the id the lifecycle check reads back; the schema must allow it"
+    model = ScriptedModel([
+        tool_turn(("submit_contract", CONTRACT)),
+        tool_turn(("submit_tests", {"source": TESTS})),
+        tool_turn(("contract_problem", {"why": why}), ("submit_implementation", {"source": IMPL})),
+        tool_turn(("submit_contract", fixed)),
+        tool_turn(("submit_tests", {"source": TESTS})),
+    ])
+    res = run_raise(run, model, mutant_limit=6, threshold=0.5)
+    assert res[0]["passed"] is True, res
+    assert model.calls[3]["system"].startswith("You write the contract")
+    back = json.dumps(model.calls[3]["messages"])
+    assert "cannot be met" in back and "find_person broke its output schema" in back
+    told = json.dumps(model.calls[4]["messages"])
+    assert "changed after your tests were written" in told and "changed tools: find_person" in told
+    assert len(model.calls) == 5  # the kept implementation already meets the new contract: no new implementer
+    log = json.loads((run / "raise" / "people" / "log.json").read_text(encoding="utf-8"))
+    assert [x["step"] for x in log][:5] == ["contract", "tests", "implement", "contract", "tests"]
+    assert log[3]["answering"].startswith(why)
+    c = json.loads((run / "raise" / "people" / "contract.json").read_text(encoding="utf-8"))
+    assert c["tools"][2]["description"] == fixed["tools"][2]["description"]
+
+
+def test_a_contract_problem_is_not_an_excuse_for_a_check_the_code_can_meet(tmp_path):
+    run = approved_run(tmp_path)
+    model = ScriptedModel([
+        tool_turn(("submit_contract", CONTRACT)),
+        tool_turn(("submit_tests", {"source": TESTS})),
+        tool_turn(("contract_problem", {"why": "I think the contract is wrong somewhere but cannot say where it is"}),
+                  ("submit_implementation", {"source": IMPL})),
+    ])
+    res = run_raise(run, model, mutant_limit=6, threshold=0.5)
+    assert res[0]["passed"] is True, res  # its code met every check, so nothing was reopened
+    assert not any(c["system"].startswith("You write the contract") for c in model.calls[1:])
+
+
+def test_a_promise_burn_finds_broken_goes_back_to_the_implementer_once(tmp_path, monkeypatch):
+    from kodoku import raising
+    from kodoku.burn import BurnReport
+    run = approved_run(tmp_path)
+    real, calls = raising.burn, []
+    seen = "fails on inputs the implementer had not seen: test_finder_r_001_x; AssertionError: 'O' matched"
+
+    def burn_once_broken(c, impl, tests, rules, **kw):
+        calls.append(impl)
+        if len(calls) == 1:
+            return BurnReport(False, True, [], "", [], 0.9, 10, [], 0.5, [seen], [], [], 7)
+        return real(c, impl, tests, rules, **kw)
+
+    monkeypatch.setattr(raising, "burn", burn_once_broken)
+    seeds = []
+    real_run = raising.run_tests
+    monkeypatch.setattr(raising, "run_tests", lambda c, i, t, timeout=180, seed=None: (
+        seeds.append(seed), real_run(c, i, t, timeout, seed))[1])
+    model = ScriptedModel([
+        tool_turn(("submit_contract", CONTRACT)),
+        tool_turn(("submit_tests", {"source": TESTS})),
+        tool_turn(("submit_implementation", {"source": IMPL})),
+        tool_turn(("submit_implementation", {"source": IMPL})),
+    ])
+    res = run_raise(run, model, mutant_limit=6, threshold=0.5)
+    assert res[0]["passed"] is True, res
+    told = json.dumps(model.calls[3]["messages"])
+    assert model.calls[3]["system"] == raising.IMPL_SYSTEM and "'O' matched" in told and "dispute it" in told
+    assert 7 in seeds  # the repair was checked on the same unseen inputs
+    log = json.loads((run / "raise" / "people" / "log.json").read_text(encoding="utf-8"))
+    assert [x["step"] for x in log] == ["contract", "tests", "implement", "burn", "implement", "burn"]
+
+
+def test_raise_only_given_twice_keeps_both(monkeypatch):
+    import argparse
+    from kodoku import cli
+    seen = {}
+    real = argparse.ArgumentParser.parse_args
+
+    def grab(self, *a, **k):
+        seen["ns"] = real(self, *a, **k)
+        raise SystemExit(0)
+
+    monkeypatch.setattr(argparse.ArgumentParser, "parse_args", grab)
+    with pytest.raises(SystemExit):
+        cli.main(["raise", "runs/x", "--only", "a", "--only", "b", "c"])
+    assert seen["ns"].only == ["a", "b", "c"]  # repeating --only once kept only the last
+
+
+def test_a_bulk_create_is_found_by_the_records_it_returns_not_by_a_batch_id():
+    from kodoku.conformance import id_places, lifecycle_problems, made_id
+    S = {"type": "string"}
+    rec = {"type": "array", "items": {"type": "object", "additionalProperties": False,
+                                      "properties": {"category_id": S, "title": S}}}
+    imp = {"name": "import_categories", "read_only": False, "needs_confirmation": False, "rules": [],
+           "input_schema": {"type": "object", "properties": {"names": {"type": "array", "items": S}}},
+           "output_schema": {"type": "object", "properties": {"id": S, "categories": rec}}}
+    lst = {"name": "list_categories", "read_only": True, "needs_confirmation": False, "rules": [],
+           "input_schema": {"type": "object", "properties": {}, "required": []},
+           "output_schema": {"type": "object", "properties": {"categories": rec}}}
+    assert [p[:2] for p in id_places(imp)] == [("categories", "category_id"), (None, "id")]
+    assert made_id({"id": "batch", "categories": [{"category_id": "c1", "title": "x"}]}, id_places(imp)) == "c1"
+    assert made_id({"id": "batch", "categories": []}, id_places(imp)) == "batch"
+    assert lifecycle_problems({"tools": [imp, lst]}) == []
+    bare = dict(imp, output_schema={"type": "object", "properties": {"count": {"type": "integer"}}})
+    assert "returns no id" in lifecycle_problems({"tools": [bare, lst]})[0]
+
+
+def test_a_test_whose_call_the_contract_refuses_is_broken_even_among_many_failures():
+    from kodoku.raising import _null_check
+    filler = "".join(f'''
+
+def test_hospital_r_001_filler_{i}():
+    assert new_organ().call("admit_patient", name="A", ward="B")["id"] == "never-{'x' * 300}"
+''' for i in range(40))
+    src = f'''from harness import new_organ
+
+
+def test_hospital_r_001_empty_ward():
+    new_organ().call("admit_patient", name="A", ward="")
+{filler}'''
+    errs = _null_check(dict(CONTRACT, rules=["HOSPITAL-R-001", "FINDER-R-001"]), src)
+    assert any(e.startswith("test_hospital_r_001_empty_ward is broken, not failing: kodoku.organ_runtime.Rejected: "
+                            "invalid arguments") for e in errs), errs
+
+
+def test_failed_kept_tests_become_the_writers_draft(tmp_path):
+    from kodoku.raising import _load_part, kept_work, brief_sha, make_contract
+    run = approved_run(tmp_path)
+    plan = json.loads((run / "judge" / "plan.json").read_text(encoding="utf-8"))
+    from kodoku.judge import load_run, targets_of
+    _, dossiers = load_run(run)
+    [(t, organs)] = targets_of(plan["organs"]).items()
+    brief = target_brief(plan, dossiers, t, organs)
+    d = run / "raise" / t
+    d.mkdir(parents=True)
+    (d / "brief.sha256").write_text(brief_sha(brief), encoding="utf-8")
+    (d / "contract.json").write_text(json.dumps(make_contract(brief, CONTRACT)), encoding="utf-8")
+    bad = "def test_nope():\n    pass\n"
+    (d / "test_organ.py").write_text(bad, encoding="utf-8")
+    kept = kept_work(d, brief)
+    assert "tests" not in kept and "contract" in kept and "impl" not in kept  # no impl.py was left
+    assert _load_part(d, "tests", brief) == bad
+
+
+def test_a_test_module_that_does_not_load_is_refused_with_its_error():
+    from kodoku.burn import null_impl, run_tests
+    from kodoku.raising import _null_check
+    src = '''from hypothesis import given, strategies as st
+from harness import new_organ
+
+
+@given(st.just(".")[:3])
+def test_hospital_r_001_x(v):
+    assert new_organ().call("admit_patient", name=v, ward="A")["id"]
+'''
+    c = dict(CONTRACT, rules=["HOSPITAL-R-001", "FINDER-R-001"])
+    r = run_tests(c, null_impl(c), src)
+    assert not r.ok and "could not be loaded" in r.detail and "not subscriptable" in r.detail
+    errs = _null_check(c, src)
+    assert errs and "not subscriptable" in errs[0]
+
+
+def test_a_strengthen_round_that_catches_no_more_is_sent_back(run_copy, monkeypatch):
+    shutil.rmtree(run_copy / "raise")
+    reports = iter([
+        {"passed": False, "tests_pass": True, "failing_tests": [], "failure_detail": "", "vacuous_rules": [],
+         "mutation_score": 0.4, "mutants_total": 5, "survivors": ["line 9: Eq -> NotEq"], "threshold": 0.5},
+        {"passed": True, "tests_pass": True, "failing_tests": [], "failure_detail": "", "vacuous_rules": [],
+         "mutation_score": 0.8, "mutants_total": 5, "survivors": [], "threshold": 0.5},
+    ])
+
+    class Rep:
+        def __init__(self, d):
+            self.d, self.passed, self.mutation_score = d, d["passed"], d["mutation_score"]
+
+        def as_dict(self):
+            return self.d
+
+    monkeypatch.setattr(raising, "burn", lambda *a, **k: Rep(next(reports)))
+    scores = iter([(0.2, ["line 9: Eq -> NotEq"], 5), (0.4, ["line 9: Eq -> NotEq"], 5), (0.4, [], 5), (0.6, [], 5)])
+    monkeypatch.setattr(raising, "mutation_run", lambda *a, **k: next(scores))
+    model = ScriptedModel([
+        tool_turn(("submit_contract", CONTRACT)),
+        tool_turn(("submit_tests", {"source": TESTS})),
+        tool_turn(("submit_implementation", {"source": IMPL})),
+        tool_turn(("submit_tests", {"source": TESTS})),
+        tool_turn(("submit_tests", {"source": TESTS})),
+        tool_turn(("submit_tests", {"source": TESTS})),
+    ])
+    res = run_raise(run_copy, model)
+    assert res[0]["passed"], res
+    said = json.dumps(model.calls[-1]["messages"])  # the last call holds the whole session
+    assert said.count("no more than the last tests did (0.40)") == 2  # 0.20 and 0.40 refused, then let through
+    assert next(scores) == (0.6, [], 5)  # the third try was accepted after two refusals, never run a fourth time
+
+
+def test_a_caller_chosen_id_given_twice_must_not_make_two_records():
+    from kodoku.burn import contract_check
+    S = {"type": "string", "minLength": 1, "maxLength": 8}
+    c = {"organ": "maps", "rules": [], "links": [], "baseline": [], "tools": [
+        {"name": "create_layer", "description": "d", "read_only": False, "needs_confirmation": False, "rules": [],
+         "input_schema": {"type": "object", "properties": {"layer_id": S, "title": S}, "required": ["layer_id", "title"],
+                          "additionalProperties": False},
+         "output_schema": {"type": "object", "properties": {"layer_id": S}, "required": ["layer_id"]}},
+        {"name": "list_layers", "description": "d", "read_only": True, "needs_confirmation": False, "rules": [],
+         "input_schema": {"type": "object", "properties": {}, "additionalProperties": False},
+         "output_schema": {"type": "object", "properties": {"layers": {"type": "array", "items": {
+             "type": "object", "properties": {"layer_id": S, "title": S, "id": {"type": "string"}}}}}}}]}
+
+    dup = ('def create_layer(store, *, layer_id, title):\n    store.put("layer", {"layer_id": layer_id, "title": title})\n'
+           '    return {"layer_id": layer_id}\n'
+           'def list_layers(store):\n    return {"layers": store.all("layer")}\n')
+    ok = dup.replace('store.put("layer", {', 'store.put("layer", {"id": layer_id, ')
+    assert "called twice with the same layer_id" in " ".join(contract_check(c, dup))
+    assert contract_check(c, ok) == []  # the second call replaces the first
+
+
+def test_tests_that_reach_into_the_store_are_refused():
+    from kodoku.burn import check_tests
+    src = TESTS + '''
+
+def test_finder_r_001_seeded():
+    organ = new_organ()
+    organ.store.put("person", {"name": "A"})
+'''
+    assert any("may read organ.store but not change it (.put)" in p for p in check_tests(src, ["HOSPITAL-R-001", "FINDER-R-001"]))
+
+
+def test_an_implementer_that_stops_saying_the_tests_are_wrong_disputes_them(tmp_path):
+    from kodoku.llm import text_turn
+    run = approved_run(tmp_path)
+    said = "These two tests cannot pass: FINDER-R-001 only says a matching report merges, nothing more than that."
+    model = ScriptedModel([
+        tool_turn(("submit_contract", CONTRACT)),
+        tool_turn(("submit_tests", {"source": TESTS})),
+        tool_turn(("submit_implementation", {"source": BUGGY_IMPL})),  # refused: two tests fail
+        text_turn(said),                                                # it stops instead of disputing
+        tool_turn(("submit_tests", {"source": TESTS})),                 # the writer reads the rule, keeps its tests
+        tool_turn(("submit_implementation", {"source": IMPL})),
+    ])
+    res = run_raise(run, model, mutant_limit=6, threshold=0.5, budget=Budget(max_nudges=0))
+    assert res[0]["passed"] is True, res
+    back = json.dumps(model.calls[4]["messages"])
+    assert model.calls[4]["system"].startswith("You write the spec tests") and "only says a matching report" in back
+    log = json.loads((run / "raise" / "people" / "log.json").read_text(encoding="utf-8"))
+    assert [x["step"] for x in log][:5] == ["contract", "tests", "implement", "tests", "implement"]
+    assert log[2]["outcome"] == "no-tool-use" and len(log[2]["disputed"]) == 2
+
+
+def test_strengthening_goes_on_while_the_score_still_rises(run_copy, monkeypatch):
+    shutil.rmtree(run_copy / "raise")
+    base = {"tests_pass": True, "failing_tests": [], "failure_detail": "", "vacuous_rules": [], "mutants_total": 40,
+            "survivors": ["line 9: Eq -> NotEq"], "threshold": 0.5}
+    scores = iter([0.30, 0.38, 0.47, 0.49, 0.9])
+
+    class Rep:
+        def __init__(self, s):
+            self.mutation_score, self.passed = s, s >= 0.5
+            self.d = {**base, "mutation_score": s, "passed": self.passed}
+
+        def as_dict(self):
+            return self.d
+
+    monkeypatch.setattr(raising, "burn", lambda *a, **k: Rep(next(scores)))
+    monkeypatch.setattr(raising, "mutation_run", lambda *a, **k: (1.0, [], 40))
+    model = ScriptedModel([tool_turn(("submit_contract", CONTRACT)), tool_turn(("submit_tests", {"source": TESTS})),
+                           tool_turn(("submit_implementation", {"source": IMPL}))]
+                          + [tool_turn(("submit_tests", {"source": TESTS}))] * 3)
+    res = run_raise(run_copy, model)
+    log = json.loads((run_copy / "raise" / "people" / "log.json").read_text(encoding="utf-8"))
+    # two usual rounds, a third because 0.38 -> 0.47 still rose, none after 0.47 -> 0.49
+    assert [x["mutation_score"] for x in log if x["step"] == "burn"] == [0.30, 0.38, 0.47, 0.49]
+    assert res[0]["passed"] is False and len(model.calls) == 6
+
+
+def test_a_test_the_schema_refuses_goes_back_to_its_writer_by_itself(tmp_path, monkeypatch):
+    # On a real raise the refused input (a 101-character email) came up only with the real code, so the writer's
+    # check on the empty code missed it; that miss is reproduced here.
+    real = raising._null_check
+    monkeypatch.setattr(raising, "_null_check", lambda c, src: [] if "long_ward" in src else real(c, src))
+    run = approved_run(tmp_path)
+    long_ward = TESTS + '''
+
+@given(st.just("W" * 41))
+def test_hospital_r_001_long_ward_is_admitted(ward):
+    assert new_organ().call("admit_patient", name="Ana", ward=ward)["id"]
+'''
+    model = ScriptedModel([
+        tool_turn(("submit_contract", CONTRACT)),
+        tool_turn(("submit_tests", {"source": long_ward})),     # passes its checks: it fails on the empty code too
+        tool_turn(("submit_implementation", {"source": IMPL})),  # accepted: the broken test is disputed by itself
+        tool_turn(("submit_tests", {"source": TESTS})),          # the writer drops it
+    ])
+    res = run_raise(run, model, mutant_limit=6, threshold=0.5)
+    assert res[0]["passed"] is True, res
+    told = json.dumps(model.calls[3]["messages"])
+    assert "breaks before it reaches any code" in told and "test_hospital_r_001_long_ward_is_admitted" in told

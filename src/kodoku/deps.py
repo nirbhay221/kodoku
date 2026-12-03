@@ -48,7 +48,7 @@ def find_scanner(explicit: str | None = None) -> str | None:
 
 def scanner_version(scanner: str) -> str | None:
     try:
-        out = subprocess.run([scanner, "--version"], capture_output=True, text=True, timeout=30).stdout
+        out = subprocess.run([scanner, "--version"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30).stdout
     except (OSError, subprocess.TimeoutExpired):
         return None
     for line in out.splitlines():

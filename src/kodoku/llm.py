@@ -339,6 +339,9 @@ class _SessionStream(_Stream):
             self.kinds[kind] = self.kinds.get(kind, 0) + 1
         except (ValueError, AttributeError):
             e = None
+            kind = ""
+        if kind == "tool_call":  # any call, Kiro's own loading of a Kodoku tool too: the tools did reach the model
+            self.since_call, self.called = 0, True
         # before its first call a session should say little: a long text means the tools did not reach the model
         self.too_long = self.since_call > (KIRO_REPLY_CHARS if self.called else KIRO_FIRST_CHARS)
         if isinstance(m := _find(e, "meteringUsage") or _find(e, "credits"), (dict, list, int, float)):
@@ -616,23 +619,68 @@ def turn_cost(model: str, usage: dict) -> float:
 
 
 _KIRO_USED = re.compile(r"current_usage_with_precision: Some\(([0-9.]+)\)")
+_KIRO_PLAIN = re.compile(r"\bcurrent_usage: ([0-9.]+)")
+_KIRO_BONUS = re.compile(r"Bonus \{[^{}]*\}")
+
+
+# What /usage prints (kiro-cli 3.8.1), one entry a line:
+#   kiroween2-6: 542.52/4000 credits used, expires in 29 days
+#   Credits (36.91 of 50 covered in plan), 73.8%
+_USAGE_BONUS = re.compile(r"^\S[^:]*: ([0-9.]+)/[0-9.]+ credits used\b")
+_USAGE_PLAN = re.compile(r"^Credits \(([0-9.]+) of [0-9.]+ covered in plan\)")
+_USAGE_OTHER = re.compile(r"^(Estimated Usage\b|Bonus credits$|Manage your plan\b)")
+_NO_USAGE: set[str] = set()  # CLIs whose /usage could not be read: never asked again, it might reach the model
+
+
+def _usage_report(text: str) -> float | None:
+    """The sum of every entry of a /usage report. None if any line is one this reader does not know: a line about
+    credits it cannot read (an overage, a new kind of credit) must never be taken as zero."""
+    lines = [ln.strip() for ln in re.sub(r"\x1b\[[0-9;]*m", "", text).splitlines() if ln.strip()]
+    used, plan = [], False
+    for ln in lines:
+        if m := _USAGE_BONUS.match(ln) or _USAGE_PLAN.match(ln):
+            used.append(float(m.group(1)))
+            plan = plan or ln.startswith("Credits (")
+        elif not _USAGE_OTHER.match(ln):
+            return None
+    return sum(used) if plan else None
 
 
 def kiro_credits_used(cli: str | None, runner: Callable | None = None) -> float | None:
-    """Credits used this month, as the Kiro CLI reports them to itself (its verbose log of GetUsageLimits; Kiro has
-    no plain usage command). Every usage entry is added, so bonus credits count too. None if it cannot be read."""
+    """Credits used this month, bonus credits included. Read from the CLI's /usage report (no model call, no
+    credits), and if that cannot be read, from its own verbose log of GetUsageLimits. None if neither can be read."""
     if not cli:
         return None
     if runner is None:
         from .proc import run_limited as runner
+    if cli not in _NO_USAGE:
+        import tempfile
+        try:
+            with tempfile.TemporaryDirectory(prefix="kodoku-usage-") as empty:  # no workspace, no steering files
+                p = runner([cli, "chat", "--no-interactive", "/usage"], timeout=90, env=kiro_env(), cwd=empty)
+            got = _usage_report("".join(x.decode("utf-8", "replace") if isinstance(x, bytes) else (x or "")
+                                        for x in (p.stdout,)))
+        except Exception:  # noqa: BLE001
+            got = None
+        if got is not None:
+            return got
+        _NO_USAGE.add(cli)
     try:
         p = runner([cli, "whoami", "-vvvv"], timeout=60, env=kiro_env())
     except Exception:  # noqa: BLE001 - unreadable means unknown, never zero
         return None
     text = "".join(x.decode("utf-8", "replace") if isinstance(x, bytes) else (x or "") for x in (p.stdout, p.stderr))
     line = next((ln for ln in text.splitlines() if "usage_breakdown_list" in ln), "")
-    found = _KIRO_USED.findall(line)
-    return sum(float(x) for x in found) if found else None
+    # A bonus (such as a hackathon's credits) reports its use as a plain `current_usage: 12.5`, not with precision
+    # as the plan does. Missing it would leave the cap blind to every bonus credit spent.
+    bonus = []
+    for b in _KIRO_BONUS.findall(line):
+        m = _KIRO_USED.search(b) or _KIRO_PLAIN.search(b)
+        if m is None:
+            return None  # a bonus whose use cannot be read: unknown, never zero
+        bonus.append(float(m.group(1)))
+    found = _KIRO_USED.findall(_KIRO_BONUS.sub("", line))
+    return sum(float(x) for x in found) + sum(bonus) if found else None
 
 
 class KiroCap:
@@ -724,6 +772,8 @@ class KiroCap:
                 return
             cost = None if self.seen is None else max(0.0, now - self.seen)
             self.seen = now
+            if self.start is None:  # unreadable when the run began: count from the first reading there is
+                self.start = now
             alone = alone and self._running == 0
         from . import obs
         obs.log("kiro session" if session else "kiro reply", credits=None if cost is None else round(cost, 3), used=round(now - (self.start or 0), 2),

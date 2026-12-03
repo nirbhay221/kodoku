@@ -170,7 +170,7 @@ def record(network: str, base: str, cases: list[dict], timeout: int = 60) -> lis
     job = json.dumps({"base": base, "cases": cases, "timeout": timeout})
     p = subprocess.run(["docker", "run", "--rm", "-i", "--network", network, "--read-only", "--cap-drop", "ALL",
                         "--security-opt", "no-new-privileges", "--user", "65534:65534", CLIENT_IMAGE,
-                        "python", "-I", "-c", CLIENT], input=job, capture_output=True, text=True,
+                        "python", "-I", "-c", CLIENT], input=job, capture_output=True, text=True, encoding="utf-8", errors="replace",
                        timeout=timeout * max(len(cases), 1) + 120)
     if p.returncode != 0:
         raise RuntimeError(f"recorder failed: {p.stderr[-500:]}")

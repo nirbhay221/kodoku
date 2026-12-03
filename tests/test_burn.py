@@ -157,3 +157,12 @@ def test_t_r_001_a(text):
     monkeypatch.setattr(B, "run_tests", flaky)
     rep = B.burn(CONTRACT, IMPL_OK, tests, ["T-R-001"], mutant_limit=4, timeout=60)
     assert rep.mutants_total == 0 and rep.mutation_score is None and not rep.passed
+
+
+def test_a_survivor_is_described_by_its_function_and_its_line():
+    from kodoku.burn import describe_survivor
+    src = "X = 1\n\nclass A:\n    def go(self, v):\n        if v is not None:\n            return v\n\ndef save(store, r):\n    store.put('r', r)\n"
+    assert describe_survivor(src, "line 5: IsNot -> Is") == "in A.go: `if v is not None:` with IsNot -> Is still passed every test"
+    assert describe_survivor(src, "line 9: call removed") == "in save: `store.put('r', r)` with call removed still passed every test"
+    assert describe_survivor(src, "line 1: 1 -> 2") == "in module level: `X = 1` with 1 -> 2 still passed every test"
+    assert describe_survivor(src, "odd label") == "odd label" and "`?`" in describe_survivor(src, "line 99: x -> y")

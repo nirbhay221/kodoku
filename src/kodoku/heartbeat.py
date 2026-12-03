@@ -22,7 +22,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .burn import run_tests
+from .burn import contract_check, run_tests
 from .raising import verify_lock
 
 # Looked up with `gh api repos/<repo>/releases/latest` on 2026-11-21. Renovate keeps them current.
@@ -33,9 +33,12 @@ PINS = {
 }
 
 
-def check_target(folder: Path) -> dict:
+def check_target(folder: Path, approved: str | None = None) -> dict:
     import mcp_types
+    from .fuse import PLAN_MISMATCH, plan_matches
     ok, why = verify_lock(folder)
+    if ok is not None and not plan_matches(ok, approved):  # the same rule the gateway serves by
+        ok, why = None, PLAN_MISMATCH
     if ok is None:
         return {"target": folder.name, "ok": False, "problems": [why]}
     problems = []
@@ -48,6 +51,10 @@ def check_target(folder: Path) -> dict:
         bad = sorted(n for n, passed in r.tests.items() if not passed)
         if bad:
             problems.append(f"spec tests fail today: {', '.join(bad)}")
+    # Kodoku's own checks grow stricter; a part raised before must still keep its contract by today's checks
+    broken = contract_check(ok["contract"], impl)
+    if broken:
+        problems.append(f"breaks its contract by today's checks: {'; '.join(broken)[:600]}")
     now = getattr(mcp_types, "LATEST_PROTOCOL_VERSION", "unknown")
     if ok["lock"].get("mcp_protocol") != now:
         problems.append(f"raised under MCP {ok['lock'].get('mcp_protocol')}, the SDK now speaks {now}: re-run Burn "
@@ -59,14 +66,15 @@ def scan_environment(scanner: str | None) -> dict:
     if not scanner:
         return {"ok": False, "outcome": "not-run", "detail": "OSV-Scanner not found", "vulnerabilities": []}
     frozen = subprocess.run([sys.executable, "-m", "pip", "freeze", "--exclude-editable"], capture_output=True,
-                            text=True, timeout=120)
+                            text=True, encoding="utf-8", errors="replace", timeout=120)
     if frozen.returncode != 0:
         return {"ok": False, "outcome": "error", "detail": frozen.stderr[-500:], "vulnerabilities": []}
     with tempfile.TemporaryDirectory(prefix="kodoku-beat-") as tmp:
         req = Path(tmp) / "requirements.txt"
         req.write_text("\n".join(l for l in frozen.stdout.splitlines() if "==" in l) + "\n", encoding="utf-8")
-        p = subprocess.run([scanner, "scan", "source", "--format", "json", "-L", str(req)], capture_output=True,
-                           text=True, timeout=600, stdin=subprocess.DEVNULL)
+        # the frozen list already pins every package; resolving it again fails on platform-only ones (pywin32)
+        p = subprocess.run([scanner, "scan", "source", "--format", "json", "--no-resolve", "-L", str(req)],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600, stdin=subprocess.DEVNULL)
     # OSV-Scanner exits 0 when clean and 1 when it found vulnerabilities; anything else is an error.
     if p.returncode not in (0, 1):
         return {"ok": False, "outcome": "error", "detail": (p.stderr or p.stdout)[-500:], "vulnerabilities": []}
@@ -100,7 +108,9 @@ def beat(run_dir: str | Path, scanner: str | None, scan: bool = True) -> dict:
     raise_dir = run_dir / "raise"
     if not raise_dir.is_dir():
         raise FileNotFoundError(f"nothing raised in {run_dir}")
-    targets = [check_target(f) for f in sorted(p for p in raise_dir.iterdir() if p.is_dir())]
+    from .fuse import approved_plan_sha
+    approved = approved_plan_sha(run_dir)
+    targets = [check_target(f, approved) for f in sorted(p for p in raise_dir.iterdir() if p.is_dir())]
     env = (scan_environment(scanner) if scan else
            {"ok": True, "outcome": "skipped", "detail": "", "vulnerabilities": []})
     from .audit import verify_chain

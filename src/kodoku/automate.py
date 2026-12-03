@@ -1,8 +1,9 @@
-"""Automate: background AI work on the raised app, with a person deciding every change.
+"""Automate: background AI work on the raised app, with a person deciding every change to someone's data.
 
 For each capability the approved plan marks `ai` or `ai-assisted with human confirmation`, an agent reads the
 app through its read-only tools and proposes changes. It cannot make any. Each proposal names one tool that
-changes records, its exact arguments, why, and the reads it rests on. A person approves or rejects it later.
+changes records, its exact arguments, why, and the reads it rests on. A person approves or rejects it later,
+unless no one's data is involved (runs_by_policy): then it runs at once through the same checks, approved by policy.
 
 The design follows the usual rules for approval queues:
 - the AI only proposes; a separate step executes, at most once (a claim in one SQLite transaction);
@@ -55,6 +56,16 @@ def _iso(t: datetime) -> str:
 
 
 # --- jobs -------------------------------------------------------------------------------------
+
+POLICY = "policy"  # who approved a change no person needed to decide
+
+
+def runs_by_policy(job: dict, tool: dict) -> bool:
+    """A proposal runs without a person only when the plan's capability is plain `ai` (not one a person confirms),
+    the plan says it touches no personal records, and the tool takes none of a person's own data (fuse)."""
+    from .fuse import asks_a_person
+    return job["mode"] == "ai" and not job["touches_personal_records"] and not asks_a_person(tool)
+
 
 def jobs(plan: dict, served: set[str]) -> list[dict]:
     """One job per AI capability of the approved plan whose targets are all served."""
@@ -305,6 +316,11 @@ def run_job(gw: Gateway, queue: Queue, model: Model, job: dict, ttl: timedelta =
         p = queue.add(job["capability"], name, a["arguments"], a["why"], evidence, ttl)
         proposed.append(p["id"])
         obs.log("proposal added", proposal=p["id"], capability=job["capability"], tool=name)
+        if runs_by_policy(job, tool):
+            # No one's data and no person's judgment: it runs now, through the same checks a person's yes goes
+            # through (unchanged since proposed, its reads still answer the same, at most once, audited).
+            res = approve(gw, queue, p["id"], POLICY)
+            return f"{p['id']} ran by policy: {res['status']}: {res['detail']}"
         return f"queued as {p['id']} for a person to approve or reject"
 
     tools = [

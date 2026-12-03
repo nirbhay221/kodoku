@@ -6,15 +6,19 @@
 - The model is not handed every tool at once. The gateway serves three meta-tools: find_tools (keyword
   search over names, descriptions and rule IDs), describe_tool (full schemas) and call_tool. This is the
   on-demand loading pattern; it keeps look-alike tools out of the context until they are needed.
-- A tool marked `needs_confirmation` is confirmed by a person through MCP elicitation before it runs.
-  A client that cannot ask gets an error, and nothing changes (fail closed).
+- A tool marked `needs_confirmation` is confirmed by a person through MCP elicitation before it runs. Raise
+  marks every tool that changes personal records or does an "ai-assisted with human confirmation" capability
+  (raising.check_contract), so those are the changes a person decides. Other changes ran through a plan that was
+  approved; they are audited and not asked about. A client that cannot ask gets an error, and nothing changes
+  (fail closed).
 - Every call is written to an audit log as JSON lines: who, tool, argument keys (not values), outcome.
   Lines are hash-chained (audit.py). If the chain is already broken when the gateway starts, tools that
   change records are refused until a person looks at it: no unaudited change. Read-only tools still work.
 - Links (links.py) let the revived targets work together: pass_link hands every record one target gives
   to the target the plan links it to. Only links that passed their check, with both ends unchanged since,
-  are served. A link that touches personal records is confirmed by a person once per pass, and every
-  record handed on is audited under the link's name.
+  are served. A link that hands on personal records (or whose receiving tool changes them) is confirmed by a
+  person once per pass, seeing every record; any other link was decided by the approved plan and runs by itself.
+  Every record handed on is audited under the link's name.
 """
 
 from __future__ import annotations
@@ -29,7 +33,7 @@ from typing import Any
 from . import audit as audit_log
 from . import obs
 from .isolation import OrganError, make_worker
-from .links import MAX_PASS, servable
+from .links import MAX_PASS, link_needs_confirmation, servable
 from .organ_runtime import CONFIRM_SCHEMA, Organ, Rejected, Store
 from .raising import verify_lock
 
@@ -49,11 +53,72 @@ def record_keys(records: list[dict]) -> list[str]:
     return keys
 
 
+# Field names that hold a person's own data, matched the way data catalogs tag columns by name (OpenMetadata's
+# column-name rules; Presidio's structured mapping). A second check, independent of the plan's flags: a change
+# through a tool that takes any of them is asked about even if the plan or the contract said it needs no person.
+PERSONAL_FIELD = re.compile(
+    r"^names?$|(^|_)(first_?names?|last_?names?|full_?names?|given_?names?|family_?names?|surnames?|maiden|nick_?names?"
+    r"|alternate_?names?|phones?|mobiles?|msisdn|tel|telephone|e_?mails?|address(es)?|street|birth|dob"
+    r"|birth_?date|date_?of_?birth|ages?|sex|gender|passport|national_?id|id_?number|ssn|nin|photos?|faces?|persons?"
+    r"|people|patients?|contacts?|next_?of_?kin|relatives?|guardian|reporter|sender|from_?number|author|home"
+    r"|race|ethnicity|religion|blood|eye_?colou?r|hair_?colou?r|skin_?colou?r|height|weight|injur\w*|medical|health"
+    r"|diagnos\w*|disabilit\w*|last_?seen|clothing|last_?known_?location|username|password|message_?(from|to)|physical|profiles?"
+    r"|p_?uuid|written_?by"
+    r"|found_?person)($|_)", re.I)
+
+
+def _names(schema, depth: int = 0) -> set[str]:
+    """Every property name in a JSON schema, nested objects and arrays included."""
+    if not isinstance(schema, dict) or depth > 6:
+        return set()
+    out: set[str] = set()
+    for k, v in (schema.get("properties") or {}).items():
+        out.add(k)
+        out |= _names(v, depth + 1)
+    for key in ("items", "additionalProperties"):
+        out |= _names(schema.get(key), depth + 1)
+    for key in ("anyOf", "oneOf", "allOf"):
+        for v in schema.get(key) or []:
+            out |= _names(v, depth + 1)
+    return out
+
+
+def personal_fields(tool: dict) -> list[str]:
+    """Input fields of a tool that hold a person's own data, by name."""
+    snake = lambda n: re.sub(r"(?<=[a-z0-9])([A-Z])", r"_\1", n).lower()  # noqa: E731 - camelCase too
+    return sorted(n for n in _names(tool.get("input_schema")) if PERSONAL_FIELD.search(snake(n)))
+
+
+def asks_a_person(tool: dict) -> bool:
+    """A change a person decides: marked so by Raise, or taking a person's own data whatever the marks say."""
+    return not tool["read_only"] and (bool(tool["needs_confirmation"]) or bool(personal_fields(tool)))
+
+
 def confirm_state(what: str, payload) -> str:
     """The request_state of a confirmation: what is asked about, plus a hash of exactly what the person saw.
     A yes comes back with this state; if the arguments or records differ by then, the person is asked again."""
     body = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
     return f"{what}:{hashlib.sha256(body.encode('utf-8')).hexdigest()[:32]}"
+
+
+PLAN_MISMATCH = "raised for another plan than the one a person approved; raise it again"
+
+
+def approved_plan_sha(run_dir: str | Path) -> str | None:
+    """The hash of this run's approved plan. "" when there is a plan but no valid approval (nothing matches
+    it, so nothing is served); None when the folder has no plan at all (the hand-written reference organ)."""
+    plan = Path(run_dir) / "judge" / "plan.json"
+    if not plan.is_file():
+        return None
+    from .judge import plan_sha256, require_approved
+    try:
+        return plan_sha256(require_approved(plan))
+    except Exception:  # noqa: BLE001 - unreadable, unapproved or changed: fail closed
+        return ""
+
+
+def plan_matches(ok: dict, approved: str | None) -> bool:
+    return approved is None or ok["lock"].get("plan_sha256") == approved
 
 
 class Gateway:
@@ -71,11 +136,11 @@ class Gateway:
                 self.audit_problem = f"audit log broken at line {chk['first_bad_line']}: {chk['reason']}"
         if not self.raise_dir.is_dir():
             raise FileNotFoundError(f"no raised organs in {self.raise_dir}")
-        approved = self._approved_plan()
+        approved = approved_plan_sha(self.raise_dir.parent)
         for folder in sorted(p for p in self.raise_dir.iterdir() if p.is_dir()):
             ok, why = verify_lock(folder)
-            if ok is not None and approved is not None and ok["lock"].get("plan_sha256") != approved:
-                ok, why = None, "raised for another plan than the one a person approved; raise it again"
+            if ok is not None and not plan_matches(ok, approved):
+                ok, why = None, PLAN_MISMATCH
             if ok is None:
                 self.refused[folder.name] = why
                 continue
@@ -92,17 +157,6 @@ class Gateway:
                 else:
                     self.links[lid] = ln
 
-    def _approved_plan(self) -> str | None:
-        """The hash of this run's approved plan. "" when there is a plan but no valid approval (nothing matches
-        it, so nothing is served); None when the folder has no plan at all (the hand-written reference organ)."""
-        plan = self.raise_dir.parent / "judge" / "plan.json"
-        if not plan.is_file():
-            return None
-        from .judge import plan_sha256, require_approved
-        try:
-            return plan_sha256(require_approved(plan))
-        except Exception:  # noqa: BLE001 - unreadable, unapproved or changed: fail closed
-            return ""
 
     # --- catalogue ---------------------------------------------------------------------------
 
@@ -156,8 +210,8 @@ META_TOOLS = [
     ("describe_tool", "Full input and output schema of one tool found with find_tools.",
      {"type": "object", "properties": {"name": {"type": "string", "minLength": 3, "maxLength": 120}},
       "required": ["name"], "additionalProperties": False}, True),
-    ("call_tool", "Run one tool by name with arguments that match its input schema. Tools that change records "
-     "ask a person to confirm first.",
+    ("call_tool", "Run one tool by name with arguments that match its input schema. Tools that change personal "
+     "records ask a person to confirm first.",
      {"type": "object", "properties": {"name": {"type": "string", "minLength": 3, "maxLength": 120},
                                        "arguments": {"type": "object"}},
       "required": ["name", "arguments"], "additionalProperties": False}, False),
@@ -176,7 +230,9 @@ def link_view(ln: dict) -> dict:
     return {k: ln[k] for k in ("id", "plain", "from", "to", "carries", "mode", "touches_personal_records")}
 
 
-def serve_gateway(gw: Gateway, name: str = "kodoku-app"):
+def serve_gateway(gw: Gateway, name: str = "kodoku-app", ask_every_change: bool = False):
+    """`ask_every_change` is for a session a model drives on a person's behalf (live.ask): every change is asked
+    about, not only the ones a person must decide, and links are not passed from it."""
     import mcp_types as t
     from mcp.server.lowlevel import Server
 
@@ -235,7 +291,7 @@ def serve_gateway(gw: Gateway, name: str = "kodoku-app"):
         inner = args["arguments"]
         if gw.audit_problem and not tool["read_only"]:
             return text(f"refused: {gw.audit_problem}; changes stay off until a person checks it", True)
-        if not tool["read_only"]:  # every change is confirmed, whatever the contract says
+        if not tool["read_only"] and (asks_a_person(tool) or ask_every_change):
             state = confirm_state(args["name"], inner)
             shown = obs.plain(json.dumps(inner, ensure_ascii=False))
             if len(shown) > CONFIRM_CHARS:
@@ -272,6 +328,8 @@ def serve_gateway(gw: Gateway, name: str = "kodoku-app"):
             why = gw.links_refused.get(lid)
             return text(f"link {lid} is not served" + (f": {why}" if why else "; use list_links"), True)
         name = lid
+        if ask_every_change:
+            return text("links are passed by the app itself, not from a question; nothing was handed on", True)
         if gw.audit_problem:
             return text(f"refused: {gw.audit_problem}; changes stay off until a person checks it", True)
         src, dst = gw.organs[ln["from"]], gw.organs[ln["to"]]
@@ -288,28 +346,35 @@ def serve_gateway(gw: Gateway, name: str = "kodoku-app"):
         # missing-person report later). The link check makes sure taking a record again creates nothing again.
         ledger = gw.store.handed(lid)
         todo = sorted(zip(record_keys(records), records), key=lambda x: ledger.get(x[0], 0))
-        pairs, shown = [], ""
-        for key, r in todo[:MAX_PASS]:
-            line = "\n- " + obs.plain(json.dumps(r, ensure_ascii=False, sort_keys=True))
-            if len(line) > CONFIRM_CHARS and not pairs:
-                return text(f"refused: one record is {len(line)} characters, too long to show a person in full", True)
-            if len(shown) + len(line) > CONFIRM_CHARS:
-                break  # the rest goes in the next pass, shown in full then
-            pairs.append((key, r))
-            shown += line
-        batch = [r for _, r in pairs]
-        # every change is confirmed by a person, and they see every record
-        state = confirm_state(lid, batch)
-        if params.input_responses is None or params.request_state != state:
-            req = t.ElicitRequest(params=t.ElicitRequestFormParams(
-                message=(f"{lid} will hand {len(batch)} {ln['carries']} records from {ln['from']} to {ln['to']}"
-                         f" ({obs.plain(ln['plain'])}):{shown}\nGo ahead?"),
-                requested_schema=CONFIRM_SCHEMA))
-            return t.InputRequiredResult(input_requests={"ok": req}, request_state=state)
-        ans = params.input_responses.get("ok")
-        if not (isinstance(ans, t.ElicitResult) and ans.action == "accept" and (ans.content or {}).get("ok") is True):
-            gw.audit(name, {}, "declined")
-            return text("not confirmed; nothing was handed on", True)
+        # A link that hands on personal records, or whose receiving tool changes them, is a change a person
+        # decides: they see every record. Any other link was decided by the approved plan and runs by itself.
+        ask = link_needs_confirmation(ln) or asks_a_person(dst.tools[ln["to_tool"]])
+        if not ask:
+            pairs = todo[:MAX_PASS]
+        else:
+            pairs, shown = [], ""
+            for key, r in todo[:MAX_PASS]:
+                line = "\n- " + obs.plain(json.dumps(r, ensure_ascii=False, sort_keys=True))
+                if len(line) > CONFIRM_CHARS and not pairs:
+                    return text(f"refused: one record is {len(line)} characters, too long to show a person in full",
+                                True)
+                if len(shown) + len(line) > CONFIRM_CHARS:
+                    break  # the rest goes in the next pass, shown in full then
+                pairs.append((key, r))
+                shown += line
+            batch = [r for _, r in pairs]
+            state = confirm_state(lid, batch)
+            if params.input_responses is None or params.request_state != state:
+                req = t.ElicitRequest(params=t.ElicitRequestFormParams(
+                    message=(f"{lid} will hand {len(batch)} {ln['carries']} records from {ln['from']} to {ln['to']}"
+                             f" ({obs.plain(ln['plain'])}):{shown}\nGo ahead?"),
+                    requested_schema=CONFIRM_SCHEMA))
+                return t.InputRequiredResult(input_requests={"ok": req}, request_state=state)
+            ans = params.input_responses.get("ok")
+            if not (isinstance(ans, t.ElicitResult) and ans.action == "accept"
+                    and (ans.content or {}).get("ok") is True):
+                gw.audit(name, {}, "declined")
+                return text("not confirmed; nothing was handed on", True)
         taken, refused = 0, []
         for i, (key, r) in enumerate(pairs):
             try:

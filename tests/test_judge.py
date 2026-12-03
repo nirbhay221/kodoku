@@ -85,7 +85,9 @@ def good_plan():
             {"target": "people", "baseline_rule": "BL-01", "status": "gap", "note": "no OAuth", "fix": "add OIDC"},
             {"target": "people", "baseline_rule": "BL-02", "status": "gap", "note": "plaintext", "fix": "encrypt"}],
         "decision_records": [{"id": "DR-001", "decision": "fuse finder and hospital", "reason": "same people",
-                              "evidence": ["FINDER-R-001", "HOSPITAL-R-001"]}],
+                              "evidence": ["FINDER-R-001", "HOSPITAL-R-001"]},
+                             {"id": "DR-002", "decision": "do not carry the one-year expiry", "reason": "the new "
+                              "registry sets expiry per record", "evidence": ["FINDER-R-002"]}],
         "responses": [],
     }
 
@@ -150,6 +152,7 @@ def mutate(fn):
     (lambda p: p["baseline_checks"][0].update(baseline_rule="BL-77"), "unknown item BL-77"),
     (lambda p: p["decision_records"][0].update(evidence=["MADE-UP-1"]), "not an ID in any dossier"),
     (lambda p: p["decision_records"].append(dict(p["decision_records"][0])), "IDs repeat"),
+    (lambda p: p["decision_records"].pop(1), "in no decision record, so nothing says why they are lost"),
 ])
 def test_check_plan_catches(baseline, change, expected):
     errs = check_plan(mutate(change), DOSSIERS, baseline, [])
@@ -569,7 +572,9 @@ def test_the_critic_reads_mappings_through_view_plan_and_checks_a_persons_revisi
     script = judge_script()
     run_judge(run_dir, script, tmp_path / "security.md")
     critic_prompt = script.calls[3]["messages"][0]["content"]
-    assert '"mappings"' not in critic_prompt and "view_plan shows them" in critic_prompt
+    first = json.dumps(good_plan()["shared_model"]["mappings"][0], ensure_ascii=False, separators=(",", ":"))
+    assert first not in critic_prompt and '"mappings":3' in critic_prompt  # counted, not shown
+    assert "view_plan shows any of them in full" in critic_prompt
     assert "view_plan" in [t["name"] for t in script.calls[3]["tools"]]
     real = good_plan()
     real["capabilities"][0]["mode_reason"] += " Merges follow the stricter of the two rules."
@@ -614,3 +619,84 @@ def test_a_failed_revision_keeps_the_plan_waiting_and_the_next_one_continues_fro
     assert s["waiting_for_human"] and not s["prompt"]["last_error"]
     plan = json.loads((run_dir / "judge" / "plan.json").read_text(encoding="utf-8"))
     assert plan["capabilities"][0]["mode_reason"] == cap["mode_reason"]
+
+
+def test_the_approval_page_puts_each_lost_rule_with_its_reason_first(run_dir, tmp_path):
+    (tmp_path / "security.md").write_text(BASELINE_MD, encoding="utf-8")
+    run_judge(run_dir, judge_script(), tmp_path / "security.md")
+    md = (run_dir / "judge" / "plan.md").read_text(encoding="utf-8")
+    lost = md.index("## Lost rules (1)")
+    assert md.index("## Before you approve") < md.index("## Dropped organs") < lost < md.index("## Organs")
+    assert "- **FINDER-R-002** THE SYSTEM SHALL expire records after one year\n  - Why: DR-002: " in md
+    assert "without a reason" not in md
+    from kodoku.judge import render_plan_md
+    plan = json.loads((run_dir / "judge" / "plan.json").read_text(encoding="utf-8"))
+    plan["decision_records"] = [d for d in plan["decision_records"] if "FINDER-R-002" not in d["evidence"]]
+    md = render_plan_md(plan, DOSSIERS)
+    assert "## Lost rules (1): the new app will not do these. **1 without a reason**" in md
+    assert "  - Why: **no reason given**" in md
+
+
+def test_a_lost_rule_said_to_be_covered_by_a_capability_of_its_own_organ_is_refused(baseline):
+    p = good_plan()
+    p["decision_records"][1]["reason"] = "CAP-find-people covers the expiry"  # finder already feeds CAP-find-people
+    errs = check_plan(p, DOSSIERS, baseline, [])
+    assert any("DR-002 names CAP-find-people for rules it lists as lost" in e for e in errs)
+    p["decision_records"][1]["reason"] = "CAP-find-people-later is another plan"  # a longer id is not the same id
+    assert check_plan(p, DOSSIERS, baseline, []) == []
+
+
+def test_an_unfinished_draft_is_kept_continued_from_and_dropped_once_accepted(run_dir, tmp_path):
+    (tmp_path / "security.md").write_text(BASELINE_MD, encoding="utf-8")
+    g = good_plan()
+    stopped = ScriptedModel([tool_turn(("put_organs", {"items": g["organs"]}))])  # then the replies run out
+    s = run_judge(run_dir, stopped, tmp_path / "security.md")
+    wip = run_dir / "judge" / "draft-wip.json"
+    assert not s["waiting_for_human"] and json.loads(wip.read_text(encoding="utf-8"))["body"]["organs"] == g["organs"]
+    again = ScriptedModel([tool_turn(("submit_plan", g)), tool_turn(("submit_objections", {"objections": []}))])
+    s = run_judge(run_dir, again, tmp_path / "security.md", restart=True)
+    assert s["waiting_for_human"] and "An earlier attempt was stopped" in json.dumps(again.calls[0]["messages"])
+    assert not wip.exists()  # done with: a later restart starts afresh
+
+
+def test_checks_of_a_target_that_is_gone_are_named_once_and_removed_in_one_call(baseline):
+    from kodoku.agent import ToolFailure
+    from kodoku.judge import PlanDraft, draft_tools
+    p = good_plan()
+    stale = [dict(b, target="old-intake") for b in p["baseline_checks"]]
+    p["baseline_checks"] += stale
+    errs = check_plan(p, DOSSIERS, baseline, [])
+    assert [e for e in errs if "old-intake" in e] == [
+        "2 baseline checks name 'old-intake', which is not a kept organ or fuse target; remove them all with "
+        'remove_items section baseline_checks where {"target": "old-intake"}']
+    d = PlanDraft(p)
+    remove = {t.name: t for t in draft_tools(d)}["remove_items"]
+    assert remove.handler({"section": "baseline_checks", "where": {"target": "old-intake"}}) == \
+        "baseline_checks: removed 2, 2 left"
+    assert check_plan(d.body, DOSSIERS, baseline, []) == []
+    with pytest.raises(ToolFailure, match="keys or where"):
+        remove.handler({"section": "baseline_checks"})
+
+
+def test_the_critic_sees_decisions_and_checks_short_and_reads_them_in_full_on_request():
+    from kodoku.judge import plan_overview
+    p = good_plan()
+    p["decision_records"][1]["reason"] = "a long reason " * 50
+    v = plan_overview(p)
+    assert v["capabilities"] == p["capabilities"] and v["organs"] == p["organs"]
+    assert v["decision_records"][1] == {"id": "DR-002", "decision": p["decision_records"][1]["decision"][:160],
+                                        "cites": len(p["decision_records"][1]["evidence"])}
+    assert "a long reason" not in json.dumps(v)
+    assert v["baseline_checks"]["count"] == len(p["baseline_checks"])
+    assert v["baseline_checks"]["gaps"] == [f"{b['target']}/{b['baseline_rule']}" for b in p["baseline_checks"]
+                                            if b["status"] == "gap"]
+
+
+def test_evidence_too_large_to_send_in_full_goes_to_the_first_draft_short(run_dir, tmp_path, monkeypatch):
+    from kodoku import judge
+    (tmp_path / "security.md").write_text(BASELINE_MD, encoding="utf-8")
+    monkeypatch.setattr(judge, "FULL_PACK_CHARS", 10)
+    model = ScriptedModel([tool_turn(("submit_plan", good_plan())), tool_turn(("submit_objections", {"objections": []}))])
+    assert run_judge(run_dir, model, tmp_path / "security.md")["waiting_for_human"]
+    first = json.dumps(model.calls[0]["messages"], ensure_ascii=False)
+    assert '\\"brief\\":' in first and "call get_item for any of them in full" in first

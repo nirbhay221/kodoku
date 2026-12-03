@@ -57,7 +57,7 @@ def ask(gateway: Gateway, model: Model, question: str, confirm: Callable[[str], 
     import mcp_types as t
     from mcp import Client
 
-    server = serve_gateway(gateway)
+    server = serve_gateway(gateway, ask_every_change=True)
 
     async def elicit(ctx, params):
         ok = bool(confirm(params.message))

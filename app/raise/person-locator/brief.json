@@ -1,0 +1,948 @@
+{
+  "target": "person-locator",
+  "organs": [
+    "personfinder",
+    "vesuvius"
+  ],
+  "workflows": [
+    {
+      "name": "Add Note to Person Record",
+      "trigger": "User navigates to Add Note page and submits form",
+      "steps": [
+        "User views existing person record detail page",
+        "User clicks Add Note button/FAB",
+        "User is navigated to add_note page with personId parameter",
+        "User enters message about the person",
+        "User optionally enters author name, email, phone",
+        "User optionally confirms if they personally contacted person",
+        "User optionally subscribes to updates",
+        "User clicks Submit button",
+        "Form submits as FormData to POST /{repoId}/d/add_note endpoint"
+      ],
+      "outcome": "Note added to person record; user redirected back to person view page"
+    },
+    {
+      "name": "Person Record Creation",
+      "trigger": "User fills out person creation form and submits",
+      "steps": [
+        "User enters family name and given name (required fields)",
+        "User optionally enters sex, age, home_city, home_state, home_country, description",
+        "User optionally uploads a photo or enters photo URL",
+        "User enters status (seeking info, is person, believed alive, believed missing)",
+        "User enters message about the person",
+        "User enters author name and optionally email and phone",
+        "User clicks Submit Record button",
+        "Form submits as FormData to POST /{repoId}/d/create endpoint"
+      ],
+      "outcome": "Person record created with assigned unique ID; user redirected to view page"
+    },
+    {
+      "name": "Person Record Expiry & Deletion",
+      "trigger": "Data retention policy, privacy request, or administrative cleanup",
+      "steps": [
+        "User requests expiration of person record with optional reason",
+        "Request queued in expiry_queue table with requested_by_user_id",
+        "Authorized approver reviews deletion request with optional reason",
+        "If approved, person_uuid and all related records deleted via CASCADE",
+        "Audit trail of deletion request and approval preserved"
+      ],
+      "outcome": "Person record and all associated data permanently deleted after approval"
+    }
+  ],
+  "rules": [
+    {
+      "id": "PERSONFINDER-R-001",
+      "ears": "WHEN a user creates a person record THE SYSTEM SHALL generate a unique record ID and assign it a creation timestamp (entry_date)"
+    },
+    {
+      "id": "PERSONFINDER-R-016",
+      "ears": "WHEN a user creates a person record THE SYSTEM SHALL accept form data and POST to /{repoId}/d/create endpoint with FormData including photo"
+    },
+    {
+      "id": "PERSONFINDER-R-017",
+      "ears": "WHEN a user creates a person record via the form THE SYSTEM SHALL receive form submission with photo file and all named input fields"
+    },
+    {
+      "id": "PERSONFINDER-R-018",
+      "ears": "WHEN a user creates a person form THE SYSTEM SHALL send photo file with form data"
+    },
+    {
+      "id": "PERSONFINDER-R-019",
+      "ears": "WHEN a form submission completes successfully THE SYSTEM SHALL redirect the user to the view page with the person's new record ID"
+    },
+    {
+      "id": "VESUVIUS-R-001",
+      "ears": "THE SYSTEM SHALL track contact information for persons with multiple contact types (phone, email, etc.) and values per contact type"
+    },
+    {
+      "id": "VESUVIUS-R-005",
+      "ears": "WHEN a person record is created THEN the system SHALL generate a unique UUID for the person using the createUUID function"
+    },
+    {
+      "id": "PERSONFINDER-R-023",
+      "ears": "WHEN a user views a person record THE SYSTEM SHALL load the person data via GET from /d/person?id={personId} and render the person's identifying information and notes"
+    },
+    {
+      "id": "PERSONFINDER-R-024",
+      "ears": "WHEN a user views a person record THE SYSTEM SHALL retrieve person data from /{repoId}/d/person?id={personId}"
+    },
+    {
+      "id": "VESUVIUS-R-025",
+      "ears": "WHEN person search is performed THEN the system SHALL filter results by status, gender, age group, and hospital with checkbox controls"
+    },
+    {
+      "id": "PERSONFINDER-R-002",
+      "ears": "WHEN a user requests to delete a person record THE SYSTEM SHALL expire it and set is_expired flag"
+    },
+    {
+      "id": "PERSONFINDER-R-003",
+      "ears": "WHEN a person record expires THE SYSTEM SHALL mark it is_expired and trigger expiration processing"
+    },
+    {
+      "id": "PERSONFINDER-R-015",
+      "ears": "WHEN a user adds a note to a person record THE SYSTEM SHALL POST form data to /{repoId}/d/add_note endpoint"
+    },
+    {
+      "id": "PERSONFINDER-R-008",
+      "ears": "WHEN records are downloaded from PFIF feeds THE SYSTEM SHALL convert between XML and CSV output formats with optional field filtering"
+    },
+    {
+      "id": "PERSONFINDER-R-007",
+      "ears": "WHEN downloading PFIF feeds from remote servers THE SYSTEM SHALL fetch records in batches using pagination with skip and min_entry_date parameters to retrieve all records since a specified date"
+    },
+    {
+      "id": "PERSONFINDER-R-012",
+      "ears": "WHEN validating PFIF XML THE SYSTEM SHALL check mandatory fields by version, field format, ID uniqueness, record expiry dates, and ensure linked notes belong to persons"
+    },
+    {
+      "id": "PERSONFINDER-R-013",
+      "ears": "WHEN importing site exports THE SYSTEM SHALL decompress ZIP files, parse PFIF XML, and batch load entities into the application"
+    },
+    {
+      "id": "VESUVIUS-R-004",
+      "ears": "WHEN a person record is created or updated THEN the system SHALL track all changes with revision history including old and new values, table name, and field name"
+    },
+    {
+      "id": "VESUVIUS-R-018",
+      "ears": "WHEN a user logs in with an authenticated account THEN the system SHALL check user group permissions and event permissions before granting access to modules and functions"
+    },
+    {
+      "id": "VESUVIUS-R-021",
+      "ears": "WHEN user accesses a private group event THEN the system SHALL check if session group_id matches event's private_group, and redirect if unauthorized"
+    },
+    {
+      "id": "PERSONFINDER-R-004",
+      "ears": "WHEN records need to be purged from the data store THE SYSTEM SHALL delete batches using GQL queries with preview and delete modes"
+    },
+    {
+      "id": "PERSONFINDER-R-005",
+      "ears": "WHEN person records exceed the minimum age threshold THE SYSTEM SHALL expire original records by setting expiry_date and is_expired flags, or delete clone records entirely"
+    },
+    {
+      "id": "PERSONFINDER-R-006",
+      "ears": "THE SYSTEM SHALL provide batch deletion with configurable minimum age and ID whitelist for preserving specific records"
+    },
+    {
+      "id": "PERSONFINDER-R-009",
+      "ears": "WHEN importing CSV data into the application THE SYSTEM SHALL convert CSV records to Person and Note entities and report import success/failure rates"
+    },
+    {
+      "id": "PERSONFINDER-R-011",
+      "ears": "WHEN performing PFIF diff operations THE SYSTEM SHALL accept pasted, uploaded, or URL-based XML files and compare them with options for case sensitivity and field filtering"
+    },
+    {
+      "id": "VESUVIUS-R-008",
+      "ears": "THE SYSTEM SHALL batch-load geographic location hierarchies from CSV data with UUIDs and parent-child relationships"
+    },
+    {
+      "id": "VESUVIUS-R-009",
+      "ears": "WHEN location records are inserted THEN the system SHALL establish parent-child relationships through parent_id field"
+    },
+    {
+      "id": "VESUVIUS-R-011",
+      "ears": "WHEN person finder feeds are monitored THEN the system SHALL load feed titles from XML using Google Person Finder schema namespaces"
+    },
+    {
+      "id": "VESUVIUS-R-012",
+      "ears": "WHEN person finder feeds are compared THEN the system SHALL extract new and removed entries via set difference"
+    },
+    {
+      "id": "VESUVIUS-R-013",
+      "ears": "WHEN person finder feed changes are detected THEN the system SHALL log the event, rotate feed history, and send email"
+    },
+    {
+      "id": "VESUVIUS-R-019",
+      "ears": "WHEN user submits GET or POST data THEN the system SHALL sanitize all scalar values using HTMLPurifier, but array values are excluded"
+    },
+    {
+      "id": "VESUVIUS-R-020",
+      "ears": "WHEN user submits GET or POST data THEN the system SHALL sanitize all scalar values using HTMLPurifier, but array values are excluded from sanitization"
+    },
+    {
+      "id": "VESUVIUS-R-002",
+      "ears": "THE SYSTEM SHALL enforce triage categories as: Green, BH Green, Yellow, Red, Gray, Black following standard disaster triage protocols"
+    },
+    {
+      "id": "VESUVIUS-R-003",
+      "ears": "THE SYSTEM SHALL enforce status codes for persons from: 'ali' (Alive & Well), 'mis' (Missing), 'inj' (Injured), 'dec' (Deceased), 'fnd' (Found), 'unk' (Unknown)"
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "CAP-person-intake",
+      "plain": "Accept new person records (missing or found) with PFIF-compliant fields: names, age, sex, description, photo, contact information, home address, and reporter details. Create person records via web form with photo upload.",
+      "mode": "deterministic",
+      "touches_personal_records": true,
+      "rules": [
+        "PERSONFINDER-R-001",
+        "PERSONFINDER-R-016",
+        "PERSONFINDER-R-017",
+        "PERSONFINDER-R-018",
+        "PERSONFINDER-R-019",
+        "VESUVIUS-R-001",
+        "VESUVIUS-R-005"
+      ]
+    },
+    {
+      "id": "CAP-person-search",
+      "plain": "Search person records by name, description, location, age range, sex, status, gender, age group, hospital. Return ranked results with match confidence scores.",
+      "mode": "ai-assisted with human confirmation",
+      "touches_personal_records": true,
+      "rules": [
+        "PERSONFINDER-R-023",
+        "PERSONFINDER-R-024",
+        "VESUVIUS-R-001",
+        "VESUVIUS-R-005",
+        "VESUVIUS-R-025"
+      ]
+    },
+    {
+      "id": "CAP-person-status-update",
+      "plain": "Update person status fields: found/missing, alive/injured/deceased, medical status, location last seen. Mark records as expired on deletion request and process expiration.",
+      "mode": "deterministic",
+      "touches_personal_records": true,
+      "rules": [
+        "PERSONFINDER-R-001",
+        "PERSONFINDER-R-002",
+        "PERSONFINDER-R-003",
+        "VESUVIUS-R-001"
+      ]
+    },
+    {
+      "id": "CAP-person-notes",
+      "plain": "Add status update notes to person records with author info, timestamp, and optional contact details of note author.",
+      "mode": "deterministic",
+      "touches_personal_records": true,
+      "rules": [
+        "PERSONFINDER-R-015",
+        "VESUVIUS-R-001"
+      ]
+    },
+    {
+      "id": "CAP-pfif-export",
+      "plain": "Export person records as PFIF 1.4 XML feeds with optional field filtering",
+      "mode": "deterministic",
+      "touches_personal_records": true,
+      "rules": [
+        "PERSONFINDER-R-008"
+      ]
+    },
+    {
+      "id": "CAP-pfif-import",
+      "plain": "Import person records from PFIF 1.4 XML feeds with duplicate detection and validation",
+      "mode": "deterministic",
+      "touches_personal_records": true,
+      "rules": [
+        "PERSONFINDER-R-007",
+        "PERSONFINDER-R-012",
+        "PERSONFINDER-R-013"
+      ]
+    },
+    {
+      "id": "CAP-audit-logging",
+      "plain": "Track all changes to person and incident records with revision history showing old and new values, user, timestamp, and changed fields for compliance and audit purposes. Record humanitarian purpose confirmations and custom purpose statements for data collection.",
+      "mode": "deterministic",
+      "touches_personal_records": true,
+      "rules": [
+        "VESUVIUS-R-004"
+      ]
+    },
+    {
+      "id": "CAP-access-control",
+      "plain": "Enforce role-based access control with roles (coordinator, field reporter, public, map reviewer, catalog editor, map creator, map editor, map owner) and check permissions before allowing actions. Validate CSRF tokens on form submissions to prevent cross-site request forgery attacks.",
+      "mode": "deterministic",
+      "touches_personal_records": true,
+      "rules": [
+        "VESUVIUS-R-018",
+        "VESUVIUS-R-021"
+      ]
+    },
+    {
+      "id": "CAP-data-retention",
+      "plain": "Automatically expire old person and incident records based on age thresholds, preserve whitelisted records, support batch deletion with preview mode, and purge expired data on schedule.",
+      "mode": "deterministic",
+      "touches_personal_records": true,
+      "rules": [
+        "PERSONFINDER-R-002",
+        "PERSONFINDER-R-003",
+        "PERSONFINDER-R-004",
+        "PERSONFINDER-R-005",
+        "PERSONFINDER-R-006"
+      ]
+    },
+    {
+      "id": "CAP-data-import-tools",
+      "plain": "Import person and incident records from PFIF XML and CSV files with validation of required fields, format checking, duplicate detection by ID, rollback on error, and success/failure rate reporting.",
+      "mode": "deterministic",
+      "touches_personal_records": true,
+      "rules": [
+        "PERSONFINDER-R-009",
+        "PERSONFINDER-R-011",
+        "VESUVIUS-R-008",
+        "VESUVIUS-R-009"
+      ]
+    },
+    {
+      "id": "CAP-feed-monitoring",
+      "plain": "Monitor external person finder feeds, detect when new entries appear or records are removed, log changes, maintain feed history, and send email notifications to coordinators when changes detected.",
+      "mode": "deterministic",
+      "touches_personal_records": true,
+      "rules": [
+        "VESUVIUS-R-011",
+        "VESUVIUS-R-012",
+        "VESUVIUS-R-013"
+      ]
+    },
+    {
+      "id": "CAP-input-validation",
+      "plain": "Validate and sanitize all user inputs to prevent injection attacks: escape HTML entities in user-generated content before display, clean text inputs with HTML purifier, validate data types match expected formats.",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "VESUVIUS-R-019",
+        "VESUVIUS-R-020"
+      ]
+    },
+    {
+      "id": "CAP-triage-classification",
+      "plain": "Classify patients using standard disaster triage categories (Green, BH Green, Yellow, Red, Gray, Black) and track person status using standard codes (Alive & Well, Missing, Injured, Deceased, Found, Unknown).",
+      "mode": "deterministic",
+      "touches_personal_records": true,
+      "rules": [
+        "VESUVIUS-R-002",
+        "VESUVIUS-R-003"
+      ]
+    }
+  ],
+  "entities": [
+    {
+      "fields": [
+        {
+          "meaning": "Globally unique identifier for person record",
+          "name": "person_uuid",
+          "type": "string(128)"
+        },
+        {
+          "meaning": "Full name of person",
+          "name": "full_name",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "Given (first) name",
+          "name": "given_name",
+          "type": "string(50)"
+        },
+        {
+          "meaning": "Family (last) name",
+          "name": "family_name",
+          "type": "string(50)"
+        },
+        {
+          "meaning": "Alternate names or nicknames",
+          "name": "alternate_names",
+          "type": "text"
+        },
+        {
+          "meaning": "Sex or gender",
+          "name": "sex",
+          "type": "string(10)"
+        },
+        {
+          "meaning": "Date of birth",
+          "name": "date_of_birth",
+          "type": "date"
+        },
+        {
+          "meaning": "Age in years or age range",
+          "name": "age",
+          "type": "string(10)"
+        },
+        {
+          "meaning": "Minimum age in range",
+          "name": "min_age",
+          "type": "integer"
+        },
+        {
+          "meaning": "Maximum age in range",
+          "name": "max_age",
+          "type": "integer"
+        },
+        {
+          "meaning": "Physical description or comments",
+          "name": "description",
+          "type": "text"
+        },
+        {
+          "meaning": "URL to person photo",
+          "name": "photo_url",
+          "type": "string(255)"
+        },
+        {
+          "meaning": "Home street address",
+          "name": "home_street",
+          "type": "string(255)"
+        },
+        {
+          "meaning": "Home neighborhood",
+          "name": "home_neighborhood",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "Home city",
+          "name": "home_city",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "Home state or province",
+          "name": "home_state",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "Home postal or ZIP code",
+          "name": "home_postal_code",
+          "type": "string(20)"
+        },
+        {
+          "meaning": "Home country",
+          "name": "home_country",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "Current status code: ali=alive, mis=missing, inj=injured, dec=deceased, fnd=found, unk=unknown",
+          "name": "status",
+          "type": "string(3)"
+        },
+        {
+          "meaning": "Person record created timestamp",
+          "name": "entry_date",
+          "type": "datetime"
+        },
+        {
+          "meaning": "Record expiry date for privacy compliance",
+          "name": "expiry_date",
+          "type": "datetime"
+        },
+        {
+          "meaning": "Incident or event ID this person is associated with",
+          "name": "incident_id",
+          "type": "bigint"
+        },
+        {
+          "meaning": "Hospital UUID if person is a patient",
+          "name": "hospital_uuid",
+          "type": "string(32)"
+        },
+        {
+          "meaning": "Race or ethnicity",
+          "name": "race",
+          "type": "string(10)"
+        },
+        {
+          "meaning": "Religion",
+          "name": "religion",
+          "type": "string(10)"
+        },
+        {
+          "meaning": "Last seen location description",
+          "name": "last_seen",
+          "type": "text"
+        },
+        {
+          "meaning": "Description of clothing last worn",
+          "name": "last_clothing",
+          "type": "text"
+        },
+        {
+          "meaning": "Blood type",
+          "name": "blood_type",
+          "type": "string(10)"
+        },
+        {
+          "meaning": "Height measurement",
+          "name": "height",
+          "type": "string(10)"
+        },
+        {
+          "meaning": "Weight measurement",
+          "name": "weight",
+          "type": "string(10)"
+        },
+        {
+          "meaning": "Eye color",
+          "name": "eye_color",
+          "type": "string(50)"
+        },
+        {
+          "meaning": "Skin color",
+          "name": "skin_color",
+          "type": "string(50)"
+        },
+        {
+          "meaning": "Hair color",
+          "name": "hair_color",
+          "type": "string(50)"
+        },
+        {
+          "meaning": "Description of injuries",
+          "name": "injuries",
+          "type": "text"
+        },
+        {
+          "meaning": "Additional physical characteristics comments",
+          "name": "physical_comments",
+          "type": "text"
+        },
+        {
+          "meaning": "Name of person who created record",
+          "name": "author_name",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "Email of person who created record",
+          "name": "author_email",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "Phone of person who created record",
+          "name": "author_phone",
+          "type": "string(50)"
+        },
+        {
+          "meaning": "Source system name",
+          "name": "source_name",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "Source system URL",
+          "name": "source_url",
+          "type": "string(255)"
+        },
+        {
+          "meaning": "Source data timestamp",
+          "name": "source_date",
+          "type": "datetime"
+        },
+        {
+          "meaning": "URLs to social profiles",
+          "name": "profile_urls",
+          "type": "text"
+        },
+        {
+          "meaning": "Person record verified flag",
+          "name": "verified",
+          "type": "boolean"
+        },
+        {
+          "meaning": "Last update timestamp",
+          "name": "last_updated",
+          "type": "datetime"
+        }
+      ],
+      "name": "Person",
+      "standards": [
+        {
+          "field": "person_uuid",
+          "to": "pfif-1.4:person.person_record_id"
+        },
+        {
+          "field": "full_name",
+          "to": "pfif-1.4:person.full_name"
+        },
+        {
+          "field": "given_name",
+          "to": "pfif-1.4:person.given_name"
+        },
+        {
+          "field": "family_name",
+          "to": "pfif-1.4:person.family_name"
+        },
+        {
+          "field": "alternate_names",
+          "to": "pfif-1.4:person.alternate_names"
+        },
+        {
+          "field": "sex",
+          "to": "pfif-1.4:person.sex"
+        },
+        {
+          "field": "date_of_birth",
+          "to": "pfif-1.4:person.date_of_birth"
+        },
+        {
+          "field": "age",
+          "to": "pfif-1.4:person.age"
+        },
+        {
+          "field": "description",
+          "to": "pfif-1.4:person.description"
+        },
+        {
+          "field": "photo_url",
+          "to": "pfif-1.4:person.photo_url"
+        },
+        {
+          "field": "home_street",
+          "to": "pfif-1.4:person.home_street"
+        },
+        {
+          "field": "home_neighborhood",
+          "to": "pfif-1.4:person.home_neighborhood"
+        },
+        {
+          "field": "home_city",
+          "to": "pfif-1.4:person.home_city"
+        },
+        {
+          "field": "home_state",
+          "to": "pfif-1.4:person.home_state"
+        },
+        {
+          "field": "home_postal_code",
+          "to": "pfif-1.4:person.home_postal_code"
+        },
+        {
+          "field": "home_country",
+          "to": "pfif-1.4:person.home_country"
+        },
+        {
+          "field": "entry_date",
+          "to": "pfif-1.4:person.entry_date"
+        },
+        {
+          "field": "expiry_date",
+          "to": "pfif-1.4:person.expiry_date"
+        },
+        {
+          "field": "author_name",
+          "to": "pfif-1.4:person.author_name"
+        },
+        {
+          "field": "author_email",
+          "to": "pfif-1.4:person.author_email"
+        },
+        {
+          "field": "author_phone",
+          "to": "pfif-1.4:person.author_phone"
+        },
+        {
+          "field": "source_name",
+          "to": "pfif-1.4:person.source_name"
+        },
+        {
+          "field": "source_url",
+          "to": "pfif-1.4:person.source_url"
+        },
+        {
+          "field": "source_date",
+          "to": "pfif-1.4:person.source_date"
+        },
+        {
+          "field": "profile_urls",
+          "to": "pfif-1.4:person.profile_urls"
+        }
+      ]
+    },
+    {
+      "fields": [
+        {
+          "meaning": "Unique note identifier",
+          "name": "note_id",
+          "type": "integer"
+        },
+        {
+          "meaning": "UUID of person this note is about",
+          "name": "person_uuid",
+          "type": "string(128)"
+        },
+        {
+          "meaning": "Name of note author",
+          "name": "author_name",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "Email of note author",
+          "name": "author_email",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "Phone of note author",
+          "name": "author_phone",
+          "type": "string(50)"
+        },
+        {
+          "meaning": "Note text content",
+          "name": "text",
+          "type": "text"
+        },
+        {
+          "meaning": "Whether author made contact with person",
+          "name": "author_made_contact",
+          "type": "boolean"
+        },
+        {
+          "meaning": "Status update code: ali=alive, mis=missing, inj=injured, dec=deceased, fnd=found",
+          "name": "status",
+          "type": "string(3)"
+        },
+        {
+          "meaning": "Email of found person",
+          "name": "email_of_found_person",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "Phone of found person",
+          "name": "phone_of_found_person",
+          "type": "string(50)"
+        },
+        {
+          "meaning": "Last known location description",
+          "name": "last_known_location",
+          "type": "text"
+        },
+        {
+          "meaning": "Note entry timestamp",
+          "name": "entry_date",
+          "type": "datetime"
+        },
+        {
+          "meaning": "Source data timestamp",
+          "name": "source_date",
+          "type": "datetime"
+        },
+        {
+          "meaning": "URL to photo attached to note",
+          "name": "photo_url",
+          "type": "string(255)"
+        },
+        {
+          "meaning": "UUID of person who wrote this note",
+          "name": "note_written_by_p_uuid",
+          "type": "string(128)"
+        }
+      ],
+      "name": "Note",
+      "standards": [
+        {
+          "field": "note_id",
+          "to": "pfif-1.4:note.note_record_id"
+        },
+        {
+          "field": "person_uuid",
+          "to": "pfif-1.4:note.person_record_id"
+        },
+        {
+          "field": "author_name",
+          "to": "pfif-1.4:note.author_name"
+        },
+        {
+          "field": "author_email",
+          "to": "pfif-1.4:note.author_email"
+        },
+        {
+          "field": "author_phone",
+          "to": "pfif-1.4:note.author_phone"
+        },
+        {
+          "field": "text",
+          "to": "pfif-1.4:note.text"
+        },
+        {
+          "field": "author_made_contact",
+          "to": "pfif-1.4:note.author_made_contact"
+        },
+        {
+          "field": "status",
+          "to": "pfif-1.4:note.status"
+        },
+        {
+          "field": "email_of_found_person",
+          "to": "pfif-1.4:note.email_of_found_person"
+        },
+        {
+          "field": "phone_of_found_person",
+          "to": "pfif-1.4:note.phone_of_found_person"
+        },
+        {
+          "field": "last_known_location",
+          "to": "pfif-1.4:note.last_known_location"
+        },
+        {
+          "field": "entry_date",
+          "to": "pfif-1.4:note.entry_date"
+        },
+        {
+          "field": "source_date",
+          "to": "pfif-1.4:note.source_date"
+        },
+        {
+          "field": "photo_url",
+          "to": "pfif-1.4:note.photo_url"
+        }
+      ]
+    },
+    {
+      "fields": [
+        {
+          "meaning": "Unique user identifier",
+          "name": "user_id",
+          "type": "integer"
+        },
+        {
+          "meaning": "User login name",
+          "name": "username",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "User full name",
+          "name": "full_name",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "User email address",
+          "name": "email",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "Hashed password",
+          "name": "password_hash",
+          "type": "string(255)"
+        },
+        {
+          "meaning": "API key for programmatic access",
+          "name": "api_key",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "User role: admin, coordinator, field reporter, public",
+          "name": "role",
+          "type": "string(50)"
+        },
+        {
+          "meaning": "User account created timestamp",
+          "name": "created",
+          "type": "datetime"
+        },
+        {
+          "meaning": "Last login timestamp",
+          "name": "last_login",
+          "type": "datetime"
+        },
+        {
+          "meaning": "Whether user account is active",
+          "name": "active",
+          "type": "boolean"
+        }
+      ],
+      "name": "User",
+      "no_standard_reason": "User authentication and authorization are application-specific; OAuth/OpenID Connect are protocols, not data standards.",
+      "standards": []
+    }
+  ],
+  "baseline_gaps": [
+    {
+      "baseline_rule": "BL-01",
+      "note": "Same as other services",
+      "fix": "Implement OAuth 2.1 / OpenID Connect for all services; add passkey support for field reporters"
+    },
+    {
+      "baseline_rule": "BL-02",
+      "note": "PersonFinder/Vesuvius had minimal RBAC",
+      "fix": "Roles: coordinator (view all, merge records), field reporter (submit reports), public (search only)"
+    },
+    {
+      "baseline_rule": "BL-10",
+      "note": "PersonFinder and Vesuvius stored all PII in plaintext; critical gap per PERSONFINDER-S-002, VESUVIUS-S-002",
+      "fix": "Encrypt all person PII fields (name, contact, medical details, photos) at rest"
+    },
+    {
+      "baseline_rule": "BL-11",
+      "note": "PersonFinder has expiry workflow; need to add explicit consent tracking",
+      "fix": "PFIF expiry_date already tracked; add consent flag and source per PFIF standard"
+    },
+    {
+      "baseline_rule": "BL-12",
+      "note": "PersonFinder API could expose all contact info; need public view filtering per baseline",
+      "fix": "Public search results must redact contact info (email, phone) and show only approximate location"
+    },
+    {
+      "baseline_rule": "BL-13",
+      "note": "PersonFinder/Vesuvius had SQL injection risks",
+      "fix": "Validate PFIF XML against schema; parameterized queries for all database access"
+    },
+    {
+      "baseline_rule": "BL-14",
+      "note": "No dependency scanning",
+      "fix": "Add OSV-Scanner to CI pipeline"
+    },
+    {
+      "baseline_rule": "BL-15",
+      "note": "No automated testing",
+      "fix": "Automated upgrades require scan + tests"
+    },
+    {
+      "baseline_rule": "BL-16",
+      "note": "No SBOM",
+      "fix": "Generate SBOM; pin actions by hash"
+    },
+    {
+      "baseline_rule": "BL-17",
+      "note": "Need offline support for family members in disaster zones",
+      "fix": "Support offline person search and report submission with sync"
+    },
+    {
+      "baseline_rule": "BL-18",
+      "note": "Not documented",
+      "fix": "WCAG 2.2 AA compliance for search forms and person profiles"
+    },
+    {
+      "baseline_rule": "BL-19",
+      "note": "Need full UI translation",
+      "fix": "i18n support; PFIF supports multiple languages in alternate_names field"
+    },
+    {
+      "baseline_rule": "BL-20",
+      "note": "Need SMS interface for family members without smartphones",
+      "fix": "Mobile person search; SMS query commands for status lookup"
+    }
+  ],
+  "links": [
+    {
+      "id": "LINK-person-to-incident",
+      "side": "from",
+      "carries": "Person",
+      "plain": "Person-locator identifies missing persons who may match casualties or survivors in incident reports and suggests links for coordinator review",
+      "mode": "ai-assisted with human confirmation",
+      "touches_personal_records": true,
+      "other_target": "ushahidi-v2"
+    },
+    {
+      "id": "LINK-incident-to-person",
+      "side": "to",
+      "carries": "Person",
+      "plain": "Ushahidi-v2 extracts person details from incident reports describing missing individuals and creates person records in person-locator",
+      "mode": "deterministic",
+      "touches_personal_records": true,
+      "other_target": "ushahidi-v2"
+    }
+  ]
+}

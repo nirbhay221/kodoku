@@ -313,7 +313,7 @@ def docker_runc_version(timeout: float = 30) -> str | None:
     try:
         out = subprocess.run(["docker", "version", "--format",
                               "{{range .Server.Components}}{{.Name}}={{.Version}} {{end}}"],
-                             capture_output=True, text=True, timeout=timeout)
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
     except (OSError, subprocess.TimeoutExpired):
         return None
     for part in out.stdout.split():

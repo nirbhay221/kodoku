@@ -29,8 +29,9 @@ AROUND, AROUND_AGAIN = 6, 25     # lines shown before and after each cited range
 MAX_CITED = 300                  # the source check allows no wider range
 MAX_TEST_LINES = 30
 
-SYSTEM = """You compare claims about old source code with that code. For each claim, first write in one plain sentence \
-what the code shown does (code_does), then compare the two:
+SYSTEM = """You compare claims about old source code with that code. Your whole answer is one call of submit_verdicts: \
+write no text outside it. For each claim, put in its code_does one plain sentence on what the code shown does, then \
+compare the two in its verdict:
 
 - same: the claim says what the code does. Other words, less detail or a summary are fine.
 - different: the code does something that cannot be true together with the claim, such as the opposite condition, \

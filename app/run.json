@@ -1,0 +1,72 @@
+{
+  "field": "crisis-response",
+  "finished": "2026-12-02T15:27:54.379550+00:00",
+  "jar": "jar/crisis.yaml",
+  "jar_sha256": "f785307ba36a92bf4a3ceb337744912d522a01be34b34287fc0b2b6a775c0889",
+  "organs": [
+    {
+      "commit": "475f4c0ce916036d39bae2d480cde07126550875",
+      "id": "personfinder",
+      "rejected": 96,
+      "rules": 24,
+      "status": "complete"
+    },
+    {
+      "commit": "1d9d46bf8f792fb104b889795c31ddf32d3e73a9",
+      "id": "ushahidi-v2",
+      "rejected": 354,
+      "rules": 169,
+      "status": "complete"
+    },
+    {
+      "commit": "01b0271d87c6d095b187388dca9652b02d29abaa",
+      "id": "smssync",
+      "rejected": 144,
+      "rules": 150,
+      "status": "complete"
+    },
+    {
+      "commit": "28ec9199a09856fdaf0801962c46f3b2a37b5680",
+      "id": "crisismap",
+      "rejected": 112,
+      "rules": 67,
+      "status": "complete"
+    },
+    {
+      "commit": "ba5e09ef411a7c75b09bbd928b31478a689ab2e2",
+      "id": "swiftriver",
+      "rejected": 123,
+      "rules": 42,
+      "status": "complete"
+    },
+    {
+      "commit": "5dbb934b5b3b0840dcde3c18aa7847f4ca488d9b",
+      "id": "aidr",
+      "rejected": 579,
+      "rules": 309,
+      "status": "complete"
+    },
+    {
+      "commit": "ff5cd4359c1dc91d49a4a54468f047741c3aa68a",
+      "id": "vesuvius",
+      "rejected": 88,
+      "rules": 34,
+      "status": "complete"
+    }
+  ],
+  "run_id": "20261202T150443Z",
+  "started": "2026-12-02T15:04:43.609506+00:00",
+  "tools": {
+    "git": "git version 2.51.0.windows.1",
+    "kodoku": "0.1.0",
+    "langgraph": "1.2.24",
+    "model": "kiro:claude-haiku-4.5",
+    "osv-scanner": "2.7.0",
+    "tree-sitter": "0.25.2",
+    "tree-sitter-java": "0.23.5",
+    "tree-sitter-javascript": "0.25.0",
+    "tree-sitter-php": "0.25.2",
+    "tree-sitter-python": "0.25.0",
+    "tree-sitter-ruby": "0.23.1"
+  }
+}

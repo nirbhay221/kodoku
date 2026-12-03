@@ -22,10 +22,25 @@ from hypothesis import HealthCheck, given, settings as _settings, strategies as 
 from .organ_runtime import Rejected
 from .schema_inputs import inputs
 
-CREATE = ("create", "add", "register", "report", "admit", "record", "post", "new")
-READ = ("get", "read", "show", "view", "fetch")
+CREATE = ("create", "add", "register", "report", "admit", "record", "post", "new", "submit", "receive", "save",
+          "store", "insert", "upload", "import", "ingest", "log", "enqueue", "queue", "send", "open", "file")
+READ = ("get", "read", "show", "view", "fetch", "lookup", "find")
 LIST = ("list",)
 DELETE = ("delete", "remove", "erase", "expire")
+
+
+def _new_id(tool: dict) -> str | None:
+    """The id field a write tool hands back without taking it in: the mark of a tool that makes something,
+    whatever its verb (configure_layer returned layer_id; update_layer_opacity takes and returns it)."""
+    if tool["read_only"]:
+        return None
+    given = set((tool["input_schema"].get("properties") or {}))
+    out = (tool["output_schema"].get("properties") or {})
+    return next((k for k in out if (k == "id" or k.endswith("_id")) and k not in given), None)
+
+
+def creates(tool: dict) -> bool:
+    return not tool["read_only"] and (_noun(tool)[0] in CREATE or _new_id(tool) is not None)
 
 
 def _noun(tool: dict) -> tuple[str, str]:
@@ -34,13 +49,64 @@ def _noun(tool: dict) -> tuple[str, str]:
     return verb, re.sub(r"s$", "", noun)
 
 
+def _fields(schema, depth: int = 0) -> set[str]:
+    """Every property name in a JSON schema, nested objects and arrays included."""
+    if not isinstance(schema, dict) or depth > 6:
+        return set()
+    out: set[str] = set()
+    for k, v in (schema.get("properties") or {}).items():
+        out |= {k} | _fields(v, depth + 1)
+    for key in ("items", "additionalProperties"):
+        out |= _fields(schema.get(key), depth + 1)
+    return out
+
+
+def _open(schema: dict) -> bool:
+    """Whether a read tool's records are of undeclared shape: one of its outputs is a list with no declared
+    fields, or an object with none. A free-form value inside a declared record (a report's answers) is not."""
+    for v in (schema.get("properties") or {}).values():
+        if not isinstance(v, dict):
+            continue
+        rec = v.get("items") if v.get("type") == "array" else v if v.get("type") == "object" else None
+        if v.get("type") == "array" and not isinstance(rec, dict):
+            return True
+        if isinstance(rec, dict) and rec.get("type") in (None, "object") and not rec.get("properties")                 and rec.get("additionalProperties") is not False:
+            return True
+    return False
+
+
+def unseen_creates(contract: dict) -> list[str]:
+    """Write tools whose stored values nothing shows. A write tool that makes something (creates), or that takes
+    three or more values (configure_layer took 26 and returned only layer_id), must have at least half of its
+    values come back: from a read-only tool's output (admit_patient's name and ward from find_person), or from its
+    own reply. Otherwise nothing it stores can be checked: on a real raise every mutant on a stored field survived
+    however the tests were written."""
+    reads = [t for t in contract["tools"] if t["read_only"]]
+    if any(_open(t["output_schema"]) for t in reads):
+        return []  # a read tool returns records of undeclared shape: it may show anything, so nothing is refused
+    shows = [_fields(t["output_schema"]) for t in reads]
+    out = []
+    for t in contract["tools"]:
+        if t["read_only"]:
+            continue
+        given = {f for f in _fields(t["input_schema"]) if f not in ("record", "records", "id") and not f.endswith("_id")}
+        if not given or not (creates(t) or len(given) >= 3):
+            continue
+        if not any(len(given & s) * 2 >= len(given) for s in shows + [_fields(t["output_schema"])]):
+            out.append(t["name"])
+    return out
+
+
 def lifecycles(contract: dict) -> tuple[list[dict], list[str]]:
     """(create/read/list/delete groups, tools in no group)."""
     by: dict[tuple[str, str], dict] = {}
     for t in contract["tools"]:
         verb, noun = _noun(t)
+        made = _new_id(t)
+        if made and verb not in CREATE and made != "id":  # named by what it makes: layer_id -> layer
+            noun = re.sub(r"s$", "", re.sub(r"ies$", "y", made[:-3]))
         for role, verbs in (("create", CREATE), ("read", READ), ("list", LIST), ("delete", DELETE)):
-            if verb not in verbs:
+            if verb not in verbs and not (role == "create" and creates(t)):
                 continue
             needed = len(t["input_schema"].get("required", []))
             fits = {"create": not t["read_only"], "read": t["read_only"] and needed == 1,
@@ -56,6 +122,70 @@ def lifecycles(contract: dict) -> tuple[list[dict], list[str]]:
             groups.append({"create": t["name"], **group})
     used = {name for g in groups for name in g.values()}
     return groups, [t["name"] for t in contract["tools"] if t["name"] not in used]
+
+
+def _id_types(schema) -> set[str]:
+    t = (schema or {}).get("type")
+    return set(t) if isinstance(t, list) else {t} if t else {"string", "integer"}
+
+
+def id_places(create: dict) -> list[tuple[str | None, str, dict]]:
+    """Where a create tool's reply holds the id of what it made, best first, as (list field or None, key, schema).
+    A tool that makes many at once (import_categories) returns them as records; their ids come before a top-level
+    id, which there names the batch: on a real raise a batch id was read as a category's and could never be found."""
+    noun = _noun(create)[1]
+    props = create["output_schema"].get("properties") or {}
+    out = []
+    if f"{noun}_id" in props:
+        out.append((None, f"{noun}_id", props[f"{noun}_id"]))
+    for field, v in props.items():
+        items = v.get("items") if isinstance(v, dict) and v.get("type") == "array" else None
+        inner = (items or {}).get("properties") or {} if isinstance(items, dict) else {}
+        for k in (f"{noun}_id", "id"):
+            if k in inner:
+                out.append((field, k, inner[k]))
+                break
+    for k in ("id", f"{noun}_record_id", _new_id(create)):
+        if k and k in props and (None, k, props[k]) not in out:
+            out.append((None, k, props[k]))
+    return out
+
+
+def made_id(out: dict, places: list) -> object:
+    """The first id a create tool's reply holds, by id_places."""
+    for field, key, _ in places:
+        v = out.get(key) if field is None else next((r.get(key) for r in (out.get(field) or [])
+                                                      if isinstance(r, dict) and _is_id(r.get(key))), None)
+        if _is_id(v):
+            return v
+    return None
+
+
+def lifecycle_problems(contract: dict) -> list[str]:
+    """What check_lifecycle would demand that the contract itself makes impossible, found before any test or code is
+    written: on a real raise the implementer met it only at the end, could change no schema, and gave up."""
+    tools = {t["name"]: t for t in contract["tools"]}
+    errs = []
+    for g in lifecycles(contract)[0]:
+        create = tools[g["create"]]
+        noun = _noun(create)[1]
+        places = id_places(create)
+        if not places:
+            errs.append(f"tool {create['name']} makes {noun} records that {', '.join(v for k, v in g.items() if k != 'create')}"
+                        f" can show, but returns no id ({noun}_id or id, or a list of the records it made, each with "
+                        "its id) to find them by: add it to its output_schema")
+            continue
+        out_types = _id_types(places[0][2]) & {"string", "integer"}
+        shown = places[0][1] if places[0][0] is None else f"{places[0][0]}[].{places[0][1]}"
+        for role in ("read", "delete"):
+            if role not in g:
+                continue
+            ins = tools[g[role]]["input_schema"]
+            [key] = ins["required"]
+            if not (_id_types((ins.get("properties") or {}).get(key)) & out_types):
+                errs.append(f"tool {g[role]} takes {key} as {sorted(_id_types(ins['properties'][key]))}, but "
+                            f"{create['name']} returns {shown} as {sorted(out_types)}: make them the same type")
+    return errs
 
 
 def test_source(contract: dict) -> str:
@@ -146,12 +276,12 @@ def check_sequences(new_organ) -> None:
         for name, args, pick, reuse in steps:
             args = dict(args)
             for key, value in list(args.items()):
-                if seen and reuse and isinstance(value, str) and (key == "id" or key.endswith("_id")):
+                if seen and reuse and _is_id(value) and (key == "id" or key.endswith("_id")):
                     changed = {**args, key: seen[pick % len(seen)]}
                     if _valid(by_name[name]["input_schema"], changed):
                         args = changed
             out = _call(organ, by_name[name], args)
-            seen += [v for k, v in (out or {}).items() if isinstance(v, str) and (k == "id" or k.endswith("_id"))]
+            seen += [v for k, v in (out or {}).items() if _is_id(v) and (k == "id" or k.endswith("_id"))]
 
     run()
 
@@ -161,7 +291,7 @@ def check_lifecycle(new_organ, index: int) -> None:
     group = lifecycles(contract)[0][index]
     tools = {t["name"]: t for t in contract["tools"]}
     create = tools[group["create"]]
-    noun = _noun(create)[1]
+    places = id_places(create)
 
     @settings(max_examples=50)
     @given(_inputs(create))
@@ -170,16 +300,27 @@ def check_lifecycle(new_organ, index: int) -> None:
         out = _call(organ, create, args)
         if out is None:
             return
-        new = next((out[k] for k in (f"{noun}_id", "id", f"{noun}_record_id") if isinstance(out.get(k), str)), None)
+        new = made_id(out, places)
         assert new is not None, f"{create['name']} returns no id, so what it created cannot be read back"
+        given = set((create["input_schema"].get("properties") or {}))
+        key = next((k for f, k, _ in places if f is None and k in given and args.get(k) == new), None)
+        if key and group.get("list"):  # the caller chose the id: the same one twice must not make two records
+            twice = new_organ()
+            _call(twice, create, args)
+            _call(twice, create, args)
+            n = _count(_call(twice, tools[group["list"]], {}) or {}, key, new)
+            assert n <= 1, (f"{create['name']} called twice with the same {key} {str(new)[:40]!r} made {n} "
+                            "records; refuse the second call or replace the first record")
         seen = None
         if name := group.get("read"):
             [key] = tools[name]["input_schema"]["required"]
             seen = _call(organ, tools[name], {key: new})
-            assert seen is not None, f"{name} cannot read what {create['name']} created"
+            assert seen is not None, f"{name} cannot read what {create['name']} created ({key}={new!r})"
         if name := group.get("list"):
             listed = _call(organ, tools[name], {})
-            assert listed is not None and _holds(listed, new), f"{name} lacks what {create['name']} created"
+            assert listed is not None and _holds(listed, new), (
+                f"{name} lacks what {create['name']} created: it returned the id {new!r}, and {name} "
+                + ("refused the call" if listed is None else f"lists the ids {_ids(listed)[:6]!r}"))
         if name := group.get("delete"):
             [key] = tools[name]["input_schema"]["required"]
             if _call(organ, tools[name], {key: new}) is None:
@@ -195,7 +336,31 @@ def check_lifecycle(new_organ, index: int) -> None:
     run()
 
 
-def _holds(value, wanted: str) -> bool:
+def _count(value, key: str, wanted) -> int:
+    """How many records in a reply have key == wanted."""
+    if isinstance(value, list):
+        return sum(_count(v, key, wanted) for v in value)
+    if not isinstance(value, dict):
+        return 0
+    return int(value.get(key) == wanted) + sum(_count(v, key, wanted) for v in value.values()
+                                               if isinstance(v, (list, dict)))
+
+
+def _ids(value) -> list:
+    """The id-like values in a reply, for a message: the values of id and *_id keys, in order."""
+    if isinstance(value, list):
+        return [x for v in value for x in _ids(v)]
+    if not isinstance(value, dict):
+        return []
+    return [v for k, v in value.items() if (k == "id" or k.endswith("_id")) and _is_id(v)] +         [x for v in value.values() if isinstance(v, (list, dict)) for x in _ids(v)]
+
+
+def _is_id(value) -> bool:
+    """An id is text or a whole number: the old systems' bigint keys stay numbers in the new app."""
+    return isinstance(value, str) or (isinstance(value, int) and not isinstance(value, bool))
+
+
+def _holds(value, wanted) -> bool:
     if isinstance(value, dict):
         return any(_holds(v, wanted) for v in value.values())
     if isinstance(value, list):

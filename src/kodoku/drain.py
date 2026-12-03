@@ -346,7 +346,7 @@ def _tool_versions(scanner: str | None, model: Model | None) -> dict:
                 "tree-sitter-javascript", "tree-sitter-ruby", "langgraph"):
         v[pkg] = metadata.version(pkg)
     try:
-        v["git"] = subprocess.run(["git", "--version"], capture_output=True, text=True, timeout=30).stdout.strip()
+        v["git"] = subprocess.run(["git", "--version"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30).stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
         v["git"] = None
     v["osv-scanner"] = deps.scanner_version(scanner) if scanner else None

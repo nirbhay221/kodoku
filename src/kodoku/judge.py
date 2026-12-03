@@ -42,8 +42,12 @@ from dataclasses import replace
 
 from .agent import Budget, Tool, ToolFailure, _schema_error, run_agent
 from .llm import Model, for_reading
+from .losses import LOSS_OBJECTION, check_losses
 
 MAX_ROUNDS = 3
+# The first draft reads the evidence in full up to this size. 7 organs and 795 rules came to 304,000 characters and
+# fitted; a larger run gets every item as its ID and a short line, as revisions do.
+FULL_PACK_CHARS = 400_000
 PERSONAL_RECORD_ACTION = re.compile(
     r"\b(merg\w*|delet\w*|remov\w*|duplicat\w*|expos\w*|publish\w*|disclos\w*|purg\w*)\b", re.I)
 
@@ -165,8 +169,8 @@ def focused_pack(dossiers: dict[str, dict], baseline: list[dict], plan: dict, ob
                          {"id": x["id"], "brief": str(x.get("ears") or x.get("problem") or x.get("what")
                                                       or x.get("question") or x.get("name") or x.get("detail"))[:BRIEF]}
                          for x in org[kind]]
-    pack["note"] = (f"{len(focus)} items are in full: the ones the objections cite or the parts they target cite. "
-                    "The others show their ID and a short line; call get_item for any of them in full.")
+    pack["note"] = ((f"{len(focus)} items are in full: the ones the objections cite or the parts they target cite. "
+                     "The others are shown") if objections else "Every item is shown") +         " as its ID and a short line; call get_item for any of them in full."
     return pack
 
 
@@ -340,6 +344,17 @@ def check_plan(body: dict, dossiers: dict[str, dict], baseline: list[dict], open
                 errs.append(f"rule {r['id']} ({organ}) is in no capability and not listed as lost")
 
     argued = {ref for r in body["decision_records"] for ref in r["evidence"]}
+    organ_of = {r["id"]: organ for organ, d in dossiers.items() for r in d["rules"]}
+    cap_organs = {c["id"]: {s["organ"] for s in c["sources"]} for c in body["capabilities"]}
+    for r in body["decision_records"]:
+        gone = [ref for ref in r["evidence"] if ref in lost]
+        said = f"{r['decision']} {r['reason']}"
+        for cap, organs in cap_organs.items():
+            same = sorted({organ_of[g] for g in gone if organ_of.get(g) in organs})
+            if same and re.search(rf"(?<![\w-]){re.escape(cap)}(?![\w-])", said):
+                errs.append(f"{r['id']} names {cap} for rules it lists as lost, and {cap} already draws on "
+                            f"{', '.join(same)}: if {cap} does what they do, put them in its sources; if not, give "
+                            "the reason they are lost without naming it")
     if silent := sorted(lost - argued):
         errs.append("these lost rules are in no decision record, so nothing says why they are lost: "
                     f"{', '.join(silent[:40])}{' and more' if len(silent) > 40 else ''}. Keep each one in a capability, "
@@ -395,10 +410,11 @@ def check_plan(body: dict, dossiers: dict[str, dict], baseline: list[dict], open
     targets = targets_of([o for o in body["organs"] if o["organ"] in dossiers])
     errs += check_links(body, targets, shared, items, known)
     seen: set[tuple[str, str]] = set()
+    gone: dict[str, int] = {}
     for b in body["baseline_checks"]:
         key = (b["target"], b["baseline_rule"])
         if b["target"] not in targets:
-            errs.append(f"baseline check names {b['target']!r}, which is not a kept organ or fuse target")
+            gone[b["target"]] = gone.get(b["target"], 0) + 1
         if b["baseline_rule"] not in bl_ids:
             errs.append(f"baseline check names unknown item {b['baseline_rule']}")
         if key in seen:
@@ -406,6 +422,9 @@ def check_plan(body: dict, dossiers: dict[str, dict], baseline: list[dict], open
         seen.add(key)
         if b["status"] == "gap" and not b["fix"].strip():
             errs.append(f"baseline gap {b['target']}/{b['baseline_rule']} has no fix")
+    for t, n in sorted(gone.items()):
+        errs.append(f"{n} baseline checks name {t!r}, which is not a kept organ or fuse target; remove them all with "
+                    f'remove_items section baseline_checks where {{"target": "{t}"}}')
     missing = [f"{t}/{bl}" for t in sorted(targets) for bl in sorted(bl_ids) if (t, bl) not in seen]
     if missing:
         errs.append(f"{len(missing)} baseline checks are missing, for example: {', '.join(missing[:8])}")
@@ -643,7 +662,7 @@ def render_plan_md(plan: dict, dossiers: dict[str, dict] | None = None) -> str:
             why.setdefault(ref, []).append(f"{d['id']}: {d['reason']}")
     silent = sum(1 for o in plan["organs"] for r in o["lost_rules"] if r not in why)
     L += ["", f"## Lost rules ({lost_n}): the new app will not do these"
-          + (f". **{silent} have no reason**" if silent else "")]
+          + (f". **{silent} without a reason**" if silent else "")]
     for o in plan["organs"]:
         for r in o["lost_rules"]:
             L.append(f"- **{r}** {_one_line(said.get(r, ''))}".rstrip())
@@ -701,7 +720,7 @@ Decide:
 that supply it. Where several organs supply the same capability, write for each source how that organ did it.
 - organs: for each organ, fuse (merged with others into a named target), keep (raised as its own service) \
 or drop. Give a reason and cite IDs. Keep what each organ exists for, as its purpose says; if that cannot be kept, \
-the reason must say so plainly. A dropped organ's rules cannot be in a capability. List rules of an organ that no capability keeps as lost_rules, and cite each one in a decision record that says why. A rule is lost because what it does is harmful, or cannot work any more and has no equivalent, or another organ's rule does the same. A dead service or an old way in (a retired feed, an old login) is not a reason to lose what was done with the data once it arrived: keep that rule for the new way in. Open questions in a dossier name doubtful rules: do not build on a doubt without saying so.
+the reason must say so plainly. A dropped organ's rules cannot be in a capability. List rules of an organ that no capability keeps as lost_rules, and cite each one in a decision record that says why. A rule is lost because what it does is harmful, or cannot work any more and has no equivalent, or another organ's rule does the same. A dead service or an old way in (a retired feed, an old login) is not a reason to lose what was done with the data once it arrived: keep that rule for the new way in. What people did or relied on through the old system is behavior to keep, never internals. A rule a capability does is in that capability's sources, not lost. Group lost rules by what they do, never by ID range: a decision's reason must be true of every rule it cites, and a second reader checks each rule against it. Open questions in a dossier name doubtful rules: do not build on a doubt without saying so.
 - shared_model: one set of entities for the new app. Map every field of every entity of a kept or fused \
 organ to a shared field, or list it as unmapped with a reason. Record disagreements between organs as conflicts. \
 For every shared entity, fill standards with which of its fields match a published standard field, written \
@@ -735,7 +754,9 @@ the dossiers. Look for: organs fused although their data models or workflows con
 AI used where fixed rules suffice, or used without human confirmation where a wrong answer harms a person; \
 a mode with ai where no model judgment is involved, only a person's sign-off; \
 rules a coordinator needs that the plan loses; baseline items marked met or not-applicable without grounds; \
-an organ kept without the behavior its own purpose names (a classifier that no longer classifies); an organ whose \
+an organ kept without the behavior its own purpose names (a classifier that no longer classifies); a large group of \
+lost rules called internal or replaced although what it did was done for or by people: read its rules with \
+get_item; an organ whose \
 limits say folders have no findings, treated as fully known; overlapping capabilities compared badly; a fate the evidence does not support; a link the cited rules do \
 not support, or an obvious link the plan missed; an organ dropped that another organ could have used.
 
@@ -828,8 +849,12 @@ class PlanDraft:
                 added += 1
         return f"{section}: {len(have)} items ({added} added, {replaced} replaced)"
 
-    def remove(self, section: str, keys: list[str]) -> str:
+    def remove(self, section: str, keys: list[str], where: dict | None = None) -> str:
         have = self.items(section)
+        if where:  # every item whose fields have these values, such as all checks of a target that is gone
+            before = len(have)
+            have[:] = [it for it in have if any(str(it.get(k)) != str(v) for k, v in where.items())]
+            return f"{section}: removed {before - len(have)}, {len(have)} left"
         present = {self.key(section, it) for it in have}
         missing = sorted(set(keys) - present)
         have[:] = [it for it in have if self.key(section, it) not in set(keys)]
@@ -849,13 +874,21 @@ def draft_tools(d: PlanDraft) -> list[Tool]:
             "Send a few at a time; the plan is assembled from what you put.",
             _o(["items"], {"items": {**_section_schema(section), "minItems": 1, "maxItems": 60}}),
             lambda a, s=section: d.put(s, a["items"])))
+    def remove(a: dict) -> str:
+        if bool(a.get("keys")) == bool(a.get("where")):
+            raise ToolFailure("give keys or where, not both and not neither")
+        return d.remove(a["section"], a.get("keys") or [], a.get("where"))
+
     tools.append(Tool(
-        "remove_items", "Remove items from one section of the draft, by key: the key fields joined with |, "
-        "for example personfinder|Person|full_name for a mapping.",
-        _o(["section", "keys"], {"section": {"enum": sorted(DRAFT_SECTIONS)},
-                                 "keys": {"type": "array", "minItems": 1, "maxItems": 200,
-                                          "items": {"type": "string", "minLength": 1, "maxLength": 300}}}),
-        lambda a: d.remove(a["section"], a["keys"])))
+        "remove_items", "Remove items from one section of the draft: by key (the key fields joined with |, for "
+        "example personfinder|Person|full_name for a mapping), or with where, every item whose fields have the "
+        "values given (for example {\"target\": \"crisis-intake\"} for all checks of a target that is gone).",
+        _o(["section"], {"section": {"enum": sorted(DRAFT_SECTIONS)},
+                         "keys": {"type": "array", "minItems": 1, "maxItems": 200,
+                                  "items": {"type": "string", "minLength": 1, "maxLength": 300}},
+                         "where": {"type": "object", "minProperties": 1, "maxProperties": 3,
+                                   "additionalProperties": {"type": "string", "minLength": 1, "maxLength": 300}}}),
+        remove))
     tools.append(view_tool("view_draft", lambda s: d.items(s), d.summary))
     return tools
 
@@ -883,6 +916,25 @@ def page(items: list, offset: int, limit: int = PAGE_CHARS) -> str:
         return f"offset {offset} is past the end; there are {len(items)} items"
     nxt = f"; call again with offset {i} for the rest" if i < len(items) else ""
     return f"items {offset} to {i - 1} of {len(items)}{nxt}\n[" + ",".join(out) + "]"
+
+
+def plan_overview(plan: dict) -> dict:
+    """The plan as the critic reads it every turn: what it decides in full (capabilities, fates, links, conflicts),
+    the long parts as one line an item. view_plan gives any section in full. On a real run (7 organs, 121
+    decisions) the whole plan with the whole evidence no longer fitted in the model's context."""
+    sm = plan["shared_model"]
+    gaps = [f"{b['target']}/{b['baseline_rule']}" for b in plan["baseline_checks"] if b["status"] == "gap"]
+    return {
+        "capabilities": plan["capabilities"], "organs": plan["organs"],
+        "links": plan["links"], "unlinked": plan["unlinked"],
+        "decision_records": [{"id": d["id"], "decision": d["decision"][:160], "cites": len(d["evidence"])}
+                             for d in plan["decision_records"]],
+        "baseline_checks": {"count": len(plan["baseline_checks"]), "gaps": gaps},
+        "shared_model": {"conflicts": sm["conflicts"], "entities": [e["name"] for e in sm["entities"]],
+                         "mappings": len(sm["mappings"]), "unmapped": len(sm["unmapped"])},
+        "note": "decision_records, baseline_checks and shared_model are shown short; view_plan shows any of them in "
+                "full, a page at a time.",
+    }
 
 
 def view_tool(name: str, items_of: Callable[[str], list], summary: Callable[[], str]) -> Tool:
@@ -925,10 +977,60 @@ def unchanged_but_said_changed(before: dict, after: dict, objections: list[dict]
     return errs
 
 
+def unanswered_losses(before: dict, after: dict, objections: list[dict]) -> list[str]:
+    """A rule the loss check found lost for a reason that does not fit it must, after the answer, be kept in a
+    capability, or lost for a reason rewritten, or argued for by name. On a real run the Judge answered 91 such rules
+    "already moved to CAP-x" and left them lost under the same sentence."""
+    def why(plan: dict, rid: str) -> list[tuple[str, str]]:
+        return sorted((d["decision"], d["reason"]) for d in plan["decision_records"] if rid in d["evidence"])
+    lost = {r for o in after["organs"] for r in o["lost_rules"]}
+    has = {c["id"]: {r for x in c["sources"] for r in x["rules"]} for c in after["capabilities"]}
+    said = {r["objection"]: r["reason"] for r in after["responses"]}
+    errs = []
+    for o in objections:
+        if not o["objection"].startswith(LOSS_OBJECTION):
+            continue
+        answer = said.get(o["id"], "")
+        for rid in o["evidence"]:
+            if rid not in lost:
+                continue
+            false = [c for c in has if re.search(rf"(?<![\w-]){re.escape(c)}(?![\w-])", answer) and rid not in has[c]]
+            if false:
+                errs.append(f"{o['id']}: the answer names {', '.join(false)}, but {rid} is not in its sources and is "
+                            "still lost; put it in that capability's sources, or answer about it truthfully")
+            elif why(before, rid) == why(after, rid) and not re.search(rf"(?<![\w-]){re.escape(rid)}(?![\w-])", answer):
+                errs.append(f"{o['id']}: {rid} is still lost for the same reason; keep it in the capability that does "
+                            "it, rewrite its decision's reason about what it does, or answer kept naming it and why")
+    return errs
+
+
 # --- graph ---------------------------------------------------------------------------------
 
 def stop_at(state: dict) -> int:
-    return state.get("stop_at") or MAX_ROUNDS
+    return state.get("stop_at") or state.get("max_rounds") or MAX_ROUNDS
+
+
+POLICY = "policy"  # who approved a plan that every check passed, with no person asked
+
+
+def policy_blockers(state: dict, check_errors: list[str]) -> list[str]:
+    """Why a plan may not be approved without a person: an empty list means every check has passed on this very
+    version. A plan is approved by policy only when code, the critic and the loss check all have nothing left."""
+    why = []
+    if check_errors:
+        why.append(f"{len(check_errors)} code check problems")
+    open_ = [o["id"] for o in state.get("objections", []) if o["response"] == "open"]
+    if open_:
+        why.append(f"{len(open_)} open objections")
+    if (u := uncriticised(state)):
+        why.append(u)
+    loss = state.get("loss_seen")
+    if loss is None:
+        why.append("the loss check did not read this version")
+    elif loss["misfits"] or loss["unread"]:
+        why.append(f"the loss check found {loss['misfits']} reasons that do not fit and {loss['unread']} rules it "
+                   "could not read")
+    return why
 
 
 class JudgeState(TypedDict, total=False):
@@ -945,6 +1047,9 @@ class JudgeState(TypedDict, total=False):
     human_error: str
     wip: dict | None  # a revision that stopped before it was accepted; the next revision continues from it
     stop_at: int  # the critic round after which the plan goes to the person (MAX_ROUNDS unless revised)
+    max_rounds: int  # critic rounds before the plan goes to the person, when not MAX_ROUNDS
+    auto_approve: bool  # approve by policy when every check has passed (policy_blockers)
+    loss_seen: dict | None  # the last loss check: {"read", "misfits", "unread"}
     failure: str
 
 
@@ -974,6 +1079,8 @@ def build_judge_graph(model: Model | None, dossiers: dict[str, dict], baseline: 
                       checkpointer: Any, budget: Budget = Budget(max_turns=40)):
     tight = {"ensure_ascii": False, "sort_keys": True, "separators": (",", ":")}  # fewer tokens every turn
     pack = json.dumps(evidence_pack(dossiers, baseline), **tight)
+    if len(pack) > FULL_PACK_CHARS:  # more organs than fit in full: every item short, get_item for any in full
+        pack = json.dumps(focused_pack(dossiers, baseline, {}, []), **tight)
     get_item = _get_item_tool(dossiers)
     items = item_index(dossiers)
 
@@ -1016,6 +1123,7 @@ def build_judge_graph(model: Model | None, dossiers: dict[str, dict], baseline: 
             errs = check_plan(d.body, dossiers, baseline, pending)
             if state.get("plan") is not None:
                 errs += unchanged_but_said_changed(before, d.body, pending)
+                errs += unanswered_losses(before, d.body, pending)
             return errs
 
         submit = Tool("submit_plan", "Submit the plan. With no arguments it submits the draft built with the "
@@ -1037,6 +1145,8 @@ def build_judge_graph(model: Model | None, dossiers: dict[str, dict], baseline: 
                                        "stopped, or answer it as it is."}
             _save_wip(out_dir, d.body)  # paid for; the next run over the same dossiers continues from it
             return {"failure": f"the Judge did not produce an accepted plan ({r.outcome}: {r.detail})", "history": hist}
+        # Accepted: an unfinished draft of an earlier run is done with, and a later restart must start afresh.
+        (out_dir / "draft-wip.json").unlink(missing_ok=True)
         objs = list(state.get("objections", []))
         answers = {a["objection"]: a for a in r.submitted["responses"]}
         for o in objs:
@@ -1072,47 +1182,61 @@ def build_judge_graph(model: Model | None, dossiers: dict[str, dict], baseline: 
             return errs
 
         plan = state["plan"]
-        # The entity list and the field mappings are the largest part of a plan and are needed only to check
-        # the data model, so the critic reads them through view_plan instead of in every turn's prompt.
-        shown = dict(plan, shared_model={k: v for k, v in plan["shared_model"].items()
-                                         if k not in ("entities", "mappings")})
-        hidden = (f"shared_model.entities ({len(plan['shared_model']['entities'])} items) and "
-                  f"shared_model.mappings ({len(plan['shared_model']['mappings'])} items) are not shown here; "
-                  "view_plan shows them, a page at a time.")
+        # The critic reads a short form of the evidence and of the plan, and looks up what it needs in full with
+        # get_item and view_plan: in full, both no longer fitted in the model's context on a real run.
+        shown = plan_overview(plan)
+        hidden = shown.pop("note")
         after_person = state.get("stop_at") is not None and rnd == state["stop_at"]
         if after_person:
             # A revision a person asked for: check what this revision answered, with that evidence in full.
             recent = [o for o in state.get("objections", []) if o.get("round", 0) >= rnd - 1]
             evidence = json.dumps(focused_pack(dossiers, baseline, plan, recent), **tight)
         else:
-            evidence = pack
+            evidence = json.dumps(focused_pack(dossiers, baseline, plan, []), **tight)
+        earlier = state.get("objections", [])
+        theirs = [o for o in earlier if not o["objection"].startswith(LOSS_OBJECTION)]
         user = (f"Evidence (dossiers and baseline):\n{evidence}\n\nThe plan:\n{json.dumps(shown, **tight)}\n"
                 f"{hidden}\n\n"
-                f"Earlier objections and answers:\n{json.dumps(state.get('objections', []), **tight)}\n\n"
+                f"Earlier objections and answers:\n{json.dumps(theirs, **tight)}\n"
+                f"(and {len(earlier) - len(theirs)} objections of the loss check, each about lost rules whose "
+                "reason did not fit; code checks their answers)\n\n"
                 + ("This is the revision a person asked for. Check above all that each answer marked changed "
                    "really changed the plan and that each change is supported by the evidence. "
                    if after_person else "") + "Submit your objections.")
         submit = Tool("submit_objections", "Submit your objections (an empty list if none).", OBJECTIONS_SCHEMA, lambda _: "")
         view_plan = view_tool("view_plan", lambda s: plan_items(plan, s),
                               lambda: ", ".join(f"{s}: {len(plan_items(plan, s))}" for s in DRAFT_SECTIONS))
-        r = run_agent(for_reading(model), CRITIC_SYSTEM, user, [get_item, view_plan], submit, check_submit=check, budget=budget,
+        # The critic judges, so it runs on the run's own model: on the cheaper reading model it let a plan lose 124
+        # rules of human labeling under one sentence without an objection.
+        r = run_agent(model, CRITIC_SYSTEM, user, [get_item, view_plan], submit, check_submit=check, budget=budget,
                       name="judge critic")
         hist = list(state.get("history", []))
         objs = list(state.get("objections", []))
+        # Every lost rule is read against the reason given for it, by a second reader (losses.py): the critic reads
+        # the plan as a whole and let reasons through that were about other rules.
+        misfits, seen = check_losses(plan, dossiers, for_reading(model), budget, out_dir / "loss-checks")
+        loss_note = (f"; loss check: {seen['read']} lost rules read, {seen['misfits']} with a reason that does not "
+                     f"fit" + (f", {seen['unread']} not read" if seen["unread"] else ""))
         if r.submitted is None:
             hist.append({"at": _now(), "by": "critic", "action": "failed", "note": f"{r.outcome}: {r.detail}; the "
-                         "plan goes to the human without this round of criticism"})
-            return {"round": rnd, "stop_at": rnd, "history": hist}
+                         "plan goes to the human without this round of criticism" + loss_note})
+            new = [{"id": f"OBJ-{rnd}-{i}", "round": rnd, **o, "response": "open", "reason": ""}
+                   for i, o in enumerate(misfits, 1)]
+            return {"round": rnd, "stop_at": rnd, "history": hist, "objections": objs + new,
+                    "loss_seen": {k: seen[k] for k in ("read", "misfits", "unread")}}
+        found = list(r.submitted["objections"]) + misfits
         new = [{"id": f"OBJ-{rnd}-{i}", "round": rnd, "target": o["target"], "objection": o["objection"],
                 "evidence": o["evidence"], "response": "open", "reason": ""}
-               for i, o in enumerate(r.submitted["objections"], 1)]
-        hist.append({"at": _now(), "by": "critic", "action": "reviewed", "note": f"round {rnd}: {len(new)} objections"})
-        return {"round": rnd, "objections": objs + new, "history": hist}
+               for i, o in enumerate(found, 1)]
+        hist.append({"at": _now(), "by": "critic", "action": "reviewed",
+                     "note": f"round {rnd}: {len(new)} objections" + loss_note})
+        return {"round": rnd, "objections": objs + new, "history": hist,
+                "loss_seen": {k: seen[k] for k in ("read", "misfits", "unread")}}
 
     def after_critic(state: JudgeState) -> str:
-        # The last round's objections are answered too, and the person sees each answer. After that the plan goes to
-        # the person without another round, so "changed" answers of the last round are not re-read by the critic.
-        return "draft" if open_objs(state) else "write_draft"
+        # After the last round the plan goes to the person as the critic read it, with that round's objections shown
+        # open. Letting the Judge answer them first would hand the person a version no critic has read.
+        return "draft" if open_objs(state) and state.get("round", 0) < stop_at(state) else "write_draft"
 
     def write_draft(state: JudgeState) -> dict:
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -1128,6 +1252,18 @@ def build_judge_graph(model: Model | None, dossiers: dict[str, dict], baseline: 
 
     def human(state: JudgeState) -> Command:
         plan = compose_plan(state, dossiers)
+        blockers: list[str] = []
+        if state.get("auto_approve") and not state.get("human_error"):
+            blockers = policy_blockers(state, plan["check_errors"] or check_plan(
+                dict(state["plan"], responses=[]), dossiers, baseline, []))
+            if not blockers:
+                return _approve(state, POLICY, "every check passed: code checks, the critic and the loss check "
+                                               "have nothing open on this version")
+            hist = list(state.get("history", [])) + [{"at": _now(), "by": POLICY, "action": "not approved",
+                                                       "note": "; ".join(blockers)}]
+            state = dict(state, history=hist)
+            plan = compose_plan(state, dossiers)
+            _write(out_dir, plan, dossiers)
         answer = interrupt({
             "plan": str(out_dir / "plan.json"),
             "check_errors": plan["check_errors"],
@@ -1135,6 +1271,7 @@ def build_judge_graph(model: Model | None, dossiers: dict[str, dict], baseline: 
             "last_error": state.get("human_error", ""),
             "warning": uncriticised(state),
             "lost_rules": sum(len(o["lost_rules"]) for o in plan["organs"]),
+            "not_approved_by_policy": blockers,
             "expects": {"action": "approve | reject | edit | revise", "by": "your name", "note": "text (revise needs it)",
                         "edits": [{"organ": "<id>", "fate": "fuse|keep|drop", "into": "<target or null>", "reason": "..."},
                                   {"capability": "<CAP id>", "mode": "...", "reason": "..."},
@@ -1152,7 +1289,7 @@ def build_judge_graph(model: Model | None, dossiers: dict[str, dict], baseline: 
             objs.append({"id": f"OBJ-H-{n}", "round": max(1, state.get("round", 0)), "target": "plan",
                          "objection": f"{by}: {answer['note'].strip()}", "evidence": [], "response": "open", "reason": ""})
             hist.append({"at": _now(), "by": by, "action": "sent back", "note": answer["note"].strip()})
-            rnd = max(state.get("round", 0), MAX_ROUNDS)
+            rnd = max(state.get("round", 0), state.get("max_rounds") or MAX_ROUNDS)
             return Command(goto="draft", update={"objections": objs, "history": hist, "human_error": "",
                                                  "round": rnd, "stop_at": rnd + 1})
         if answer["action"] == "reject":
@@ -1168,12 +1305,14 @@ def build_judge_graph(model: Model | None, dossiers: dict[str, dict], baseline: 
             hist.append({"at": _now(), "by": by, "action": "edited", "note": f"{len(answer['edits'])} edits"})
             return Command(goto="write_draft", update={"plan": body, "human_records": records, "history": hist,
                                                        "check_errors": errs, "human_error": ""})
-        # approve
+        return _approve(dict(state, history=hist), by, answer.get("note", ""))
+
+    def _approve(state: dict, by: str, note: str) -> Command:
         errs = check_plan(dict(state["plan"], responses=[]), dossiers, baseline, [])
         if errs:
             return Command(goto="write_draft", update={"check_errors": errs, "human_error":
                                                        "cannot approve: the plan has check problems; edit it first"})
-        hist.append({"at": _now(), "by": by, "action": "approved", "note": answer.get("note", "")})
+        hist = list(state.get("history", [])) + [{"at": _now(), "by": by, "action": "approved", "note": note}]
         draft_plan = compose_plan(dict(state, history=hist, status="approved", approval=None, check_errors=[]), dossiers)
         approval = {"by": by, "at": _now(), "plan_sha256": plan_sha256(draft_plan)}
         return Command(goto="finalize", update={"status": "approved", "approval": approval, "history": hist,
@@ -1293,7 +1432,7 @@ def _summary(result: dict, out_dir: Path) -> dict:
 
 
 def run_judge(run_dir: str | Path, model: Model, baseline_path: str | Path, restart: bool = False,
-              budget: Budget = Budget(max_turns=40)) -> dict:
+              budget: Budget = Budget(max_turns=40), auto_approve: bool = False, rounds: int = MAX_ROUNDS) -> dict:
     run_dir = Path(run_dir)
     out_dir = run_dir / "judge"
     if (out_dir / "checkpoints.sqlite").exists():
@@ -1312,7 +1451,8 @@ def run_judge(run_dir: str | Path, model: Model, baseline_path: str | Path, rest
         graph = build_judge_graph(model, dossiers, baseline, out_dir, saver, budget)
         result = graph.invoke({"jar": run["field"], "run": run["run_id"], "plan": None, "round": 0, "objections": [],
                                "check_errors": [], "human_records": [], "history": [], "status": "draft",
-                               "approval": None, "human_error": "", "failure": ""}, CONFIG)
+                               "approval": None, "human_error": "", "failure": "", "auto_approve": auto_approve,
+                               "max_rounds": max(1, rounds)}, CONFIG)
     finally:
         conn.close()
     return _summary(result, out_dir)

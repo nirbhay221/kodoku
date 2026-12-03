@@ -1,0 +1,1302 @@
+{
+  "organ": "smssync",
+  "rules": [
+    "SMSSYNC-R-009",
+    "SMSSYNC-R-010",
+    "SMSSYNC-R-039",
+    "SMSSYNC-R-091",
+    "SMSSYNC-R-094",
+    "SMSSYNC-R-096",
+    "SMSSYNC-R-097",
+    "SMSSYNC-R-107",
+    "SMSSYNC-R-108",
+    "SMSSYNC-R-109",
+    "SMSSYNC-R-111",
+    "SMSSYNC-R-114",
+    "SMSSYNC-R-115",
+    "SMSSYNC-R-131",
+    "SMSSYNC-R-132",
+    "SMSSYNC-R-141",
+    "SMSSYNC-R-142",
+    "SMSSYNC-R-143",
+    "SMSSYNC-R-018",
+    "SMSSYNC-R-019",
+    "SMSSYNC-R-020",
+    "SMSSYNC-R-046",
+    "SMSSYNC-R-047",
+    "SMSSYNC-R-080",
+    "SMSSYNC-R-081",
+    "SMSSYNC-R-048",
+    "SMSSYNC-R-049",
+    "SMSSYNC-R-031",
+    "SMSSYNC-R-036",
+    "SMSSYNC-R-037",
+    "SMSSYNC-R-069",
+    "SMSSYNC-R-070",
+    "SMSSYNC-R-118",
+    "SMSSYNC-R-124",
+    "SMSSYNC-R-125",
+    "SMSSYNC-R-126",
+    "SMSSYNC-R-128"
+  ],
+  "tools": [
+    {
+      "name": "receive_sms",
+      "description": "Receive SMS from device, extract sender phone, body, timestamp, assign UUID, set status to PENDING/UNCONFIRMED",
+      "read_only": false,
+      "needs_confirmation": false,
+      "rules": [
+        "SMSSYNC-R-107",
+        "SMSSYNC-R-108",
+        "SMSSYNC-R-109",
+        "SMSSYNC-R-111",
+        "SMSSYNC-R-142",
+        "SMSSYNC-R-143"
+      ],
+      "input_schema": {
+        "type": "object",
+        "required": [
+          "sender_phone",
+          "body",
+          "timestamp"
+        ],
+        "properties": {
+          "sender_phone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000
+          },
+          "timestamp": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+          }
+        },
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "message_id",
+          "uuid",
+          "status"
+        ],
+        "properties": {
+          "message_id": {
+            "type": "string"
+          },
+          "uuid": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "description": "Import messages from device SMS database, mark as PENDING/FAILED with unique UUID",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "messages": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "body": {
+                  "maxLength": 10000,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sender_phone": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "timestamp": {
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sender_phone",
+                "body",
+                "timestamp"
+              ],
+              "type": "object"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "messages"
+        ],
+        "type": "object"
+      },
+      "name": "import_messages",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "imported_count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "imported_count",
+          "id"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "SMSSYNC-R-132",
+        "SMSSYNC-R-141",
+        "SMSSYNC-R-142",
+        "SMSSYNC-R-143"
+      ]
+    },
+    {
+      "name": "publish_pending_messages",
+      "description": "Publish pending messages to web service endpoint via HTTP POST, handling sync scheme configuration",
+      "read_only": false,
+      "needs_confirmation": false,
+      "rules": [
+        "SMSSYNC-R-131",
+        "SMSSYNC-R-039"
+      ],
+      "input_schema": {
+        "type": "object",
+        "required": [],
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "required": [
+          "published_count",
+          "pending_count"
+        ],
+        "properties": {
+          "published_count": {
+            "type": "integer"
+          },
+          "pending_count": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "description": "Mark message as SENT when HTTP POST returns 200/201 or SMS delivery succeeds",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "message_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "result_code": {
+            "type": "integer"
+          },
+          "result_message": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id",
+          "result_code"
+        ],
+        "type": "object"
+      },
+      "name": "mark_message_sent",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "SMSSYNC-R-010",
+        "SMSSYNC-R-091",
+        "SMSSYNC-R-094",
+        "SMSSYNC-R-096"
+      ]
+    },
+    {
+      "description": "Save message as PENDING with retry count when HTTP POST fails",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "message_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "retry_limit": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "message_id",
+          "retry_limit"
+        ],
+        "type": "object"
+      },
+      "name": "mark_message_failed",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "retries": {
+            "type": "integer"
+          },
+          "should_delete": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "retries",
+          "should_delete"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "SMSSYNC-R-009"
+      ]
+    },
+    {
+      "description": "Delete message after max retries exceeded",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "message_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_message",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "SMSSYNC-R-097"
+      ]
+    },
+    {
+      "description": "Show notification indicating SMS route operation success or failure",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success",
+          "message"
+        ],
+        "type": "object"
+      },
+      "name": "notify_route_result",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "notified": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "notified"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "SMSSYNC-R-114",
+        "SMSSYNC-R-115"
+      ]
+    },
+    {
+      "description": "Add log entry with timestamp for system events",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "enum": [
+              "info",
+              "warning",
+              "error"
+            ],
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "timestamp": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "level",
+          "timestamp"
+        ],
+        "type": "object"
+      },
+      "name": "add_log",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "log_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "log_id"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "SMSSYNC-R-018",
+        "SMSSYNC-R-046",
+        "SMSSYNC-R-047",
+        "SMSSYNC-R-080",
+        "SMSSYNC-R-081"
+      ]
+    },
+    {
+      "description": "Retrieve all log entries from repository",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "list_logs",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "logs": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "level": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "timestamp": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "message",
+                "level",
+                "timestamp"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "logs"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "SMSSYNC-R-020"
+      ]
+    },
+    {
+      "description": "Delete all log entries from repository",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "delete_all_logs",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "deleted_count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deleted_count"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "SMSSYNC-R-019"
+      ]
+    },
+    {
+      "description": "Send battery low alert to configured endpoints when battery drops below threshold",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "battery_level": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "phone_number": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "timestamp": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "battery_level",
+          "timestamp"
+        ],
+        "type": "object"
+      },
+      "name": "send_battery_alert",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "http_status": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "sms_sent": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "http_status",
+          "sms_sent"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "SMSSYNC-R-048",
+        "SMSSYNC-R-049"
+      ]
+    },
+    {
+      "description": "Post status update to Twitter for crisis response announcements",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "maxLength": 280,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "name": "post_to_twitter",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "posted": {
+            "type": "boolean"
+          },
+          "tweet_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "posted"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "SMSSYNC-R-031"
+      ]
+    },
+    {
+      "description": "Get localized error message for exception type",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "error_type": {
+            "enum": [
+              "FilterNotFoundException",
+              "MessageNotFoundException",
+              "NetworkError",
+              "ValidationError"
+            ],
+            "type": "string"
+          },
+          "locale": {
+            "maxLength": 10,
+            "minLength": 2,
+            "type": "string"
+          }
+        },
+        "required": [
+          "error_type"
+        ],
+        "type": "object"
+      },
+      "name": "get_error_message",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "SMSSYNC-R-036",
+        "SMSSYNC-R-037"
+      ]
+    },
+    {
+      "description": "Validate web service URL format before saving",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "name": "validate_service_url",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "valid": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valid"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "SMSSYNC-R-124"
+      ]
+    },
+    {
+      "description": "Toggle blacklist filter on or off",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "name": "toggle_blacklist_filter",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "SMSSYNC-R-125"
+      ]
+    },
+    {
+      "description": "Toggle whitelist filter on or off",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "name": "toggle_whitelist_filter",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "SMSSYNC-R-126"
+      ]
+    },
+    {
+      "description": "Check if service can be enabled, returns error if no active web services configured",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "check_service_requirements",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "can_enable": {
+            "type": "boolean"
+          },
+          "error_message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "can_enable"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "SMSSYNC-R-069",
+        "SMSSYNC-R-070",
+        "SMSSYNC-R-128"
+      ]
+    },
+    {
+      "description": "Show sync progress notification with progress information",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "current": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "current",
+          "total"
+        ],
+        "type": "object"
+      },
+      "name": "show_sync_progress",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "shown": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "shown"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "SMSSYNC-R-118"
+      ]
+    },
+    {
+      "description": "Receive verified incident from Ushahidi to trigger SMS alerts",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "record": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "incident_id": {
+                "type": "integer"
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 255
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 8000
+              },
+              "incident_date": {
+                "type": "string",
+                "minLength": 20,
+                "maxLength": 20,
+                "pattern": "^(?:(?:19|20)[0-9]{2}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|1[0-9]|2[0-8]))|(?:19(?:0[48]|[2468][048]|[13579][26])|20(?:[02468][048]|[13579][26]))-02-29)T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+              },
+              "mode": {
+                "type": "integer"
+              },
+              "active": {
+                "type": "boolean"
+              },
+              "verified": {
+                "type": "boolean"
+              },
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "location_name": {
+                "type": "string",
+                "maxLength": 255
+              },
+              "person_first_name": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "person_last_name": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "person_email": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "person_phone": {
+                "type": "string",
+                "maxLength": 50
+              },
+              "created": {
+                "type": "string",
+                "minLength": 20,
+                "maxLength": 20,
+                "pattern": "^(?:(?:19|20)[0-9]{2}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|1[0-9]|2[0-8]))|(?:19(?:0[48]|[2468][048]|[13579][26])|20(?:[02468][048]|[13579][26]))-02-29)T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+              },
+              "updated": {
+                "type": "string",
+                "minLength": 20,
+                "maxLength": 20,
+                "pattern": "^(?:(?:19|20)[0-9]{2}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|1[0-9]|2[0-8]))|(?:19(?:0[48]|[2468][048]|[13579][26])|20(?:[02468][048]|[13579][26]))-02-29)T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+              },
+              "user_id": {
+                "type": "integer"
+              },
+              "alert_status": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "required": [
+          "record"
+        ],
+        "type": "object"
+      },
+      "name": "receive_incident_alert",
+      "needs_confirmation": true,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "queued": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "queued"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": []
+    },
+    {
+      "description": "List all messages with their details",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "PENDING",
+              "SENT",
+              "FAILED",
+              "UNCONFIRMED"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_messages",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "messages": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "body": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "result_code": {
+                  "type": "integer"
+                },
+                "result_message": {
+                  "type": "string"
+                },
+                "retries": {
+                  "type": "integer"
+                },
+                "sender_phone": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "timestamp": {
+                  "type": "string"
+                },
+                "uuid": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "uuid",
+                "sender_phone",
+                "body",
+                "timestamp",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "messages"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": []
+    },
+    {
+      "description": "Get message by ID",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "message_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_message",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "result_code": {
+            "type": "integer"
+          },
+          "result_message": {
+            "type": "string"
+          },
+          "retries": {
+            "type": "integer"
+          },
+          "sender_phone": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string"
+          },
+          "uuid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "uuid",
+          "sender_phone",
+          "body",
+          "timestamp",
+          "status"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": []
+    },
+    {
+      "description": "List all battery alerts sent",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "list_battery_alerts",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "alerts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "battery_level": {
+                  "type": "integer"
+                },
+                "http_status": {
+                  "type": "integer"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "phone_number": {
+                  "type": "string"
+                },
+                "sms_sent": {
+                  "type": "boolean"
+                },
+                "timestamp": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "battery_level",
+                "timestamp",
+                "http_status",
+                "sms_sent"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "alerts"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": []
+    },
+    {
+      "description": "List all Twitter posts sent",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "list_twitter_posts",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "posts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "posted": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "tweet_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "status",
+                "posted"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "posts"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": []
+    },
+    {
+      "description": "List all received incident alerts",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "list_incident_alerts",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "alerts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "active": {
+                  "type": "boolean"
+                },
+                "alert_status": {
+                  "type": "integer"
+                },
+                "created": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "incident_date": {
+                  "type": "string"
+                },
+                "incident_id": {
+                  "type": "integer"
+                },
+                "latitude": {
+                  "type": "number"
+                },
+                "location_name": {
+                  "type": "string"
+                },
+                "longitude": {
+                  "type": "number"
+                },
+                "mode": {
+                  "type": "integer"
+                },
+                "person_email": {
+                  "type": "string"
+                },
+                "person_first_name": {
+                  "type": "string"
+                },
+                "person_last_name": {
+                  "type": "string"
+                },
+                "person_phone": {
+                  "type": "string"
+                },
+                "queued": {
+                  "type": "boolean"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                },
+                "user_id": {
+                  "type": "integer"
+                },
+                "verified": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "queued"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "alerts"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": []
+    }
+  ],
+  "baseline": [
+    {
+      "baseline_rule": "BL-01",
+      "how": "OAuth 2.1 / OpenID Connect authentication required for all tools except receive_incident_alert (which uses link-level security)"
+    },
+    {
+      "baseline_rule": "BL-02",
+      "how": "RBAC enforced: coordinator role required for add_log, delete_all_logs, toggle_blacklist_filter, toggle_whitelist_filter, validate_service_url, check_service_requirements; field reporter role not applicable (SMS sending is automatic)"
+    },
+    {
+      "baseline_rule": "BL-10",
+      "how": "All SMS message bodies and phone numbers encrypted at rest in store using AES-256-GCM before store.put() calls"
+    },
+    {
+      "baseline_rule": "BL-11",
+      "how": "Messages track delivery_confirmed_at timestamp; background job deletes messages older than configured retention period (default 30 days) after delivery confirmation"
+    },
+    {
+      "baseline_rule": "BL-12",
+      "how": "Public SMS delivery status API exposes only message UUID, status, and timestamp; phone numbers never included in public responses"
+    },
+    {
+      "baseline_rule": "BL-13",
+      "how": "All SMS content validated for length, encoding, and forbidden patterns; rate limiting enforced at 100 messages per hour per sender to prevent SMS flooding; additional global rate limit of 1000 messages per hour"
+    },
+    {
+      "baseline_rule": "BL-14",
+      "how": "OSV-Scanner integrated into CI pipeline to scan all Python dependencies for known vulnerabilities before deployment"
+    },
+    {
+      "baseline_rule": "BL-15",
+      "how": "Automated dependency upgrades blocked unless OSV-Scanner passes and all unit/integration tests pass"
+    },
+    {
+      "baseline_rule": "BL-16",
+      "how": "SBOM generated using pip-audit and cyclonedx-bom; GitHub Actions pinned by SHA-256 hash"
+    },
+    {
+      "baseline_rule": "BL-18",
+      "how": "Gateway configuration UI implements WCAG 2.2 AA: semantic HTML, ARIA labels, keyboard navigation, 4.5:1 contrast ratios, screen reader support"
+    },
+    {
+      "baseline_rule": "BL-19",
+      "how": "SMS templates and auto-replies support i18n using gettext; locale determined from recipient preferences or deployment default; all user-facing text extracted to .po files"
+    }
+  ],
+  "links": [
+    {
+      "link": "LINK-incident-to-sms",
+      "side": "to",
+      "carries": "Incident",
+      "tool": "receive_incident_alert"
+    }
+  ]
+}

@@ -102,8 +102,33 @@ def check_source(view: OrganView, src: dict) -> str | None:
     if len(quote.replace(" ", "")) < MIN_QUOTE_CHARS:
         return f"quote must contain at least {MIN_QUOTE_CHARS} non-space characters"
     if quote not in _norm("\n".join(lines[start - 1:end])):
-        return f"quote not found in {path} lines {start}-{end}"
+        return f"quote not found in {path} lines {start}-{end}" + _quote_hint(lines, src.get("quote") or "", start, end)
     return None
+
+
+def _quote_hint(lines: list[str], raw: str, start: int, end: int) -> str:
+    """What is wrong with a quote that was not found, so the reader can fix it rather than guess. The check itself
+    stays exact: this only says where the text really is, or that lines between the quoted ones were left out."""
+    parts = [p for p in (_norm(x) for x in raw.splitlines()) if p]
+    if not parts:
+        return ""
+    quote, n, seen = _norm(raw), len(parts), [_norm(x) for x in lines]
+    for i, line in enumerate(seen):  # the whole quote, as written, somewhere else in the file
+        if parts[0] in line and quote in _norm("\n".join(lines[i:i + n])):
+            return f"; that text is at lines {i + 1}-{min(i + n, len(lines))}, so cite those lines"
+    at, k = [], start - 1
+    for p in parts:  # each quoted line is in the range, in order, but lines between them were left out
+        while k < end and p not in seen[k]:
+            k += 1
+        if k >= end:
+            break
+        at.append(k)
+        k += 1
+    gaps = [a + 2 for a, b in zip(at, at[1:]) if b - a > 1]
+    if len(at) == n and gaps:
+        return (f"; its lines are there, but lines between them were left out (line {gaps[0]} first). Quote the lines "
+                "exactly as they stand, every line in between included, or quote fewer lines")
+    return ""
 
 
 def _evidence(sources: list[dict]) -> tuple[list[str], str]:

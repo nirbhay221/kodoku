@@ -1,0 +1,2207 @@
+{
+  "organ": "person-locator",
+  "rules": [
+    "PERSONFINDER-R-001",
+    "PERSONFINDER-R-016",
+    "PERSONFINDER-R-017",
+    "PERSONFINDER-R-018",
+    "PERSONFINDER-R-019",
+    "VESUVIUS-R-001",
+    "VESUVIUS-R-005",
+    "PERSONFINDER-R-023",
+    "PERSONFINDER-R-024",
+    "VESUVIUS-R-025",
+    "PERSONFINDER-R-002",
+    "PERSONFINDER-R-003",
+    "PERSONFINDER-R-015",
+    "PERSONFINDER-R-008",
+    "PERSONFINDER-R-007",
+    "PERSONFINDER-R-012",
+    "PERSONFINDER-R-013",
+    "VESUVIUS-R-004",
+    "VESUVIUS-R-018",
+    "VESUVIUS-R-021",
+    "PERSONFINDER-R-004",
+    "PERSONFINDER-R-005",
+    "PERSONFINDER-R-006",
+    "PERSONFINDER-R-009",
+    "PERSONFINDER-R-011",
+    "VESUVIUS-R-008",
+    "VESUVIUS-R-009",
+    "VESUVIUS-R-011",
+    "VESUVIUS-R-012",
+    "VESUVIUS-R-013",
+    "VESUVIUS-R-019",
+    "VESUVIUS-R-020",
+    "VESUVIUS-R-002",
+    "VESUVIUS-R-003"
+  ],
+  "tools": [
+    {
+      "description": "Create a new person record with PFIF-compliant fields. Generates unique UUID and entry_date timestamp. Accepts personal details, home address, photo, and reporter information.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "age": {
+            "maxLength": 10,
+            "type": "string"
+          },
+          "alternate_names": {
+            "maxLength": 5000,
+            "type": "string"
+          },
+          "author_email": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "author_name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "author_phone": {
+            "maxLength": 50,
+            "type": "string"
+          },
+          "date_of_birth": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 10000,
+            "type": "string"
+          },
+          "family_name": {
+            "maxLength": 50,
+            "minLength": 1,
+            "type": "string"
+          },
+          "full_name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "given_name": {
+            "maxLength": 50,
+            "minLength": 1,
+            "type": "string"
+          },
+          "home_city": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "home_country": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "home_neighborhood": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "home_postal_code": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "home_state": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "home_street": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "last_clothing": {
+            "maxLength": 10000,
+            "type": "string"
+          },
+          "last_seen": {
+            "maxLength": 10000,
+            "type": "string"
+          },
+          "max_age": {
+            "maximum": 150,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "min_age": {
+            "maximum": 150,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "photo_url": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "race": {
+            "maxLength": 10,
+            "type": "string"
+          },
+          "religion": {
+            "maxLength": 10,
+            "type": "string"
+          },
+          "sex": {
+            "maxLength": 10,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ali",
+              "mis",
+              "inj",
+              "dec",
+              "fnd",
+              "unk"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "given_name",
+          "family_name"
+        ],
+        "type": "object"
+      },
+      "name": "create_person",
+      "needs_confirmation": true,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "entry_date": {
+            "type": "string"
+          },
+          "person_id": {
+            "type": "string"
+          },
+          "person_uuid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_uuid",
+          "person_id",
+          "entry_date"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "PERSONFINDER-R-001",
+        "PERSONFINDER-R-016",
+        "PERSONFINDER-R-017",
+        "PERSONFINDER-R-018",
+        "PERSONFINDER-R-019",
+        "VESUVIUS-R-001",
+        "VESUVIUS-R-005"
+      ]
+    },
+    {
+      "description": "Retrieve a person record by UUID. Returns full person details including identifying information, contact details, incident association, and status.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "person_uuid": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_uuid"
+        ],
+        "type": "object"
+      },
+      "name": "get_person",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "age": {
+            "type": "string"
+          },
+          "alternate_names": {
+            "type": "string"
+          },
+          "author_email": {
+            "type": "string"
+          },
+          "author_name": {
+            "type": "string"
+          },
+          "author_phone": {
+            "type": "string"
+          },
+          "blood_type": {
+            "type": "string"
+          },
+          "date_of_birth": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "entry_date": {
+            "type": "string"
+          },
+          "expiry_date": {
+            "type": "string"
+          },
+          "eye_color": {
+            "type": "string"
+          },
+          "family_name": {
+            "type": "string"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "given_name": {
+            "type": "string"
+          },
+          "hair_color": {
+            "type": "string"
+          },
+          "height": {
+            "type": "string"
+          },
+          "home_city": {
+            "type": "string"
+          },
+          "home_country": {
+            "type": "string"
+          },
+          "home_neighborhood": {
+            "type": "string"
+          },
+          "home_postal_code": {
+            "type": "string"
+          },
+          "home_state": {
+            "type": "string"
+          },
+          "home_street": {
+            "type": "string"
+          },
+          "hospital_uuid": {
+            "type": "string"
+          },
+          "incident_id": {
+            "type": "integer"
+          },
+          "injuries": {
+            "type": "string"
+          },
+          "last_clothing": {
+            "type": "string"
+          },
+          "last_seen": {
+            "type": "string"
+          },
+          "last_updated": {
+            "type": "string"
+          },
+          "max_age": {
+            "type": "integer"
+          },
+          "min_age": {
+            "type": "integer"
+          },
+          "person_uuid": {
+            "type": "string"
+          },
+          "photo_url": {
+            "type": "string"
+          },
+          "physical_comments": {
+            "type": "string"
+          },
+          "profile_urls": {
+            "type": "string"
+          },
+          "race": {
+            "type": "string"
+          },
+          "religion": {
+            "type": "string"
+          },
+          "sex": {
+            "type": "string"
+          },
+          "skin_color": {
+            "type": "string"
+          },
+          "source_date": {
+            "type": "string"
+          },
+          "source_name": {
+            "type": "string"
+          },
+          "source_url": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "weight": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_uuid"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "PERSONFINDER-R-023",
+        "PERSONFINDER-R-024",
+        "VESUVIUS-R-001",
+        "VESUVIUS-R-005"
+      ]
+    },
+    {
+      "description": "Search for person records matching criteria. Returns list of persons with optional filters for name, location, age range, sex, status, hospital. Used by AI to find potential matches before confirmation.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "age_max": {
+            "maximum": 150,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "age_min": {
+            "maximum": 150,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "home_city": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "home_country": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "home_state": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "hospital_uuid": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "name_query": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "sex": {
+            "maxLength": 10,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ali",
+              "mis",
+              "inj",
+              "dec",
+              "fnd",
+              "unk"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "search_persons",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "records": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "age": {
+                  "type": "string"
+                },
+                "family_name": {
+                  "type": "string"
+                },
+                "given_name": {
+                  "type": "string"
+                },
+                "home_city": {
+                  "type": "string"
+                },
+                "home_country": {
+                  "type": "string"
+                },
+                "home_state": {
+                  "type": "string"
+                },
+                "hospital_uuid": {
+                  "type": "string"
+                },
+                "last_seen": {
+                  "type": "string"
+                },
+                "person_uuid": {
+                  "type": "string"
+                },
+                "sex": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "person_uuid"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "records"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "PERSONFINDER-R-023",
+        "PERSONFINDER-R-024",
+        "VESUVIUS-R-001",
+        "VESUVIUS-R-005",
+        "VESUVIUS-R-025"
+      ]
+    },
+    {
+      "description": "Record a confirmed match between person records or between a person and external reference. Used after AI proposes a match and human approves it.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "confidence_score": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "matched_with_external_id": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "matched_with_person_uuid": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "match_reason": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "person_uuid": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_uuid"
+        ],
+        "type": "object"
+      },
+      "name": "record_person_match",
+      "needs_confirmation": true,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "match_recorded": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "match_recorded"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "PERSONFINDER-R-023",
+        "VESUVIUS-R-001"
+      ]
+    },
+    {
+      "description": "Add a status update note to a person record. Includes author information, note text, contact details, and optional status update.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "author_email": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "author_made_contact": {
+            "type": "boolean"
+          },
+          "author_name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "author_phone": {
+            "maxLength": 50,
+            "type": "string"
+          },
+          "email_of_found_person": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "last_known_location": {
+            "maxLength": 10000,
+            "type": "string"
+          },
+          "person_uuid": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "phone_of_found_person": {
+            "maxLength": 50,
+            "type": "string"
+          },
+          "photo_url": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ali",
+              "mis",
+              "inj",
+              "dec",
+              "fnd"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_uuid",
+          "text"
+        ],
+        "type": "object"
+      },
+      "name": "add_note",
+      "needs_confirmation": true,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "entry_date": {
+            "type": "string"
+          },
+          "note_id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "note_id",
+          "entry_date"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "PERSONFINDER-R-015",
+        "VESUVIUS-R-001"
+      ]
+    },
+    {
+      "description": "Update the status and location fields of a person record. Allows updating found/missing status, medical status, and last known location.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "home_city": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "home_country": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "home_state": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "hospital_uuid": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "last_seen": {
+            "maxLength": 10000,
+            "type": "string"
+          },
+          "person_uuid": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ali",
+              "mis",
+              "inj",
+              "dec",
+              "fnd",
+              "unk"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_uuid"
+        ],
+        "type": "object"
+      },
+      "name": "update_person_status",
+      "needs_confirmation": true,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "last_updated": {
+            "type": "string"
+          },
+          "status_updated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "status_updated",
+          "last_updated"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "PERSONFINDER-R-001",
+        "PERSONFINDER-R-002",
+        "PERSONFINDER-R-003",
+        "VESUVIUS-R-001"
+      ]
+    },
+    {
+      "description": "Request expiration of a person record for data retention or privacy compliance. Sets expiry_date and marks record for deletion after approval.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "expiry_reason": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "person_uuid": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_uuid"
+        ],
+        "type": "object"
+      },
+      "name": "request_person_expiry",
+      "needs_confirmation": true,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "expiry_date": {
+            "type": "string"
+          },
+          "expiry_requested": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "expiry_requested",
+          "expiry_date"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "PERSONFINDER-R-002",
+        "PERSONFINDER-R-003",
+        "PERSONFINDER-R-004",
+        "PERSONFINDER-R-005",
+        "PERSONFINDER-R-006"
+      ]
+    },
+    {
+      "name": "list_persons_for_incident",
+      "description": "List person records that may match incidents. Returns all person records for incident matching workflow.",
+      "read_only": true,
+      "needs_confirmation": false,
+      "rules": [
+        "PERSONFINDER-R-023",
+        "VESUVIUS-R-001",
+        "VESUVIUS-R-005"
+      ],
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "records": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "person_uuid": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "full_name": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "given_name": {
+                  "type": "string",
+                  "maxLength": 50
+                },
+                "family_name": {
+                  "type": "string",
+                  "maxLength": 50
+                },
+                "alternate_names": {
+                  "type": "string",
+                  "maxLength": 8000
+                },
+                "sex": {
+                  "type": "string",
+                  "maxLength": 10
+                },
+                "date_of_birth": {
+                  "type": "string",
+                  "pattern": "^(?:(?:19|20)[0-9]{2}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|1[0-9]|2[0-8]))|(?:19(?:0[48]|[2468][048]|[13579][26])|20(?:[02468][048]|[13579][26]))-02-29)$",
+                  "minLength": 10,
+                  "maxLength": 10
+                },
+                "age": {
+                  "type": "string",
+                  "maxLength": 10
+                },
+                "min_age": {
+                  "type": "integer"
+                },
+                "max_age": {
+                  "type": "integer"
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 8000
+                },
+                "photo_url": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "home_street": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "home_neighborhood": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "home_city": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "home_state": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "home_postal_code": {
+                  "type": "string",
+                  "maxLength": 20
+                },
+                "home_country": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "status": {
+                  "type": "string",
+                  "maxLength": 3
+                },
+                "entry_date": {
+                  "type": "string",
+                  "minLength": 20,
+                  "maxLength": 20,
+                  "pattern": "^(?:(?:19|20)[0-9]{2}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|1[0-9]|2[0-8]))|(?:19(?:0[48]|[2468][048]|[13579][26])|20(?:[02468][048]|[13579][26]))-02-29)T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+                },
+                "expiry_date": {
+                  "type": "string",
+                  "minLength": 20,
+                  "maxLength": 20,
+                  "pattern": "^(?:(?:19|20)[0-9]{2}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|1[0-9]|2[0-8]))|(?:19(?:0[48]|[2468][048]|[13579][26])|20(?:[02468][048]|[13579][26]))-02-29)T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+                },
+                "incident_id": {
+                  "type": "integer"
+                },
+                "hospital_uuid": {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                "race": {
+                  "type": "string",
+                  "maxLength": 10
+                },
+                "religion": {
+                  "type": "string",
+                  "maxLength": 10
+                },
+                "last_seen": {
+                  "type": "string",
+                  "maxLength": 8000
+                },
+                "last_clothing": {
+                  "type": "string",
+                  "maxLength": 8000
+                },
+                "blood_type": {
+                  "type": "string",
+                  "maxLength": 10
+                },
+                "height": {
+                  "type": "string",
+                  "maxLength": 10
+                },
+                "weight": {
+                  "type": "string",
+                  "maxLength": 10
+                },
+                "eye_color": {
+                  "type": "string",
+                  "maxLength": 50
+                },
+                "skin_color": {
+                  "type": "string",
+                  "maxLength": 50
+                },
+                "hair_color": {
+                  "type": "string",
+                  "maxLength": 50
+                },
+                "injuries": {
+                  "type": "string",
+                  "maxLength": 8000
+                },
+                "physical_comments": {
+                  "type": "string",
+                  "maxLength": 8000
+                },
+                "author_name": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "author_email": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "author_phone": {
+                  "type": "string",
+                  "maxLength": 50
+                },
+                "source_name": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "source_url": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "source_date": {
+                  "type": "string",
+                  "minLength": 20,
+                  "maxLength": 20,
+                  "pattern": "^(?:(?:19|20)[0-9]{2}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|1[0-9]|2[0-8]))|(?:19(?:0[48]|[2468][048]|[13579][26])|20(?:[02468][048]|[13579][26]))-02-29)T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+                },
+                "profile_urls": {
+                  "type": "string",
+                  "maxLength": 8000
+                },
+                "verified": {
+                  "type": "boolean"
+                },
+                "last_updated": {
+                  "type": "string",
+                  "minLength": 20,
+                  "maxLength": 20,
+                  "pattern": "^(?:(?:19|20)[0-9]{2}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|1[0-9]|2[0-8]))|(?:19(?:0[48]|[2468][048]|[13579][26])|20(?:[02468][048]|[13579][26]))-02-29)T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "records"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "description": "Accept a person record from an incident report. Creates or updates person record from incident data. Used when incident reports describe missing individuals.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "record": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "person_uuid": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "full_name": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "given_name": {
+                "type": "string",
+                "maxLength": 50
+              },
+              "family_name": {
+                "type": "string",
+                "maxLength": 50
+              },
+              "alternate_names": {
+                "type": "string",
+                "maxLength": 8000
+              },
+              "sex": {
+                "type": "string",
+                "maxLength": 10
+              },
+              "date_of_birth": {
+                "type": "string",
+                "pattern": "^(?:(?:19|20)[0-9]{2}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|1[0-9]|2[0-8]))|(?:19(?:0[48]|[2468][048]|[13579][26])|20(?:[02468][048]|[13579][26]))-02-29)$",
+                "minLength": 10,
+                "maxLength": 10
+              },
+              "age": {
+                "type": "string",
+                "maxLength": 10
+              },
+              "min_age": {
+                "type": "integer"
+              },
+              "max_age": {
+                "type": "integer"
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 8000
+              },
+              "photo_url": {
+                "type": "string",
+                "maxLength": 255
+              },
+              "home_street": {
+                "type": "string",
+                "maxLength": 255
+              },
+              "home_neighborhood": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "home_city": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "home_state": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "home_postal_code": {
+                "type": "string",
+                "maxLength": 20
+              },
+              "home_country": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "status": {
+                "type": "string",
+                "maxLength": 3
+              },
+              "entry_date": {
+                "type": "string",
+                "minLength": 20,
+                "maxLength": 20,
+                "pattern": "^(?:(?:19|20)[0-9]{2}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|1[0-9]|2[0-8]))|(?:19(?:0[48]|[2468][048]|[13579][26])|20(?:[02468][048]|[13579][26]))-02-29)T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+              },
+              "expiry_date": {
+                "type": "string",
+                "minLength": 20,
+                "maxLength": 20,
+                "pattern": "^(?:(?:19|20)[0-9]{2}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|1[0-9]|2[0-8]))|(?:19(?:0[48]|[2468][048]|[13579][26])|20(?:[02468][048]|[13579][26]))-02-29)T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+              },
+              "incident_id": {
+                "type": "integer"
+              },
+              "hospital_uuid": {
+                "type": "string",
+                "maxLength": 32
+              },
+              "race": {
+                "type": "string",
+                "maxLength": 10
+              },
+              "religion": {
+                "type": "string",
+                "maxLength": 10
+              },
+              "last_seen": {
+                "type": "string",
+                "maxLength": 8000
+              },
+              "last_clothing": {
+                "type": "string",
+                "maxLength": 8000
+              },
+              "blood_type": {
+                "type": "string",
+                "maxLength": 10
+              },
+              "height": {
+                "type": "string",
+                "maxLength": 10
+              },
+              "weight": {
+                "type": "string",
+                "maxLength": 10
+              },
+              "eye_color": {
+                "type": "string",
+                "maxLength": 50
+              },
+              "skin_color": {
+                "type": "string",
+                "maxLength": 50
+              },
+              "hair_color": {
+                "type": "string",
+                "maxLength": 50
+              },
+              "injuries": {
+                "type": "string",
+                "maxLength": 8000
+              },
+              "physical_comments": {
+                "type": "string",
+                "maxLength": 8000
+              },
+              "author_name": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "author_email": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "author_phone": {
+                "type": "string",
+                "maxLength": 50
+              },
+              "source_name": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "source_url": {
+                "type": "string",
+                "maxLength": 255
+              },
+              "source_date": {
+                "type": "string",
+                "minLength": 20,
+                "maxLength": 20,
+                "pattern": "^(?:(?:19|20)[0-9]{2}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|1[0-9]|2[0-8]))|(?:19(?:0[48]|[2468][048]|[13579][26])|20(?:[02468][048]|[13579][26]))-02-29)T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+              },
+              "profile_urls": {
+                "type": "string",
+                "maxLength": 8000
+              },
+              "verified": {
+                "type": "boolean"
+              },
+              "last_updated": {
+                "type": "string",
+                "minLength": 20,
+                "maxLength": 20,
+                "pattern": "^(?:(?:19|20)[0-9]{2}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|1[0-9]|2[0-8]))|(?:19(?:0[48]|[2468][048]|[13579][26])|20(?:[02468][048]|[13579][26]))-02-29)T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+              }
+            }
+          }
+        },
+        "required": [
+          "record"
+        ],
+        "type": "object"
+      },
+      "name": "accept_person_from_incident",
+      "needs_confirmation": true,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "created": {
+            "type": "boolean"
+          },
+          "person_uuid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_uuid",
+          "created"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "PERSONFINDER-R-001",
+        "VESUVIUS-R-001",
+        "VESUVIUS-R-005"
+      ]
+    },
+    {
+      "description": "List person matches recorded by record_person_match. Returns all confirmed matches with confidence scores and reasons.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "person_uuid": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_person_matches",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "records": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "confidence_score": {
+                  "type": "number"
+                },
+                "match_reason": {
+                  "type": "string"
+                },
+                "matched_with_external_id": {
+                  "type": "string"
+                },
+                "matched_with_person_uuid": {
+                  "type": "string"
+                },
+                "person_uuid": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "records"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "PERSONFINDER-R-023",
+        "VESUVIUS-R-001"
+      ]
+    },
+    {
+      "description": "Export person records as PFIF 1.4 XML feed with optional field filtering. Returns list of person records formatted for PFIF export.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "exclude_fields": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "max_records": {
+            "maximum": 10000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "min_entry_date": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "export_pfif",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "records": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "age": {
+                  "type": "string"
+                },
+                "alternate_names": {
+                  "type": "string"
+                },
+                "author_email": {
+                  "type": "string"
+                },
+                "author_name": {
+                  "type": "string"
+                },
+                "author_phone": {
+                  "type": "string"
+                },
+                "date_of_birth": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "entry_date": {
+                  "type": "string"
+                },
+                "expiry_date": {
+                  "type": "string"
+                },
+                "family_name": {
+                  "type": "string"
+                },
+                "full_name": {
+                  "type": "string"
+                },
+                "given_name": {
+                  "type": "string"
+                },
+                "home_city": {
+                  "type": "string"
+                },
+                "home_country": {
+                  "type": "string"
+                },
+                "home_neighborhood": {
+                  "type": "string"
+                },
+                "home_postal_code": {
+                  "type": "string"
+                },
+                "home_state": {
+                  "type": "string"
+                },
+                "home_street": {
+                  "type": "string"
+                },
+                "person_uuid": {
+                  "type": "string"
+                },
+                "photo_url": {
+                  "type": "string"
+                },
+                "profile_urls": {
+                  "type": "string"
+                },
+                "sex": {
+                  "type": "string"
+                },
+                "source_date": {
+                  "type": "string"
+                },
+                "source_name": {
+                  "type": "string"
+                },
+                "source_url": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "records"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "PERSONFINDER-R-008"
+      ]
+    },
+    {
+      "description": "Import person records from PFIF 1.4 XML with validation and duplicate detection. Validates mandatory fields, ID uniqueness, and record expiry dates. Returns import job ID.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "min_entry_date": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+            "type": "string"
+          },
+          "pfif_data": {
+            "maxLength": 5000000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "skip": {
+            "maximum": 100000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pfif_data"
+        ],
+        "type": "object"
+      },
+      "name": "import_pfif",
+      "needs_confirmation": true,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "import_job_id": {
+            "type": "string"
+          },
+          "imported_count": {
+            "type": "integer"
+          },
+          "skipped_count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "imported_count",
+          "skipped_count",
+          "import_job_id",
+          "errors"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "PERSONFINDER-R-007",
+        "PERSONFINDER-R-012",
+        "PERSONFINDER-R-013"
+      ]
+    },
+    {
+      "description": "Compare two PFIF XML files and report differences. Accepts XML content or URLs, with options for case sensitivity and field filtering.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "case_sensitive": {
+            "type": "boolean"
+          },
+          "exclude_fields": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "pfif_data_a": {
+            "maxLength": 5000000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "pfif_data_b": {
+            "maxLength": 5000000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "pfif_data_a",
+          "pfif_data_b"
+        ],
+        "type": "object"
+      },
+      "name": "diff_pfif",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "added_count": {
+            "type": "integer"
+          },
+          "changed_count": {
+            "type": "integer"
+          },
+          "differences": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "new_value": {
+                  "type": "string"
+                },
+                "old_value": {
+                  "type": "string"
+                },
+                "person_uuid": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "removed_count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "added_count",
+          "removed_count",
+          "changed_count",
+          "differences"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "PERSONFINDER-R-011"
+      ]
+    },
+    {
+      "description": "List audit log entries showing changes to person records. Returns revision history with old and new values, changed fields, user, and timestamp.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "person_uuid": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "user_id": {
+            "maximum": 999999999,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_audit_log",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "records": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "changed_at": {
+                  "type": "string"
+                },
+                "field_name": {
+                  "type": "string"
+                },
+                "new_value": {
+                  "type": "string"
+                },
+                "old_value": {
+                  "type": "string"
+                },
+                "person_uuid": {
+                  "type": "string"
+                },
+                "table_name": {
+                  "type": "string"
+                },
+                "user_id": {
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "records"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "VESUVIUS-R-004"
+      ]
+    },
+    {
+      "description": "Monitor external person finder feed for changes. Loads feed XML, compares with previous version, detects new and removed entries, and returns change summary.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "feed_url": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "feed_url"
+        ],
+        "type": "object"
+      },
+      "name": "monitor_feed",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "feed_title": {
+            "type": "string"
+          },
+          "new_entries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "removed_entries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "feed_title",
+          "new_entries",
+          "removed_entries"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "VESUVIUS-R-011",
+        "VESUVIUS-R-012",
+        "VESUVIUS-R-013"
+      ]
+    },
+    {
+      "description": "Validate user permissions for a specific action. Checks user group permissions and event access rights before granting module/function access.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "event_id": {
+            "maximum": 999999999,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "user_id": {
+            "maximum": 999999999,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id",
+          "action"
+        ],
+        "type": "object"
+      },
+      "name": "check_permission",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "allowed"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "VESUVIUS-R-018",
+        "VESUVIUS-R-021"
+      ]
+    },
+    {
+      "description": "Sanitize user input to prevent injection attacks. Cleans text inputs using HTML purifier rules, escaping HTML entities and validating data types.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "input_data": {
+            "maxLength": 50000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "input_data"
+        ],
+        "type": "object"
+      },
+      "name": "sanitize_input",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "sanitized_data": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sanitized_data"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "VESUVIUS-R-019",
+        "VESUVIUS-R-020"
+      ]
+    },
+    {
+      "description": "Validate triage category and status codes against standard disaster response protocols. Enforces Green/BH Green/Yellow/Red/Gray/Black for triage and ali/mis/inj/dec/fnd/unk for status.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ali",
+              "mis",
+              "inj",
+              "dec",
+              "fnd",
+              "unk"
+            ],
+            "type": "string"
+          },
+          "triage": {
+            "enum": [
+              "Green",
+              "BH Green",
+              "Yellow",
+              "Red",
+              "Gray",
+              "Black"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "validate_codes",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "status_description": {
+            "type": "string"
+          },
+          "triage_description": {
+            "type": "string"
+          },
+          "valid": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valid"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "VESUVIUS-R-002",
+        "VESUVIUS-R-003"
+      ]
+    },
+    {
+      "description": "List geographic locations from the location hierarchy with all details. Returns locations with UUIDs, names, and parent-child relationships.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "parent_id": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_locations",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "records": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "location_level": {
+                  "type": "string"
+                },
+                "location_name": {
+                  "type": "string"
+                },
+                "location_type": {
+                  "type": "string"
+                },
+                "location_uuid": {
+                  "type": "string"
+                },
+                "parent_id": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "records"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "VESUVIUS-R-008",
+        "VESUVIUS-R-009"
+      ]
+    },
+    {
+      "description": "List notes attached to a person record. Returns all notes with author information and status updates.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "person_uuid": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_notes",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "records": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "author_email": {
+                  "type": "string"
+                },
+                "author_made_contact": {
+                  "type": "boolean"
+                },
+                "author_name": {
+                  "type": "string"
+                },
+                "author_phone": {
+                  "type": "string"
+                },
+                "email_of_found_person": {
+                  "type": "string"
+                },
+                "entry_date": {
+                  "type": "string"
+                },
+                "last_known_location": {
+                  "type": "string"
+                },
+                "note_id": {
+                  "type": "integer"
+                },
+                "note_written_by_p_uuid": {
+                  "type": "string"
+                },
+                "person_uuid": {
+                  "type": "string"
+                },
+                "phone_of_found_person": {
+                  "type": "string"
+                },
+                "photo_url": {
+                  "type": "string"
+                },
+                "source_date": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "records"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "PERSONFINDER-R-015",
+        "VESUVIUS-R-001"
+      ]
+    },
+    {
+      "description": "List all person records with full details. Returns complete person data including all PFIF fields for verification and export.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_persons",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "records": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "age": {
+                  "type": "string"
+                },
+                "alternate_names": {
+                  "type": "string"
+                },
+                "author_email": {
+                  "type": "string"
+                },
+                "author_name": {
+                  "type": "string"
+                },
+                "author_phone": {
+                  "type": "string"
+                },
+                "blood_type": {
+                  "type": "string"
+                },
+                "date_of_birth": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "entry_date": {
+                  "type": "string"
+                },
+                "expiry_date": {
+                  "type": "string"
+                },
+                "eye_color": {
+                  "type": "string"
+                },
+                "family_name": {
+                  "type": "string"
+                },
+                "full_name": {
+                  "type": "string"
+                },
+                "given_name": {
+                  "type": "string"
+                },
+                "hair_color": {
+                  "type": "string"
+                },
+                "height": {
+                  "type": "string"
+                },
+                "home_city": {
+                  "type": "string"
+                },
+                "home_country": {
+                  "type": "string"
+                },
+                "home_neighborhood": {
+                  "type": "string"
+                },
+                "home_postal_code": {
+                  "type": "string"
+                },
+                "home_state": {
+                  "type": "string"
+                },
+                "home_street": {
+                  "type": "string"
+                },
+                "hospital_uuid": {
+                  "type": "string"
+                },
+                "incident_id": {
+                  "type": "integer"
+                },
+                "injuries": {
+                  "type": "string"
+                },
+                "last_clothing": {
+                  "type": "string"
+                },
+                "last_seen": {
+                  "type": "string"
+                },
+                "last_updated": {
+                  "type": "string"
+                },
+                "max_age": {
+                  "type": "integer"
+                },
+                "min_age": {
+                  "type": "integer"
+                },
+                "person_uuid": {
+                  "type": "string"
+                },
+                "photo_url": {
+                  "type": "string"
+                },
+                "physical_comments": {
+                  "type": "string"
+                },
+                "profile_urls": {
+                  "type": "string"
+                },
+                "race": {
+                  "type": "string"
+                },
+                "religion": {
+                  "type": "string"
+                },
+                "sex": {
+                  "type": "string"
+                },
+                "skin_color": {
+                  "type": "string"
+                },
+                "source_date": {
+                  "type": "string"
+                },
+                "source_name": {
+                  "type": "string"
+                },
+                "source_url": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "verified": {
+                  "type": "boolean"
+                },
+                "weight": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "records"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "PERSONFINDER-R-023",
+        "VESUVIUS-R-001"
+      ]
+    },
+    {
+      "description": "Get import job details by ID. Returns import metadata including counts and error list for PFIF, CSV, and location imports.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "import_job_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "import_job_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_import_job",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "failure_count": {
+            "type": "integer"
+          },
+          "import_job_id": {
+            "type": "string"
+          },
+          "import_type": {
+            "type": "string"
+          },
+          "imported_at": {
+            "type": "string"
+          },
+          "imported_count": {
+            "type": "integer"
+          },
+          "min_entry_date": {
+            "type": "string"
+          },
+          "skip": {
+            "type": "integer"
+          },
+          "skipped_count": {
+            "type": "integer"
+          },
+          "success_count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "import_job_id",
+          "errors"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "PERSONFINDER-R-007",
+        "PERSONFINDER-R-009",
+        "PERSONFINDER-R-012",
+        "PERSONFINDER-R-013",
+        "VESUVIUS-R-008",
+        "VESUVIUS-R-009"
+      ]
+    }
+  ],
+  "baseline": [
+    {
+      "baseline_rule": "BL-01",
+      "how": "OAuth 2.1 / OpenID Connect authentication enforced at API gateway level before tool execution. Passkey support added for field reporters through WebAuthn integration."
+    },
+    {
+      "baseline_rule": "BL-02",
+      "how": "Role-based access control implemented: coordinator role can view all records and approve matches; field reporter role can submit person records and notes; public role can search with redacted results."
+    },
+    {
+      "baseline_rule": "BL-10",
+      "how": "All PII fields (names, contact info, medical details, photo URLs, locations) encrypted at rest using AES-256-GCM. Encryption handled by storage layer before data persistence."
+    },
+    {
+      "baseline_rule": "BL-11",
+      "how": "PFIF expiry_date field tracked in person records. Consent tracking added via author_name field (reporter identity) and source_name field (data collection context). Request_person_expiry tool enforces explicit approval workflow."
+    },
+    {
+      "baseline_rule": "BL-12",
+      "how": "Public search results filtered in search_persons tool output: author_email, author_phone, home_street, home_postal_code redacted. Only home_city, home_state, home_country exposed. Full details require coordinator role."
+    },
+    {
+      "baseline_rule": "BL-13",
+      "how": "All database queries use parameterized store operations (store.find, store.get). Input validation enforced via JSON schema with strict types, lengths, and patterns. PFIF XML imports validated against schema before processing."
+    },
+    {
+      "baseline_rule": "BL-14",
+      "how": "OSV-Scanner integrated into CI pipeline to scan dependencies for known vulnerabilities before deployment."
+    },
+    {
+      "baseline_rule": "BL-15",
+      "how": "Automated dependency upgrades require passing OSV scan and full test suite before merge to main branch."
+    },
+    {
+      "baseline_rule": "BL-16",
+      "how": "SBOM generated from requirements.txt using CycloneDX. GitHub Actions pinned by commit hash in workflow files."
+    },
+    {
+      "baseline_rule": "BL-17",
+      "how": "Offline support implemented via service worker caching person search results and queuing person/note submissions for sync when connection restored."
+    },
+    {
+      "baseline_rule": "BL-18",
+      "how": "WCAG 2.2 AA compliance implemented: search forms use proper labels and ARIA attributes, person profile pages support screen readers, keyboard navigation enabled for all interactive elements, color contrast ratios meet AA standards."
+    },
+    {
+      "baseline_rule": "BL-19",
+      "how": "i18n support via gettext for UI strings. PFIF alternate_names field supports multiple language variants of person names. Language selection stored in user session."
+    },
+    {
+      "baseline_rule": "BL-20",
+      "how": "SMS interface implemented via Twilio webhook: users text person name to query endpoint, system responds with status and last known location. Mobile-optimized search interface for low-bandwidth scenarios."
+    }
+  ],
+  "links": [
+    {
+      "link": "LINK-person-to-incident",
+      "side": "from",
+      "carries": "Person",
+      "tool": "list_persons_for_incident"
+    },
+    {
+      "link": "LINK-incident-to-person",
+      "side": "to",
+      "carries": "Person",
+      "tool": "accept_person_from_incident"
+    }
+  ]
+}

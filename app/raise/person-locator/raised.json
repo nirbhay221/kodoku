@@ -1,0 +1,10 @@
+{
+  "target": "person-locator",
+  "prompt_version": "raise-3",
+  "plan_sha256": "6c2829a75c6e06f601ea699c9cc79ba6e1c634b0e02047c6057f9839850add65",
+  "contract_sha256": "19e59fff47bb4076c718f16027dc9de34b0b9dd7ae3d3f0c597c93852c8d77a4",
+  "impl_sha256": "54444d924877cada07024bfb7994cdfe0db432d76ba548a241fb3207045db629",
+  "tests_sha256": "44dcf420ebe46213d768f7f0ba0b43773920e998f4929e31371c28fbcf0a8635",
+  "mutation_score": 0.525,
+  "mcp_protocol": "2026-07-28"
+}

@@ -1,0 +1,621 @@
+{
+  "target": "smssync",
+  "organs": [
+    "smssync"
+  ],
+  "workflows": [
+    {
+      "name": "Delete All Logs",
+      "trigger": "User invokes DeleteLogUsecase",
+      "steps": [
+        "DeleteLogUsecase calls LogRepository.deleteLog()"
+      ],
+      "outcome": "All log entries deleted from database"
+    },
+    {
+      "name": "List All Logs",
+      "trigger": "User invokes ListLogUsecase",
+      "steps": [
+        "ListLogUsecase calls LogRepository.getLogs()"
+      ],
+      "outcome": "All log entries returned to caller"
+    },
+    {
+      "name": "Device Boot Recovery",
+      "trigger": "ACTION_BOOT_COMPLETED broadcast after device startup",
+      "steps": [
+        "BootReceiver detects boot completion",
+        "Logs device reboot event",
+        "If service enabled: shows notification and starts message results service",
+        "If auto sync enabled: starts sync pending messages service and schedules auto sync",
+        "If task check enabled: starts check task service and schedules task check"
+      ],
+      "outcome": "SMS sync and task check services resume operation on configured schedule"
+    }
+  ],
+  "rules": [
+    {
+      "id": "SMSSYNC-R-009",
+      "ears": "WHEN HTTP POST fails, THE SYSTEM SHALL save message as PENDING and retry up to configured retry limit"
+    },
+    {
+      "id": "SMSSYNC-R-010",
+      "ears": "WHEN HTTP POST to web service returns code 200 or 201, THE SYSTEM SHALL mark message as sent and move it to sent box"
+    },
+    {
+      "id": "SMSSYNC-R-039",
+      "ears": "WHEN SyncSchemeModel is deserialized from JSON, THE SYSTEM SHALL parse method, format, and all key field names from JSONObject"
+    },
+    {
+      "id": "SMSSYNC-R-091",
+      "ears": "WHEN SMS is delivered, THE SYSTEM SHALL record delivery result code and mark message SENT"
+    },
+    {
+      "id": "SMSSYNC-R-094",
+      "ears": "WHEN SMS send result is received, THE SYSTEM SHALL record the result code and message, and mark message as sent if successful"
+    },
+    {
+      "id": "SMSSYNC-R-096",
+      "ears": "WHEN SMS sent result succeeds, THE SYSTEM SHALL mark message as SENT via UpdateMessageService"
+    },
+    {
+      "id": "SMSSYNC-R-097",
+      "ears": "WHEN SMS sent fails and max retries exceeded, THE SYSTEM SHALL delete message via DeleteMessageService"
+    },
+    {
+      "id": "SMSSYNC-R-107",
+      "ears": "WHEN SMS is received by the device, THE SYSTEM SHALL extract message details (sender phone, body, timestamp) and assign unique UUID"
+    },
+    {
+      "id": "SMSSYNC-R-108",
+      "ears": "WHEN SMS is received by the device, THE SYSTEM SHALL extract message sender phone, body, and timestamp"
+    },
+    {
+      "id": "SMSSYNC-R-109",
+      "ears": "WHEN SMS is received, THE SYSTEM SHALL assign the message a unique UUID and set its type to PENDING with status UNCONFIRMED"
+    },
+    {
+      "id": "SMSSYNC-R-111",
+      "ears": "WHEN SMS is received, THE SYSTEM SHALL set message type to PENDING with status UNCONFIRMED"
+    },
+    {
+      "id": "SMSSYNC-R-114",
+      "ears": "WHEN SMS route operation completes, THE SYSTEM SHALL show notification indicating success or failure"
+    },
+    {
+      "id": "SMSSYNC-R-115",
+      "ears": "WHEN SMS route operation completes, THE SYSTEM SHALL show notification of success or failure"
+    },
+    {
+      "id": "SMSSYNC-R-131",
+      "ears": "WHEN user clicks sync button, THE SYSTEM SHALL publish pending messages to web services"
+    },
+    {
+      "id": "SMSSYNC-R-132",
+      "ears": "WHEN user views incoming messages, THE SYSTEM SHALL provide action to import messages from device SMS database"
+    },
+    {
+      "id": "SMSSYNC-R-141",
+      "ears": "WHEN importMessages imports a message THE SYSTEM SHALL mark it with status FAILED and type PENDING"
+    },
+    {
+      "id": "SMSSYNC-R-142",
+      "ears": "THE SYSTEM SHALL generate a unique UUID for each imported message"
+    },
+    {
+      "id": "SMSSYNC-R-143",
+      "ears": "THE SYSTEM SHALL generate a unique UUID string for each imported message"
+    },
+    {
+      "id": "SMSSYNC-R-018",
+      "ears": "WHEN AddLogUsecase is invoked THE SYSTEM SHALL add log entry to LogRepository"
+    },
+    {
+      "id": "SMSSYNC-R-019",
+      "ears": "WHEN DeleteLogUsecase is invoked THE SYSTEM SHALL delete all logs from repository"
+    },
+    {
+      "id": "SMSSYNC-R-020",
+      "ears": "WHEN ListLogUsecase is invoked THE SYSTEM SHALL retrieve all log entries from repository"
+    },
+    {
+      "id": "SMSSYNC-R-046",
+      "ears": "WHEN user creates a log entry, THE SYSTEM SHALL execute add log usecase with log entity and message"
+    },
+    {
+      "id": "SMSSYNC-R-047",
+      "ears": "WHEN add log completes successfully, THE SYSTEM SHALL notify view that log was added with row ID"
+    },
+    {
+      "id": "SMSSYNC-R-080",
+      "ears": "WHEN device shutdown is detected, THE SYSTEM SHALL log the shutdown timestamp to file manager"
+    },
+    {
+      "id": "SMSSYNC-R-081",
+      "ears": "WHEN device boots and service is enabled, THE SYSTEM SHALL log device reboot and show notification"
+    },
+    {
+      "id": "SMSSYNC-R-048",
+      "ears": "WHEN battery level drops low, THE SYSTEM SHALL POST alert with battery level to all enabled web services and send SMS alert to configured phone number"
+    },
+    {
+      "id": "SMSSYNC-R-049",
+      "ears": "WHEN low battery alert HTTP POST completes with HTTP 200 response, THE SYSTEM SHALL log successful alert to file manager"
+    },
+    {
+      "id": "SMSSYNC-R-031",
+      "ears": "THE SYSTEM SHALL provide TwitterClient singleton initialized with build configuration keys"
+    },
+    {
+      "id": "SMSSYNC-R-036",
+      "ears": "WHEN a FilterNotFoundException or MessageNotFoundException is caught, THE SYSTEM SHALL return a localized error string from Android resources"
+    },
+    {
+      "id": "SMSSYNC-R-037",
+      "ears": "WHEN an exception occurs in a presenter operation, THE SYSTEM SHALL map it to a localized error message via ErrorMessageFactory.create()"
+    },
+    {
+      "id": "SMSSYNC-R-069",
+      "ears": "WHEN user publishes all messages AND service is not enabled, THE SYSTEM SHALL show enable service message and return"
+    },
+    {
+      "id": "SMSSYNC-R-070",
+      "ears": "WHEN user publishes a single message AND service is not enabled, THE SYSTEM SHALL show enable service message and return"
+    },
+    {
+      "id": "SMSSYNC-R-118",
+      "ears": "WHILE sync is in progress, THE SYSTEM SHALL show notification with progress bar"
+    },
+    {
+      "id": "SMSSYNC-R-124",
+      "ears": "WHEN web service is added, THE SYSTEM SHALL validate URL format before allowing save"
+    },
+    {
+      "id": "SMSSYNC-R-125",
+      "ears": "WHEN user toggles blacklist filter, THE SYSTEM SHALL enable or disable blacklist filtering"
+    },
+    {
+      "id": "SMSSYNC-R-126",
+      "ears": "WHEN user toggles whitelist filter, THE SYSTEM SHALL enable or disable whitelist filtering"
+    },
+    {
+      "id": "SMSSYNC-R-128",
+      "ears": "WHEN user enables service integration without active web services, THE SYSTEM SHALL refuse and display error"
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "CAP-sms-intake",
+      "plain": "Receive SMS messages from phones, extract sender phone, body, timestamp, assign unique UUID, set initial state to PENDING/UNCONFIRMED, queue them, forward to web service endpoint via HTTP POST, mark as sent on 200/201 response, retry failed messages, record delivery status, track send results, delete after max retries, import messages from device SMS database, parse sync scheme configuration, and notify users of route success/failure.",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "SMSSYNC-R-009",
+        "SMSSYNC-R-010",
+        "SMSSYNC-R-039",
+        "SMSSYNC-R-091",
+        "SMSSYNC-R-094",
+        "SMSSYNC-R-096",
+        "SMSSYNC-R-097",
+        "SMSSYNC-R-107",
+        "SMSSYNC-R-108",
+        "SMSSYNC-R-109",
+        "SMSSYNC-R-111",
+        "SMSSYNC-R-114",
+        "SMSSYNC-R-115",
+        "SMSSYNC-R-131",
+        "SMSSYNC-R-132",
+        "SMSSYNC-R-141",
+        "SMSSYNC-R-142",
+        "SMSSYNC-R-143"
+      ]
+    },
+    {
+      "id": "CAP-system-logging",
+      "plain": "Record system activity logs (device events, service start/stop, connectivity changes, errors) with timestamps, support log retrieval and clearing, and store logs for audit and troubleshooting.",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "SMSSYNC-R-018",
+        "SMSSYNC-R-019",
+        "SMSSYNC-R-020",
+        "SMSSYNC-R-046",
+        "SMSSYNC-R-047",
+        "SMSSYNC-R-080",
+        "SMSSYNC-R-081"
+      ]
+    },
+    {
+      "id": "CAP-device-monitoring",
+      "plain": "Monitor device battery level and connectivity status, send alerts to configured endpoints when battery is low or connectivity is lost, and record alert delivery status.",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "SMSSYNC-R-048",
+        "SMSSYNC-R-049"
+      ]
+    },
+    {
+      "id": "CAP-twitter-posting",
+      "plain": "Post status updates to Twitter via authenticated API client for crisis response announcements and public information sharing.",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "SMSSYNC-R-031"
+      ]
+    },
+    {
+      "id": "CAP-internationalization",
+      "plain": "Provide localized error messages and UI text in user's language, supporting multiple languages and right-to-left scripts.",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "SMSSYNC-R-036",
+        "SMSSYNC-R-037"
+      ]
+    },
+    {
+      "id": "CAP-service-management",
+      "plain": "Configure SMS gateway services, validate web service URLs, control blacklist/whitelist keyword filtering, prevent service enablement without required configuration, and provide user feedback on service state.",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "SMSSYNC-R-069",
+        "SMSSYNC-R-070",
+        "SMSSYNC-R-118",
+        "SMSSYNC-R-124",
+        "SMSSYNC-R-125",
+        "SMSSYNC-R-126",
+        "SMSSYNC-R-128"
+      ]
+    }
+  ],
+  "entities": [
+    {
+      "fields": [
+        {
+          "meaning": "Unique incident identifier",
+          "name": "incident_id",
+          "type": "bigint"
+        },
+        {
+          "meaning": "Incident title or headline",
+          "name": "title",
+          "type": "string(255)"
+        },
+        {
+          "meaning": "Full incident description",
+          "name": "description",
+          "type": "text"
+        },
+        {
+          "meaning": "Date and time incident occurred",
+          "name": "incident_date",
+          "type": "datetime"
+        },
+        {
+          "meaning": "Incident mode: 1=web, 2=sms, 3=email, 4=twitter",
+          "name": "mode",
+          "type": "integer"
+        },
+        {
+          "meaning": "Whether incident is active/visible",
+          "name": "active",
+          "type": "boolean"
+        },
+        {
+          "meaning": "Whether incident is verified by admin",
+          "name": "verified",
+          "type": "boolean"
+        },
+        {
+          "meaning": "Latitude coordinate",
+          "name": "latitude",
+          "type": "double"
+        },
+        {
+          "meaning": "Longitude coordinate",
+          "name": "longitude",
+          "type": "double"
+        },
+        {
+          "meaning": "Location name or description",
+          "name": "location_name",
+          "type": "string(255)"
+        },
+        {
+          "meaning": "Name of person reporting incident",
+          "name": "person_first_name",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "Last name of person reporting incident",
+          "name": "person_last_name",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "Email of person reporting incident",
+          "name": "person_email",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "Phone of person reporting incident",
+          "name": "person_phone",
+          "type": "string(50)"
+        },
+        {
+          "meaning": "Incident created timestamp",
+          "name": "created",
+          "type": "datetime"
+        },
+        {
+          "meaning": "Incident updated timestamp",
+          "name": "updated",
+          "type": "datetime"
+        },
+        {
+          "meaning": "User ID who created incident",
+          "name": "user_id",
+          "type": "integer"
+        },
+        {
+          "meaning": "Alert status: 0=no alert, 1=pending alert, 2=alert sent",
+          "name": "alert_status",
+          "type": "integer"
+        }
+      ],
+      "name": "Incident",
+      "no_standard_reason": "No published standard exists for crisis incident reports. CAP (Common Alerting Protocol) covers alerts but not crowdsourced incident reports.",
+      "standards": []
+    },
+    {
+      "fields": [
+        {
+          "meaning": "Unique message identifier",
+          "name": "message_id",
+          "type": "integer"
+        },
+        {
+          "meaning": "Message type: 1=SMS inbox, 2=email, 3=twitter, 4=task",
+          "name": "message_type",
+          "type": "integer"
+        },
+        {
+          "meaning": "Sender phone number or account",
+          "name": "message_from",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "Recipient phone number or account",
+          "name": "message_to",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "Message text content",
+          "name": "message",
+          "type": "text"
+        },
+        {
+          "meaning": "Message received timestamp",
+          "name": "message_date",
+          "type": "datetime"
+        },
+        {
+          "meaning": "Message status: unconfirmed, failed, sent",
+          "name": "status",
+          "type": "string(20)"
+        },
+        {
+          "meaning": "Reporter ID who sent message",
+          "name": "reporter_id",
+          "type": "integer"
+        },
+        {
+          "meaning": "Incident ID if message created incident",
+          "name": "incident_id",
+          "type": "bigint"
+        },
+        {
+          "meaning": "Message UUID for tracking",
+          "name": "uuid",
+          "type": "string(128)"
+        },
+        {
+          "meaning": "Retry count for failed sends",
+          "name": "retries",
+          "type": "integer"
+        }
+      ],
+      "name": "Message",
+      "no_standard_reason": "Messages from multiple channels (SMS, email, Twitter) have channel-specific formats; no crisis messaging interchange standard exists.",
+      "standards": []
+    },
+    {
+      "fields": [
+        {
+          "meaning": "Unique reporter identifier",
+          "name": "reporter_id",
+          "type": "integer"
+        },
+        {
+          "meaning": "Reporter phone number or email",
+          "name": "service_account",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "Reporter level: 0=untrusted, 1=trusted, 2=fully trusted",
+          "name": "level",
+          "type": "integer"
+        },
+        {
+          "meaning": "Reporter name",
+          "name": "name",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "Reporter email",
+          "name": "email",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "Reporter phone",
+          "name": "phone",
+          "type": "string(50)"
+        },
+        {
+          "meaning": "Reporter location",
+          "name": "location",
+          "type": "string(255)"
+        },
+        {
+          "meaning": "Reporter created timestamp",
+          "name": "created",
+          "type": "datetime"
+        }
+      ],
+      "name": "Reporter",
+      "no_standard_reason": "Trusted reporter systems are deployment-specific trust models; no published standard exists.",
+      "standards": []
+    },
+    {
+      "fields": [
+        {
+          "meaning": "Unique collection/crisis identifier",
+          "name": "collection_id",
+          "type": "bigint"
+        },
+        {
+          "meaning": "Collection code or short name",
+          "name": "code",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "Collection display name",
+          "name": "name",
+          "type": "string(255)"
+        },
+        {
+          "meaning": "Collection description",
+          "name": "description",
+          "type": "text"
+        },
+        {
+          "meaning": "Whether collection is public",
+          "name": "public",
+          "type": "boolean"
+        },
+        {
+          "meaning": "Whether collection is trashed/deleted",
+          "name": "trashed",
+          "type": "boolean"
+        },
+        {
+          "meaning": "Whether ML classifier is enabled",
+          "name": "classifier_enabled",
+          "type": "boolean"
+        },
+        {
+          "meaning": "Data provider: twitter, facebook, rss, email, sms",
+          "name": "provider",
+          "type": "string(50)"
+        },
+        {
+          "meaning": "Collection status: running, stopped, warning",
+          "name": "status",
+          "type": "string(50)"
+        },
+        {
+          "meaning": "Collection created timestamp",
+          "name": "created",
+          "type": "datetime"
+        },
+        {
+          "meaning": "Collection start date",
+          "name": "start_date",
+          "type": "datetime"
+        },
+        {
+          "meaning": "Collection end date",
+          "name": "end_date",
+          "type": "datetime"
+        },
+        {
+          "meaning": "User ID who created collection",
+          "name": "user_id",
+          "type": "integer"
+        }
+      ],
+      "name": "Collection",
+      "no_standard_reason": "Crisis data collection configuration is AIDR-specific; no published standard exists for ML-enabled collection management.",
+      "standards": []
+    }
+  ],
+  "baseline_gaps": [
+    {
+      "baseline_rule": "BL-01",
+      "note": "SMSSync had no authentication for web interface",
+      "fix": "Implement OAuth 2.1 / OpenID Connect for SMS gateway management UI"
+    },
+    {
+      "baseline_rule": "BL-02",
+      "note": "SMSSync had no RBAC",
+      "fix": "Roles: coordinator (configure gateway, view logs), field reporter (not applicable - SMS sending is automatic)"
+    },
+    {
+      "baseline_rule": "BL-10",
+      "note": "SMSSync logged SMS content to plaintext files (SMSSYNC-S-005)",
+      "fix": "Encrypt stored SMS messages and phone numbers at rest"
+    },
+    {
+      "baseline_rule": "BL-11",
+      "note": "SMSSync had no retention policy",
+      "fix": "Track SMS retention period; delete messages after delivery confirmation"
+    },
+    {
+      "baseline_rule": "BL-12",
+      "note": "Need to implement public status check with token-based lookup",
+      "fix": "Public SMS delivery status API must not expose phone numbers"
+    },
+    {
+      "baseline_rule": "BL-13",
+      "note": "SMSSync had basic retry logic but no comprehensive rate limiting",
+      "fix": "Validate all SMS content; rate limit to prevent SMS flooding"
+    },
+    {
+      "baseline_rule": "BL-14",
+      "note": "No dependency scanning",
+      "fix": "Add OSV-Scanner to CI pipeline"
+    },
+    {
+      "baseline_rule": "BL-15",
+      "note": "No automated testing",
+      "fix": "Automated upgrades require scan + tests"
+    },
+    {
+      "baseline_rule": "BL-16",
+      "note": "No SBOM",
+      "fix": "Generate SBOM; pin actions by hash"
+    },
+    {
+      "baseline_rule": "BL-18",
+      "note": "Not documented",
+      "fix": "WCAG 2.2 AA compliance for gateway configuration UI"
+    },
+    {
+      "baseline_rule": "BL-19",
+      "note": "Need translation support for SMS responses",
+      "fix": "i18n support for SMS templates and auto-replies"
+    }
+  ],
+  "links": [
+    {
+      "id": "LINK-incident-to-sms",
+      "side": "to",
+      "carries": "Incident",
+      "plain": "Ushahidi-v2 sends verified incidents to smssync to trigger SMS alerts for subscribers within geographic radius",
+      "mode": "deterministic",
+      "touches_personal_records": true,
+      "other_target": "ushahidi-v2"
+    }
+  ]
+}

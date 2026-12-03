@@ -1,0 +1,10 @@
+{
+  "target": "crisismap",
+  "prompt_version": "raise-3",
+  "plan_sha256": "6c2829a75c6e06f601ea699c9cc79ba6e1c634b0e02047c6057f9839850add65",
+  "contract_sha256": "fc7a03a2cf7a42b3b48ee7b7825ce28a269b7823d89716b348ee14dae2ef8a96",
+  "impl_sha256": "f3b268bbaae3e28dc530d61a64c16c60c1b220c6141968b287c1d0191bf2f929",
+  "tests_sha256": "3bbbd7defe3c9cdd872d6731621794f26982f2ea57840bc11414a53d93a5b690",
+  "mutation_score": 0.675,
+  "mcp_protocol": "2026-07-28"
+}

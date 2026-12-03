@@ -69,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
                        help="reuse the checked findings of this earlier run for organs that did not change (no cost)")
     drain.add_argument("--check-claims", action="store_true",
                        help="have a second reader judge each rule against its code (calls a model; costs money)")
-    drain.add_argument("--only", nargs="+", metavar="ORGAN", help="drain only these organs of the jar")
+    drain.add_argument("--only", nargs="+", action="extend", metavar="ORGAN", help="drain only these organs of the jar")
     drain.add_argument("--folder", action="append", default=[], metavar="PREFIX",
                        help="send the second look only to missed folders that start with this (repeatable)")
     drain.add_argument("--no-second-look", action="store_true",
@@ -80,6 +80,11 @@ def main(argv: list[str] | None = None) -> int:
     judge.add_argument("run_dir")
     judge.add_argument("--baseline", default=".kiro/steering/security.md")
     judge.add_argument("--restart", action="store_true", help="discard an existing Judge run in this folder")
+    judge.add_argument("--turns", type=int, default=40, help="model turns per agent (on Kiro, three tool calls each)")
+    judge.add_argument("--auto-approve", action="store_true",
+                       help="approve the plan by policy when code checks, the critic and the loss check have nothing "
+                            "open; otherwise it waits for a person as usual")
+    judge.add_argument("--rounds", type=int, default=3, help="critic rounds before the plan goes to a person")
     _model_args(judge)
 
     ans = sub.add_parser("answer", help="approve, reject, edit or send back a waiting plan")
@@ -91,6 +96,7 @@ def main(argv: list[str] | None = None) -> int:
     act.add_argument("--revise", metavar="NOTE")
     act.add_argument("--edits", metavar="FILE", help="JSON list of edits")
     ans.add_argument("--note", default="")
+    ans.add_argument("--turns", type=int, default=40, help="model turns per agent (on Kiro, three tool calls each)")
     _model_args(ans)
 
     mcp = sub.add_parser("mcp", help="serve dossiers and plans read-only over MCP (stdio)")
@@ -99,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
 
     rai = sub.add_parser("raise", help="raise every target of an approved plan; Burn gates each one")
     rai.add_argument("run_dir")
-    rai.add_argument("--only", nargs="*", default=None, help="raise only these targets")
+    rai.add_argument("--only", nargs="+", action="extend", default=None, help="raise only these targets (repeatable)")
     rai.add_argument("--workers", type=int, default=2)
     rai.add_argument("--turns", type=int, default=40, help="model turns per agent")
     rai.add_argument("--minutes", type=float, default=None, help="time budget per agent (default 20 on an API, 240 on Kiro)")
@@ -240,6 +246,8 @@ def _print_summary(s: dict) -> None:
             print(f"  note: {p['last_error']}")
         if p.get("warning"):
             print(f"  WARNING: {p['warning']}")
+        if p.get("not_approved_by_policy"):
+            print(f"  not approved by policy: {'; '.join(p['not_approved_by_policy'])}")
         if p.get("lost_rules"):
             print(f"  the new app will not keep {p['lost_rules']} of the old rules; plan.md lists every one")
         if p.get("unresolved_objections"):
@@ -252,7 +260,8 @@ def _judge(args) -> int:
     from .judge import JudgeError, run_judge
     try:
         s = run_judge(args.run_dir, _model(args), args.baseline, restart=args.restart,
-                      budget=Budget(max_turns=40, max_seconds=_seconds(args)))
+                      budget=Budget(max_turns=args.turns, max_seconds=_seconds(args)),
+                      auto_approve=args.auto_approve, rounds=args.rounds)
     except JudgeError as e:
         print(e, file=sys.stderr)
         return 2
@@ -279,7 +288,7 @@ def _answer(args) -> int:
             print(f"cannot read edits: {e}", file=sys.stderr)
             return 2
     try:
-        s = answer_judge(args.run_dir, answer, model, budget=Budget(max_turns=40, max_seconds=_seconds(args)))
+        s = answer_judge(args.run_dir, answer, model, budget=Budget(max_turns=args.turns, max_seconds=_seconds(args)))
     except JudgeError as e:
         print(e, file=sys.stderr)
         return 2

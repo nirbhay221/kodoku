@@ -1,0 +1,463 @@
+{
+  "target": "crisismap",
+  "organs": [
+    "crisismap"
+  ],
+  "workflows": [
+    {
+      "name": "Feature selection with panel expansion",
+      "trigger": "User clicks on a map feature",
+      "steps": [
+        "Map view detects click on feature",
+        "SelectFeature_ emits SELECT_FEATURE event with featureData (position, layerId, content)",
+        "Presenter listens and calls panelView.selectFeature()",
+        "TabPanelView creates or updates DetailsTabItem with feature content",
+        "DetailsTabItem is loaded and selected in tab view",
+        "If panel is below map and not expanded, mapView pans to focus on feature position"
+      ],
+      "outcome": "Feature details displayed in panel with highlight marker on map"
+    },
+    {
+      "name": "Feature deselection",
+      "trigger": "User clicks elsewhere or closes feature panel",
+      "steps": [
+        "Map view emits DESELECT_FEATURE event",
+        "Presenter calls panelView.deselectFeature()",
+        "DetailsTabItem is removed from tab view",
+        "Highlight marker removed from map"
+      ],
+      "outcome": "Feature details panel closed, highlight removed"
+    },
+    {
+      "name": "Layer filter query update",
+      "trigger": "User enters filter text in search box",
+      "steps": [
+        "Filter query is debounced",
+        "appState.setFilterQuery() updates filter_query",
+        "FILTER_MATCHES_CHANGED event emitted with filtered layer IDs",
+        "appState.setMatchedLayers() updates matched_layer_ids"
+      ],
+      "outcome": "Panel updates to show only layers matching filter query"
+    }
+  ],
+  "rules": [
+    {
+      "id": "CRISISMAP-R-005",
+      "ears": "WHEN layer visibility changes THEN the system SHALL update enabled_layer_ids in app state and notify listeners"
+    },
+    {
+      "id": "CRISISMAP-R-010",
+      "ears": "WHEN a user generates a shareable link THEN the system SHALL encode the viewport (llbox), map type (t), enabled layers (layers), and filter query (q) into URI query parameters"
+    },
+    {
+      "id": "CRISISMAP-R-024",
+      "ears": "THE SYSTEM SHALL support layer types including KML, GEOJSON, GEORSS, TILE, CSV, GOOGLE_SPREADSHEET, FUSION, MAPS_ENGINE, TRAFFIC, TRANSIT, WEATHER, CLOUD, PLACES, WMS"
+    },
+    {
+      "id": "CRISISMAP-R-025",
+      "ears": "THE SYSTEM SHALL support folder layer types: UNLOCKED, LOCKED, and SINGLE_SELECT"
+    },
+    {
+      "id": "CRISISMAP-R-026",
+      "ears": "WHEN a layer is created from MapRoot THEN the system SHALL parse layer type, URL, opacity, min/max zoom, and visibility settings"
+    },
+    {
+      "id": "CRISISMAP-R-027",
+      "ears": "WHEN a layer's default_visibility is set to true THEN the system SHALL set default layer visibility based on visibility enum values DEFAULT_ON or ALWAYS_ON"
+    },
+    {
+      "id": "CRISISMAP-R-028",
+      "ears": "WHEN a CSV, GeoJSON, or Google Spreadsheet layer is loaded THEN the system SHALL parse title_template, description_template, latitude_field, longitude_field, icon_url_template, color_template, hotspot_template, and condition fields"
+    },
+    {
+      "id": "CRISISMAP-R-029",
+      "ears": "WHEN a CSV, GeoJSON or Spreadsheet layer is loaded THEN the system SHALL parse title_template and description_template for feature rendering"
+    },
+    {
+      "id": "CRISISMAP-R-030",
+      "ears": "WHEN a Fusion Tables layer is loaded THEN the system SHALL parse ft_select, ft_from, ft_where, and heatmap_enabled fields"
+    },
+    {
+      "id": "CRISISMAP-R-031",
+      "ears": "WHEN a Maps Engine layer is loaded THEN the system SHALL parse map_id, layer_id, and layer_key fields"
+    },
+    {
+      "id": "CRISISMAP-R-032",
+      "ears": "WHEN a Weather layer is loaded THEN the system SHALL parse label_color, temperature_unit, and wind_speed_unit fields"
+    },
+    {
+      "id": "CRISISMAP-R-038",
+      "ears": "WHEN features are clicked on the map THEN the system SHALL emit SELECT_FEATURE event with featureData including position, layerId, and content"
+    },
+    {
+      "id": "CRISISMAP-R-039",
+      "ears": "WHEN a feature details tab is closed or deselected THEN the system SHALL emit DESELECT_FEATURE event and remove highlight marker"
+    },
+    {
+      "id": "CRISISMAP-R-040",
+      "ears": "WHEN a user toggles a layer in the panel THEN the system SHALL update layer enabled state via TOGGLE_LAYER event"
+    },
+    {
+      "id": "CRISISMAP-R-041",
+      "ears": "WHEN a user adjusts layer opacity THEN the system SHALL update opacity via CHANGE_OPACITY event"
+    },
+    {
+      "id": "CRISISMAP-R-047",
+      "ears": "WHEN a user opens a details tab for a feature THEN the system SHALL pass the feature data to DetailsTabItem via loadFeatureData"
+    },
+    {
+      "id": "CRISISMAP-R-001",
+      "ears": "WHEN crowd report text is submitted THEN the system SHALL check text against configured spam phrases"
+    },
+    {
+      "id": "CRISISMAP-R-013",
+      "ears": "WHEN a user opens a feature on a map layer with crowd topics enabled THEN the system SHALL display a form to submit answers to survey questions and a comment"
+    },
+    {
+      "id": "CRISISMAP-R-014",
+      "ears": "WHEN survey question answers are entered THEN the system SHALL serialize answers_json with question ID mapped to choice ID or value"
+    },
+    {
+      "id": "CRISISMAP-R-015",
+      "ears": "WHEN a user interacts with the map THEN the system SHALL log analytics events for interactions like crowd report form clicks"
+    },
+    {
+      "id": "CRISISMAP-R-016",
+      "ears": "WHEN a NUMBER type survey question is answered THEN the system SHALL allow only digits and prevent non-numeric input"
+    },
+    {
+      "id": "CRISISMAP-R-018",
+      "ears": "WHEN users vote on a crowd report THEN the system SHALL POST vote_code to the vote_post_url endpoint"
+    },
+    {
+      "id": "CRISISMAP-R-019",
+      "ears": "WHEN a crowd report is submitted THEN the system SHALL POST form data including answers_json to the report_post_url"
+    },
+    {
+      "id": "CRISISMAP-R-020",
+      "ears": "WHEN a crowd report is submitted THEN the system SHALL POST the form data to the report_post_url"
+    },
+    {
+      "id": "CRISISMAP-R-021",
+      "ears": "WHEN a crowd report loads THEN the system SHALL query reports via JSONP with parameters ll (lat,lon), topic_ids, radii, and votes"
+    },
+    {
+      "id": "CRISISMAP-R-022",
+      "ears": "WHEN a crowd report is rendered THEN the system SHALL display answers with question title, choice label, or numeric value"
+    },
+    {
+      "id": "CRISISMAP-R-061",
+      "ears": "WHEN a reviewer toggles accept, downvote, or upvote for a report THEN THE SYSTEM SHALL ensure only one checkbox is checked at a time and uncheck the other vote options"
+    },
+    {
+      "id": "CRISISMAP-R-002",
+      "ears": "WHEN a crowd report is submitted via HTML form THEN the system SHALL validate XSRF token and CSRF form protection tokens"
+    },
+    {
+      "id": "CRISISMAP-R-051",
+      "ears": "THE SYSTEM SHALL require MAP_REVIEWER role to view crowd reports for a map and vote on them"
+    },
+    {
+      "id": "CRISISMAP-R-052",
+      "ears": "WHEN a map is blocked THEN the system SHALL prevent viewing and editing except by first owner"
+    },
+    {
+      "id": "CRISISMAP-R-053",
+      "ears": "THE SYSTEM SHALL organize maps into a domain-based multi-tenant structure where each map belongs to a domain"
+    },
+    {
+      "id": "CRISISMAP-R-054",
+      "ears": "WHEN a map is world_readable THEN the system SHALL allow any user to view it without MAP_VIEWER permission"
+    },
+    {
+      "id": "CRISISMAP-R-055",
+      "ears": "THE SYSTEM SHALL require CATALOG_EDITOR role to publish a map to the catalog"
+    },
+    {
+      "id": "CRISISMAP-R-056",
+      "ears": "THE SYSTEM SHALL require MAP_CREATOR role to create a new map in a domain"
+    },
+    {
+      "id": "CRISISMAP-R-057",
+      "ears": "THE SYSTEM SHALL require MAP_EDITOR role to save a new version of a map"
+    },
+    {
+      "id": "CRISISMAP-R-058",
+      "ears": "THE SYSTEM SHALL require MAP_OWNER role to change map permissions, block/unblock maps, or delete maps"
+    },
+    {
+      "id": "CRISISMAP-R-009",
+      "ears": "THE SYSTEM SHALL serialize and deserialize app state to URI with parameters: hl (language), llbox (viewport), t (map type), layers (enabled layers), q (filter query)"
+    },
+    {
+      "id": "CRISISMAP-R-011",
+      "ears": "WHEN a URI is loaded with query parameters THEN the system SHALL restore the app state including viewport, map type, layer visibility, and filter query"
+    },
+    {
+      "id": "CRISISMAP-R-067",
+      "ears": "WHEN map review page displays report info window THEN THE SYSTEM SHALL escape HTML entities in report content (updated, answers, text, votes, author, location) before rendering"
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "CAP-map-visualization",
+      "plain": "Display incidents and alerts on an interactive map with layers, filters, and shareable links with viewport and layer state. Support layer types (KML, GeoJSON, GEORSS, TILE, CSV, etc.), folder organization modes (locked/unlocked selection), layer configuration (opacity, zoom, visibility), template parsing for titles/descriptions, Fusion Tables and Maps Engine layers, weather display settings, feature selection events, detail component display, deselect features, update layer enabled state, persist opacity. Display incident details: comments, verification status, date, location, categories, photos, videos, news sources, custom form data.",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "CRISISMAP-R-005",
+        "CRISISMAP-R-010",
+        "CRISISMAP-R-024",
+        "CRISISMAP-R-025",
+        "CRISISMAP-R-026",
+        "CRISISMAP-R-027",
+        "CRISISMAP-R-028",
+        "CRISISMAP-R-029",
+        "CRISISMAP-R-030",
+        "CRISISMAP-R-031",
+        "CRISISMAP-R-032",
+        "CRISISMAP-R-038",
+        "CRISISMAP-R-039",
+        "CRISISMAP-R-040",
+        "CRISISMAP-R-041",
+        "CRISISMAP-R-047"
+      ]
+    },
+    {
+      "id": "CAP-crowd-reports",
+      "plain": "Accept crowd-sourced incident reports from public, apply spam filtering, queue for verification, support survey questions with answer collection and input validation (prevent non-numeric input in NUMBER fields), structure survey responses as JSON, send votes to review endpoint, POST survey answers, enforce mutual exclusivity for vote options, retrieve reports by location/topic/radius, and display survey responses in human-readable format.",
+      "mode": "ai-assisted with human confirmation",
+      "touches_personal_records": false,
+      "rules": [
+        "CRISISMAP-R-001",
+        "CRISISMAP-R-013",
+        "CRISISMAP-R-014",
+        "CRISISMAP-R-015",
+        "CRISISMAP-R-016",
+        "CRISISMAP-R-018",
+        "CRISISMAP-R-019",
+        "CRISISMAP-R-020",
+        "CRISISMAP-R-021",
+        "CRISISMAP-R-022",
+        "CRISISMAP-R-061"
+      ]
+    },
+    {
+      "id": "CAP-spam-filtering",
+      "plain": "Filter spam and abusive content from incoming reports using keyword matching, pattern detection, and sender reputation.",
+      "mode": "ai-assisted with human confirmation",
+      "touches_personal_records": false,
+      "rules": [
+        "CRISISMAP-R-001"
+      ]
+    },
+    {
+      "id": "CAP-access-control",
+      "plain": "Enforce role-based access control with roles (coordinator, field reporter, public, map reviewer, catalog editor, map creator, map editor, map owner) and check permissions before allowing actions. Validate CSRF tokens on form submissions to prevent cross-site request forgery attacks.",
+      "mode": "deterministic",
+      "touches_personal_records": true,
+      "rules": [
+        "CRISISMAP-R-002",
+        "CRISISMAP-R-051",
+        "CRISISMAP-R-052",
+        "CRISISMAP-R-053",
+        "CRISISMAP-R-054",
+        "CRISISMAP-R-055",
+        "CRISISMAP-R-056",
+        "CRISISMAP-R-057",
+        "CRISISMAP-R-058"
+      ]
+    },
+    {
+      "id": "CAP-map-sharing",
+      "plain": "Generate shareable map links that encode viewport location, map type, enabled layers, and filter query in URL so users can share and return to specific map views.",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "CRISISMAP-R-009",
+        "CRISISMAP-R-011"
+      ]
+    },
+    {
+      "id": "CAP-input-validation",
+      "plain": "Validate and sanitize all user inputs to prevent injection attacks: escape HTML entities in user-generated content before display, clean text inputs with HTML purifier, validate data types match expected formats.",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "CRISISMAP-R-067"
+      ]
+    }
+  ],
+  "entities": [
+    {
+      "fields": [
+        {
+          "meaning": "Unique incident identifier",
+          "name": "incident_id",
+          "type": "bigint"
+        },
+        {
+          "meaning": "Incident title or headline",
+          "name": "title",
+          "type": "string(255)"
+        },
+        {
+          "meaning": "Full incident description",
+          "name": "description",
+          "type": "text"
+        },
+        {
+          "meaning": "Date and time incident occurred",
+          "name": "incident_date",
+          "type": "datetime"
+        },
+        {
+          "meaning": "Incident mode: 1=web, 2=sms, 3=email, 4=twitter",
+          "name": "mode",
+          "type": "integer"
+        },
+        {
+          "meaning": "Whether incident is active/visible",
+          "name": "active",
+          "type": "boolean"
+        },
+        {
+          "meaning": "Whether incident is verified by admin",
+          "name": "verified",
+          "type": "boolean"
+        },
+        {
+          "meaning": "Latitude coordinate",
+          "name": "latitude",
+          "type": "double"
+        },
+        {
+          "meaning": "Longitude coordinate",
+          "name": "longitude",
+          "type": "double"
+        },
+        {
+          "meaning": "Location name or description",
+          "name": "location_name",
+          "type": "string(255)"
+        },
+        {
+          "meaning": "Name of person reporting incident",
+          "name": "person_first_name",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "Last name of person reporting incident",
+          "name": "person_last_name",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "Email of person reporting incident",
+          "name": "person_email",
+          "type": "string(100)"
+        },
+        {
+          "meaning": "Phone of person reporting incident",
+          "name": "person_phone",
+          "type": "string(50)"
+        },
+        {
+          "meaning": "Incident created timestamp",
+          "name": "created",
+          "type": "datetime"
+        },
+        {
+          "meaning": "Incident updated timestamp",
+          "name": "updated",
+          "type": "datetime"
+        },
+        {
+          "meaning": "User ID who created incident",
+          "name": "user_id",
+          "type": "integer"
+        },
+        {
+          "meaning": "Alert status: 0=no alert, 1=pending alert, 2=alert sent",
+          "name": "alert_status",
+          "type": "integer"
+        }
+      ],
+      "name": "Incident",
+      "no_standard_reason": "No published standard exists for crisis incident reports. CAP (Common Alerting Protocol) covers alerts but not crowdsourced incident reports.",
+      "standards": []
+    }
+  ],
+  "baseline_gaps": [
+    {
+      "baseline_rule": "BL-01",
+      "note": "Same as other services",
+      "fix": "Implement OAuth 2.1 / OpenID Connect; add passkey support"
+    },
+    {
+      "baseline_rule": "BL-02",
+      "note": "CrisisMap had role-based permissions for map editing",
+      "fix": "Roles: coordinator (edit maps, manage layers), field reporter (submit reports), public (view only)"
+    },
+    {
+      "baseline_rule": "BL-10",
+      "note": "CrisisMap stored crowd report data without encryption",
+      "fix": "Encrypt person locations and crowd report submitter info at rest"
+    },
+    {
+      "baseline_rule": "BL-11",
+      "note": "CrisisMap had no retention policy",
+      "fix": "Track consent and source for crowd reports; implement retention policy"
+    },
+    {
+      "baseline_rule": "BL-13",
+      "note": "CrisisMap allowed custom HTML (CRISISMAP-S-001); need strict input validation",
+      "fix": "Validate all crowd report inputs; sanitize custom HTML"
+    },
+    {
+      "baseline_rule": "BL-14",
+      "note": "No dependency scanning",
+      "fix": "Add OSV-Scanner to CI pipeline"
+    },
+    {
+      "baseline_rule": "BL-15",
+      "note": "No automated testing",
+      "fix": "Automated upgrades require scan + tests"
+    },
+    {
+      "baseline_rule": "BL-16",
+      "note": "No SBOM",
+      "fix": "Generate SBOM; pin actions by hash"
+    },
+    {
+      "baseline_rule": "BL-17",
+      "note": "Need offline maps for field reporters",
+      "fix": "Support offline map caching and report submission with sync"
+    },
+    {
+      "baseline_rule": "BL-18",
+      "note": "Not documented",
+      "fix": "WCAG 2.2 AA compliance for map controls and legend"
+    },
+    {
+      "baseline_rule": "BL-19",
+      "note": "Need translation support",
+      "fix": "i18n support for map labels and category names"
+    },
+    {
+      "baseline_rule": "BL-20",
+      "note": "Need lightweight map rendering for 2G connections",
+      "fix": "Mobile map view optimized for low-end devices"
+    }
+  ],
+  "links": [
+    {
+      "id": "LINK-incident-to-map",
+      "side": "to",
+      "carries": "Incident",
+      "plain": "Ushahidi-v2 sends verified incidents with coordinates and categories to crisismap for geographic visualization and public display",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "other_target": "ushahidi-v2"
+    }
+  ]
+}

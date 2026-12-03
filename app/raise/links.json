@@ -1,0 +1,87 @@
+{
+ "at": "2026-12-03T16:14:59+00:00",
+ "ok": false,
+ "links": [
+  {
+   "link": "LINK-intake-to-incident",
+   "from": "aidr",
+   "to": "ushahidi-v2",
+   "carries": "Message",
+   "ok": false,
+   "problems": [
+    "from target aidr: not raised (no raised.json; it did not pass Burn)",
+    "to target ushahidi-v2: not raised (no raised.json; it did not pass Burn)"
+   ],
+   "samples": 0,
+   "accepted": 0,
+   "refused": 0,
+   "misfit": 0,
+   "crashed": 0,
+   "locks": {}
+  },
+  {
+   "link": "LINK-incident-to-map",
+   "from": "ushahidi-v2",
+   "to": "crisismap",
+   "carries": "Incident",
+   "ok": false,
+   "problems": [
+    "from target ushahidi-v2: not raised (no raised.json; it did not pass Burn)"
+   ],
+   "samples": 0,
+   "accepted": 0,
+   "refused": 0,
+   "misfit": 0,
+   "crashed": 0,
+   "locks": {}
+  },
+  {
+   "link": "LINK-incident-to-sms",
+   "from": "ushahidi-v2",
+   "to": "smssync",
+   "carries": "Incident",
+   "ok": false,
+   "problems": [
+    "from target ushahidi-v2: not raised (no raised.json; it did not pass Burn)"
+   ],
+   "samples": 0,
+   "accepted": 0,
+   "refused": 0,
+   "misfit": 0,
+   "crashed": 0,
+   "locks": {}
+  },
+  {
+   "link": "LINK-person-to-incident",
+   "from": "person-locator",
+   "to": "ushahidi-v2",
+   "carries": "Person",
+   "ok": false,
+   "problems": [
+    "to target ushahidi-v2: not raised (no raised.json; it did not pass Burn)"
+   ],
+   "samples": 0,
+   "accepted": 0,
+   "refused": 0,
+   "misfit": 0,
+   "crashed": 0,
+   "locks": {}
+  },
+  {
+   "link": "LINK-incident-to-person",
+   "from": "ushahidi-v2",
+   "to": "person-locator",
+   "carries": "Person",
+   "ok": false,
+   "problems": [
+    "from target ushahidi-v2: not raised (no raised.json; it did not pass Burn)"
+   ],
+   "samples": 0,
+   "accepted": 0,
+   "refused": 0,
+   "misfit": 0,
+   "crashed": 0,
+   "locks": {}
+  }
+ ]
+}
