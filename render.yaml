@@ -1,0 +1,13 @@
+# One free web service: Kodoku's front door with the raised apps. Render reads this file from the repo
+# (New > Blueprint), builds the Dockerfile and gives the site a public https address.
+services:
+  - type: web
+    name: kodoku
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: KODOKU_PUBLIC_DEMO
+        value: "1"

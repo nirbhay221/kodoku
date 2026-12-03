@@ -138,6 +138,19 @@ def main(argv: list[str] | None = None) -> int:
     web.add_argument("--ask", action="store_true", help="allow questions in words (calls a model; costs money)")
     _model_args(web)
 
+    hub = sub.add_parser("hub", help="Kodoku's front door: every raised app in one page, and a form to raise a new one")
+    hub.add_argument("apps", help="a folder of exported apps (or one app folder)")
+    hub.add_argument("--host", default="127.0.0.1",
+                     help="beyond this computer it needs KODOKU_WEB_PASSWORD or KODOKU_PUBLIC_DEMO=1")
+    hub.add_argument("--port", type=int, default=int(os.environ.get("PORT") or 8008))
+    hub.add_argument("--public-host", default=os.environ.get("KODOKU_PUBLIC_HOST") or os.environ.get("RENDER_EXTERNAL_HOSTNAME"),
+                     help="the host name people open it by")
+    hub.add_argument("--builds", default=None, metavar="FOLDER",
+                     help="allow builds from the page, kept in this folder (needs KODOKU_BUILD_CODE and --cap; costs money)")
+    hub.add_argument("--cap", type=float, default=0.0,
+                     help="the most one build may spend: Kiro credits with --provider kiro, else US dollars")
+    _model_args(hub, minutes=False)
+
     ex = sub.add_parser("export", help="copy the raised app to a folder that can be committed and run anywhere")
     ex.add_argument("run_dir")
     ex.add_argument("out")
@@ -176,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     handlers = {"drain": _drain, "judge": _judge, "answer": _answer, "mcp": _mcp, "raise": _raise,
                 "links": _links, "gateway": _gateway, "relink": _relink, "ask": _ask, "heartbeat": _heartbeat,
-                "automate": _automate, "review": _review, "web": _web, "export": _export}
+                "automate": _automate, "review": _review, "web": _web, "export": _export, "hub": _hub}
     from . import obs
     obs.setup_logging(args.log_level)
     run_dir = getattr(args, "run_dir", None)
@@ -421,6 +434,17 @@ def _web(args) -> int:
     from .web import serve
     try:
         serve(_resolve_run(args.run_dir), args.host, args.port, args.public_host, _model(args) if args.ask else None)
+    except (FileNotFoundError, ValueError, OSError) as e:
+        print(e, file=sys.stderr)
+        return 2
+    return 0
+
+
+def _hub(args) -> int:
+    from .hub import serve_hub
+    flags = [f for k in ("provider", "model", "effort") if getattr(args, k) for f in (f"--{k}", getattr(args, k))]
+    try:
+        serve_hub(args.apps, args.host, args.port, args.public_host, args.builds, flags, args.cap)
     except (FileNotFoundError, ValueError, OSError) as e:
         print(e, file=sys.stderr)
         return 2

@@ -1,5 +1,5 @@
 {
- "at": "2026-12-03T16:14:59+00:00",
+ "at": "2026-12-03T23:34:29+00:00",
  "ok": false,
  "links": [
   {
@@ -82,6 +82,52 @@
    "misfit": 0,
    "crashed": 0,
    "locks": {}
+  },
+  {
+   "link": "BRIDGE-sms-message-to-person-record",
+   "from": "smssync",
+   "to": "person-locator",
+   "carries": "Person",
+   "ok": true,
+   "problems": [],
+   "samples": 39,
+   "accepted": 39,
+   "refused": 0,
+   "misfit": 0,
+   "crashed": 0,
+   "locks": {
+    "from": {
+     "contract_sha256": "dba73df2963e6c829324b96af7bb5190fce45a782465b7c432c24a06d018d1ed",
+     "impl_sha256": "93a1d4ddd603b7e6622598db56f5578d243dba7f46270a1a708613bd43fa74ab"
+    },
+    "to": {
+     "contract_sha256": "19e59fff47bb4076c718f16027dc9de34b0b9dd7ae3d3f0c597c93852c8d77a4",
+     "impl_sha256": "54444d924877cada07024bfb7994cdfe0db432d76ba548a241fb3207045db629"
+    }
+   }
+  },
+  {
+   "link": "BRIDGE-crisis-incident-to-person-record",
+   "from": "crisismap",
+   "to": "person-locator",
+   "carries": "Person",
+   "ok": true,
+   "problems": [],
+   "samples": 39,
+   "accepted": 39,
+   "refused": 0,
+   "misfit": 0,
+   "crashed": 0,
+   "locks": {
+    "from": {
+     "contract_sha256": "fc7a03a2cf7a42b3b48ee7b7825ce28a269b7823d89716b348ee14dae2ef8a96",
+     "impl_sha256": "f3b268bbaae3e28dc530d61a64c16c60c1b220c6141968b287c1d0191bf2f929"
+    },
+    "to": {
+     "contract_sha256": "19e59fff47bb4076c718f16027dc9de34b0b9dd7ae3d3f0c597c93852c8d77a4",
+     "impl_sha256": "54444d924877cada07024bfb7994cdfe0db432d76ba548a241fb3207045db629"
+    }
+   }
   }
  ]
 }

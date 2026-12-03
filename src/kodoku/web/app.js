@@ -663,7 +663,7 @@ function drawLinks() {
       el("p", "Carries " + ln.carries + (ln.touches_personal_records ? ", which holds people's records" : "") + (ln.mode ? ". Mode: " + ln.mode : "") + "." + (ln.bridge ? " Planned after Burn, between parts that passed, and approved by a person." : "")));
     out.setAttribute("aria-live", "polite");
     form.append(btn);
-    onSubmit(form, btn, async () => show(out, await act("/api/link", { link: ln.id }), { read_only: false, name: "", target: "" }));
+    onSubmit(form, btn, async () => show(out, await act("api/link", { link: ln.id }), { read_only: false, name: "", target: "" }));
     card.append(form, out);
     flow.append(card);
   });
@@ -690,7 +690,7 @@ function drawLinks() {
 }
 
 async function loadProposals() {
-  const d = await api("/api/proposals");
+  const d = await api("api/proposals");
   WAITING = d.error ? [] : d.waiting;
   const c = $("waiting-count");
   c.hidden = !WAITING.length;
@@ -730,7 +730,7 @@ async function drawProposals() {
       if (by.check()) return by.input.focus();
       if (!ok && !note.read()) { note.input.setAttribute("aria-invalid", "true"); note.wrap.querySelector(".bad").textContent = "Say why you reject it."; return note.input.focus(); }
       yes.disabled = no.disabled = true;
-      const r = await api("/api/decide", { id: p.id, sha: p.sha, yes: ok, by: by.read() || "", note: note.read() || "" });
+      const r = await api("api/decide", { id: p.id, sha: p.sha, yes: ok, by: by.read() || "", note: note.read() || "" });
       out.textContent = r.error || r.status + ": " + r.detail;
       out.className = r.error || r.status === "refused" ? "fail" : "ok";
       if (r.error || r.status === "refused") yes.disabled = no.disabled = false;
@@ -820,7 +820,7 @@ function drawTool(t, prefill) {
     let args;
     try { args = f.read(); } catch (e) { return show(out, { error: e.message }); }
     out.replaceChildren(el("p", t.read_only ? "Reading..." : "Asking the gateway...", "busy"));
-    show(out, await act("/api/call", { name: t.name, arguments: args }), t);
+    show(out, await act("api/call", { name: t.name, arguments: args }), t);
   });
   layout.append(card, out);
   box.append(layout);
@@ -988,7 +988,7 @@ function setTheme(t) {
 }
 
 async function load() {
-  const st = await api("/api/state");
+  const st = await api("api/state");
   if (!$("login").hidden && st.error) return;
   $("login").hidden = true;
   $("app").hidden = false;
@@ -1027,7 +1027,7 @@ function start() {
 
   $("login").addEventListener("submit", async (ev) => {
     ev.preventDefault();
-    const d = await api("/api/login", { password: $("password").value });
+    const d = await api("api/login", { password: $("password").value });
     $("login-error").textContent = d.error || "";
     if (!d.error) { $("password").value = ""; $("login").hidden = true; load(); }
   });
@@ -1035,7 +1035,7 @@ function start() {
   onSubmit($("ask"), $("ask").querySelector("button"), async () => {
     const box = $("answer");
     box.replaceChildren(el("p", "Reading the app. This can take a while...", "busy"));
-    const d = await api("/api/ask", { question: $("question").value });
+    const d = await api("api/ask", { question: $("question").value });
     box.replaceChildren(d.error ? el("p", d.error, "fail") : el("pre", d.answer),
       el("p", d.used ? "Read through: " + d.used.join(", ") : "", "dim small"));
   });

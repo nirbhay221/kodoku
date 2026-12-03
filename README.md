@@ -10,6 +10,8 @@ Kodoku does that to dead software. Feed it several abandoned open-source project
 
 Other tools bring one dead project back. Kodoku makes one living app out of many.
 
+**Try it:** the website (link on the Devpost page) shows every app Kodoku raised, working inside the page, with the dead projects it came from. Its records are made up and reset when the server restarts. On the free host the first visit after a quiet spell can take about a minute to wake. To run it yourself: `pip install -e .` then `kodoku hub app`, and open http://127.0.0.1:8008/.
+
 ## Results on the first jar
 
 Seven dead crisis-response projects went in. Everything below ran for real through the Kiro CLI under a credit cap (Drain on Claude Haiku 4.5; Judge, Raise, Ask and automate on Claude Sonnet 4.5), not on a scripted model.
@@ -36,7 +38,14 @@ Each part was rebuilt by three agents that never see each other's work in full: 
 | aidr | AIDR | 40 | 71 | 199 | 19 of 40, failed (needs 20) |
 | ushahidi-v2 | Ushahidi v2 | 33 | 74 | 90 | 18 of 40 at best over 4 rounds, failed |
 
-The 5 links all pass through Ushahidi (a text becomes a report, a report reaches the map and the person locator), so **no link is served yet**. Kodoku refuses them and shows why, instead of joining parts that did not pass.
+The 5 planned links all passed through Ushahidi, so when Ushahidi failed Burn, none could be served. Kodoku refused them and showed why. Then `kodoku relink` had the Judge plan **bridges** between the 3 parts that passed, through tools they already have. Code checked each one by handing real records across, sent problems back, and a person approved the result. Both bridges are served in `app/`:
+
+| Bridge | What it does | Check |
+|---|---|---|
+| smssync to person-locator | Only texts that report a missing person (words like "missing", "last seen", "looking for") become missing-person records; a text about shelter beds is left out. The text is kept word for word. An AI step takes the name out of it; code keeps only words found in the text, and a person sees the record before it is written. | 39 of 39 records taken; the same text twice is held once |
+| crisismap to person-locator | Only incidents whose description reports a missing person add that person to the person locator, with where they were last seen. | 39 of 39 records taken; the same incident twice is held once |
+
+The Judge now also refuses a plan that puts one part on every link, the mistake that left the first plan with nothing served. A first try at these bridges handed every text on as a missing person and, in another try, dropped the text when no model ran; both are now code checks (`only_when`, and an AI bridge must keep the words it reads), and the Judge planned the bridges again.
 
 ## The first jar: crisis response
 
@@ -66,6 +75,7 @@ Kodoku drains the rules and behavior of each project into specs. The agents that
 | **Burn** | In a separate process: spec tests must pass, must fail on code that does nothing, and must catch at least half of the planted bugs. Contract checks make sure what was created can be read back and what was deleted is gone. Held-out random seeds catch code bent to one test run. Only what passes gets a lock (hashes of contract, code and tests). |
 | **Fuse** | Every locked part joins one MCP gateway. Tools load on demand, namespaced per part. Each part runs in its own worker process with no secrets, a time limit and a memory cap (or a locked-down Docker container). Any change to people's records is confirmed by a person first, through MCP elicitation, and written to a hash-chained audit log. |
 | **Live** | Ask once, and the AI uses every part to answer. It cannot cite a tool it did not call. Background jobs read the app and queue proposals; a person approves or rejects each one. |
+| **Relink** | After Burn, the Judge plans bridges between the parts that passed, through tools they already have, with a field mapping (copy, constant, template, or words an AI takes out of free text). Code checks types, required fields, a real hand-off and that a repeat creates nothing twice; every served part is on a bridge or has a reason it is not. A person approves, and a changed bridge is not served. |
 | **Heartbeat** | Re-checks every lock, spec test and link, scans dependencies against OSV, and can add a pinned CI workflow and Renovate config. |
 
 ## Built with Kiro
@@ -80,14 +90,14 @@ Kodoku drains the rules and behavior of each project into specs. The agents that
 
 ## How Kodoku is tested
 
-- **The pipeline itself:** 701 tests with scripted models, all passing, cover every stage, including the failure paths found on real runs (a model that quits, a test the schema refuses, a contract that cannot be met, code bent to one random seed). No network calls except one marked test.
+- **The pipeline itself:** 734 tests with scripted models, all passing, cover every stage, including the failure paths found on real runs (a model that quits, a test the schema refuses, a contract that cannot be met, code bent to one random seed). No network calls except one marked test.
 - **The raised code:** tests written blind to the code, a do-nothing check, mutation testing, contract checks, held-out seeds, then a lock.
 - **A hand-written bar:** `reference/raise/pfif` is a PFIF 1.4 part written by hand from the spec. It passes the same gates as a raised one (78 of 80 mutants caught) and is the bar raised parts are measured against.
 - **Against the old apps:** the old Ushahidi v2 was booted for real, offline, and its answers recorded on two fresh copies so noise can be told from behavior (33 cases; a third copy matched all 33). See `docs/golden-master.md`.
 
 ## Honest limits
 
-- 2 of 5 targets (AIDR, Ushahidi v2) did not pass Burn, so the 5 links are not served yet. Kodoku shows why rather than serving them.
+- 2 of 5 targets (AIDR, Ushahidi v2) did not pass Burn, so the 5 planned links are not served; 2 bridges between the parts that passed are. Burn now plants 3 bugs in every function (up to 150) instead of 40 over the whole file, so a 40-tool part like AIDR is judged on every tool; AIDR and Ushahidi have not been re-run under it yet.
 - 3 of 5 raised parts pass the 50% mutation bar, with room to go higher (52% to 72%).
 - The fusion plan was approved by an automated operator on the owner's instruction for this end-to-end run, not by a domain expert. It still has open critic objections.
 - No raised part has been compared against the golden master of its old app yet; Burn does not require it.
@@ -179,7 +189,8 @@ The fused app from the real run is committed in `app/`: the approved plan, and f
 
 ```
 pip install -e ".[test]"
-kodoku web app                                  # the fused app in a browser at http://127.0.0.1:8008/
+kodoku hub app                                  # the front page: every raised app, working, at http://127.0.0.1:8008/
+kodoku web app                                  # the fused app alone in a browser
 kodoku gateway app                              # the same app over MCP, for Kiro or any MCP client
 kodoku heartbeat app                            # re-check every lock, test and link
 ```
@@ -197,6 +208,8 @@ kodoku judge runs/<run>                         # draft, critic rounds, then wai
 kodoku answer runs/<run> --by "Your Name" --approve
 kodoku raise runs/<run>                         # contract, spec tests and code per target; Burn gates each one
 kodoku links runs/<run>                         # can the linked parts really hand records to each other?
+kodoku relink runs/<run>                        # after Burn: bridges between the parts that passed, for you to approve
+kodoku relink runs/<run> --approve --by "Your Name"
 kodoku ask runs "Who is still unaccounted for in sector 4?"
 kodoku web runs                                 # the fused app as a web page at http://127.0.0.1:8008/
 kodoku export runs app                          # copy what it needs to a folder to commit; `kodoku web app` runs it
@@ -207,6 +220,21 @@ kodoku review runs                              # a person approves or rejects e
 kodoku mcp --runs runs                          # dossiers and plans, read-only
 pytest                                          # scripted models; no network calls except one marked test
 ```
+
+### Raise a new app from the web page
+
+On your own computer, the front page can run a whole build from links to dead projects. A build spends money on a model and runs for hours, so it needs an access code and a cap, and it stops twice for you: to approve the fusion plan, and to approve the bridges.
+
+```
+set KODOKU_BUILD_CODE=a-code-you-choose
+kodoku hub apps --builds builds --cap 300 --provider kiro --model claude-sonnet-4.5
+```
+
+`--cap` is the most one build may spend: Kiro credits with `--provider kiro`, otherwise US dollars. Every stage is the same `kodoku` command shown above, run in order.
+
+### Deploy
+
+`render.yaml` and the `Dockerfile` serve the front page on Render's free plan with builds off: New, Blueprint, then this repository. It runs as an open demo of made-up records (`KODOKU_PUBLIC_DEMO=1`); the sample records are in `app/sample.json` and are loaded through the parts' own tools.
 
 ## License
 

@@ -1,0 +1,16 @@
+.git
+.venv
+.tools
+.kodoku-cache
+.hypothesis
+.pytest_cache
+runs
+golden
+reference
+tests
+docs
+tools
+**/__pycache__
+app/live
+app/heartbeat
+app/trace

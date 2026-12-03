@@ -200,11 +200,19 @@ def _text(d: dict, key: str, most: int) -> str:
     return v
 
 
-def handler_for(app: App, secure: bool):
+def handler_for(app: App | None, secure: bool, hosts: set[str] | None = None, framed: bool = False):
+    """`app` is the one app served at /; the hub (hub.py) passes None and routes /apps/<name>/ itself."""
+    policy = POLICY.replace("frame-ancestors 'none'", "frame-ancestors 'self'") if framed else POLICY
+
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
         server_version, sys_version = "kodoku", ""
         timeout = 30
+        secure_cookie = secure
+
+        def route(self, path: str):
+            """(the app this path is for, the path inside it), or (None, "") when no app answers it."""
+            return (app, path) if app is not None else (None, "")
 
         def log_message(self, fmt, *args):  # request lines can hold personal data
             pass
@@ -212,7 +220,7 @@ def handler_for(app: App, secure: bool):
         def _send(self, code: int, body: bytes, kind: str, extra: dict | None = None) -> None:
             self.send_response(code)
             for k, v in {"Content-Type": kind, "Content-Length": str(len(body)), "Cache-Control": "no-store",
-                         "Content-Security-Policy": POLICY, "X-Content-Type-Options": "nosniff",
+                         "Content-Security-Policy": self.policy(), "X-Content-Type-Options": "nosniff",
                          "Referrer-Policy": "no-referrer", **(extra or {})}.items():
                 self.send_header(k, v)
             if code >= 400:  # a refused body may not have been read; do not reuse this connection
@@ -221,12 +229,15 @@ def handler_for(app: App, secure: bool):
             self.end_headers()
             self.wfile.write(body)
 
+        def policy(self) -> str:
+            return policy
+
         def _json(self, code: int, obj: dict, extra: dict | None = None) -> None:
             self._send(code, json.dumps(obj, ensure_ascii=False).encode("utf-8", "replace"),
                        "application/json; charset=utf-8", extra)
 
         def _host_ok(self) -> bool:
-            return (self.headers.get("Host") or "").lower() in app.hosts
+            return (self.headers.get("Host") or "").lower() in (hosts if hosts is not None else app.hosts)
 
         def _token(self) -> str:
             try:
@@ -241,43 +252,65 @@ def handler_for(app: App, secure: bool):
                 return self._send(200, b"ok", "text/plain")
             if not self._host_ok():
                 return self._json(400, {"error": "unknown host"})
+            a, path = self.route(path)
+            if a is None:
+                return self._json(404, {"error": "not found"})
             if path in FILES:
                 name, kind = FILES[path]
                 return self._send(200, resources.files("kodoku").joinpath(f"web/{name}").read_bytes(), kind)
             if path not in ("/api/state", "/api/proposals"):
                 return self._json(404, {"error": "not found"})
-            if not app.signed_in(self._token()):
+            if not a.signed_in(self._token()):
                 return self._json(401, {"error": "sign in first"})
             try:
-                self._json(200, app.state() if path == "/api/state" else app.proposals())
+                self._json(200, a.state() if path == "/api/state" else a.proposals())
             except Exception as e:  # noqa: BLE001 - one bad request must not end the server
                 obs.log("web request failed", 40, error=type(e).__name__)
                 self._json(500, {"error": "the app could not answer"})
 
-        def do_POST(self):
-            if not self._host_ok():
-                return self._json(400, {"error": "unknown host"})
-            origin = urlsplit(self.headers.get("Origin") or "")
-            if self.headers.get("X-Kodoku") != "1" or origin.netloc.lower() != self.headers["Host"].lower():
-                return self._json(403, {"error": "this request did not come from the app's own page"})
-            path = urlsplit(self.path).path
+        def _body(self) -> bytes | None:
+            """The request body, read before any answer: an answer sent over an unread body can reach the client
+            as a reset connection instead of the refusal. None when it is too large to read."""
             try:
                 n = int(self.headers.get("Content-Length") or "")
             except ValueError:
                 n = -1
-            if not 0 <= n <= MAX_BODY:
+            return self.rfile.read(n) if 0 <= n <= MAX_BODY else None
+
+        def _refused(self) -> bool:
+            """Answers and returns True when the request comes from another host or another page."""
+            if not self._host_ok():
+                self._json(400, {"error": "unknown host"})
+                return True
+            origin = urlsplit(self.headers.get("Origin") or "")
+            if self.headers.get("X-Kodoku") != "1" or origin.netloc.lower() != self.headers["Host"].lower():
+                self._json(403, {"error": "this request did not come from the app's own page"})
+                return True
+            return False
+
+        def do_POST(self):
+            raw = self._body()
+            if raw is None:
                 return self._json(413, {"error": "the request is too large"})
+            if self._refused():
+                return
+            a, path = self.route(urlsplit(self.path).path)
+            if a is None:
+                return self._json(404, {"error": "not found"})
+            self._post(a, path, raw)
+
+        def _post(self, a, path: str, raw: bytes):
             try:
-                d = json.loads(self.rfile.read(n))
+                d = json.loads(raw)
                 if not isinstance(d, dict):
                     raise ValueError("not an object")
                 if path == "/api/login":
-                    token = app.login(_text(d, "password", 500)) if app.password is not None else None
+                    token = a.login(_text(d, "password", 500)) if a.password is not None else None
                     if token is None:
                         return self._json(403, {"error": "wrong password, or too many tries; wait a minute"})
                     cookie = f"kodoku={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={SESSION_HOURS * 3600}"
                     return self._json(200, {"ok": True}, {"Set-Cookie": cookie + ("; Secure" if secure else "")})
-                if not app.signed_in(self._token()):
+                if not a.signed_in(self._token()):
                     return self._json(401, {"error": "sign in first"})
                 confirmed = d.get("confirmed")
                 if confirmed is not None and not isinstance(confirmed, str):
@@ -285,13 +318,13 @@ def handler_for(app: App, secure: bool):
                 if path == "/api/call":
                     if not isinstance(d.get("arguments"), dict):
                         raise ValueError("arguments must be an object")
-                    out = app.call("call_tool", {"name": _text(d, "name", 120), "arguments": d["arguments"]}, confirmed)
+                    out = a.call("call_tool", {"name": _text(d, "name", 120), "arguments": d["arguments"]}, confirmed)
                 elif path == "/api/link":
-                    out = app.call("pass_link", {"link": _text(d, "link", 70)}, confirmed)
+                    out = a.call("pass_link", {"link": _text(d, "link", 70)}, confirmed)
                 elif path == "/api/ask":
-                    out = app.ask(_text(d, "question", 2000).strip() or "What can this app do?")
+                    out = a.ask(_text(d, "question", 2000).strip() or "What can this app do?")
                 elif path == "/api/decide":
-                    out = app.decide(_text(d, "id", 80), _text(d, "sha", 80), d.get("yes") is True,
+                    out = a.decide(_text(d, "id", 80), _text(d, "sha", 80), d.get("yes") is True,
                                      _text(d, "by", 100), _text(d, "note", 1000))
                 else:
                     return self._json(404, {"error": "not found"})
@@ -362,5 +395,12 @@ def export_app(run_dir: str | Path, out: str | Path) -> list[str]:
             (out / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(run_dir / rel, out / rel)
             done.append(rel)
+    try:  # the jar, so the app can link to the dead projects it came from
+        jar = Path(json.loads((run_dir / "run.json").read_text("utf-8")).get("jar") or "")
+        if jar.is_file() and jar.suffix in (".yaml", ".yml"):
+            shutil.copyfile(jar, out / "jar.yaml")
+            done.append("jar.yaml")
+    except (OSError, ValueError):
+        pass
     (out / ".gitignore").write_text("live/\nheartbeat/\ntrace/\n", encoding="utf-8")
     return done

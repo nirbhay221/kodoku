@@ -165,3 +165,63 @@ def test_relink_sends_back_a_part_left_on_no_bridge_without_a_reason(run):  # no
     assert "finder is on no bridge" in json.dumps(model.calls[1]["messages"])
     assert "does not say why none of its tools take_person can be an end" in json.dumps(model.calls[2]["messages"])
     assert out["bridges"] == [] and f"hospital has no bridge: {r}" in out["notes"]
+
+
+def test_a_confirmed_pass_hands_on_what_was_shown_even_if_the_model_would_answer_differently():
+    b = {**BRIDGE, "mode": "ai-assisted with human confirmation",
+         "mapping": {"name": {"extract": {"from": "body", "what": "the missing person's name"}}}}
+    recs = [{"body": "Missing: Ana Pierre and Joseph Pierre"}]
+    cache = {}
+    first = ScriptedModel([tool_turn(("submit_extractions", {"records": [{"index": 0, "name": "Ana Pierre"}]}))])
+    second = ScriptedModel([tool_turn(("submit_extractions", {"records": [{"index": 0, "name": "Joseph Pierre"}]}))])
+    assert B.extract(first, b, recs, cache=cache) == [{"name": "Ana Pierre"}]
+    assert B.extract(second, b, recs, cache=cache) == [{"name": "Ana Pierre"}] and second.calls == []
+    new = [{"body": "Missing: Joseph Pierre"}]  # a record not seen before is asked about
+    assert B.extract(second, b, new, cache=cache) == [{"name": "Joseph Pierre"}]
+
+
+def test_a_failed_extraction_is_not_remembered():
+    b = {**BRIDGE, "mode": "ai-assisted with human confirmation",
+         "mapping": {"name": {"extract": {"from": "body", "what": "a name"}}}}
+    recs, cache = [{"body": "Missing: Ana Pierre"}], {}
+    assert B.extract(ScriptedModel([]), b, recs, cache=cache) == [{}] and cache == {}
+    ok = ScriptedModel([tool_turn(("submit_extractions", {"records": [{"index": 0, "name": "Ana Pierre"}]}))])
+    assert B.extract(ok, b, recs, cache=cache) == [{"name": "Ana Pierre"}]
+
+
+def test_only_records_the_bridge_is_for_are_handed_on(run):  # noqa: F811
+    _without_planned_links(run)
+    b = {**BRIDGE, "only_when": {"field": "name", "any": ["amina", "joseph k"]}}
+    assert B.belongs(b, {"name": "AMINA Diallo"}) and B.belongs(b, {"name": "Joseph K"})
+    assert not B.belongs(b, {"name": "Aminata"}) and not B.belongs(b, {"name": "Joseph"})
+    _approve(run, [b])
+    assert L.check_links(run, samples=10)["links"][0]["ok"]
+    live = run / "live"
+    live.mkdir()
+    gw = Gateway(run / "raise", Store(live / "store.sqlite"), live / "audit.jsonl")
+    try:
+        gw.organs["finder"].call("report_missing", name="Amina")
+        gw.organs["hospital"].call("admit", name="Amina", ward="B2")
+        gw.organs["hospital"].call("admit", name="Bed count", ward="B3")
+        go, asked = _session(gw, [True])
+        (passed,) = anyio.run(go, [("pass_link", {"link": b["id"]})])
+        assert passed[1]["given"] == 1 and passed[1]["not_for_this_link"] == 1
+        assert "Bed count" not in asked[0]
+    finally:
+        gw.close()
+
+
+def test_a_wrong_only_when_is_found_by_code():
+    contracts = {"hospital": HOSPITAL, "finder": FINDER}
+    assert "no text field body" in " ".join(B.bridge_problems({**BRIDGE, "only_when": {"field": "body", "any": ["x1"]}}, contracts))
+    assert "1 to 20 words" in " ".join(B.bridge_problems({**BRIDGE, "only_when": {"field": "name", "any": []}}, contracts))
+    assert "needs field" in " ".join(B.bridge_problems({**BRIDGE, "only_when": {"name": "x"}}, contracts))
+
+
+def test_an_ai_bridge_must_keep_the_words_it_reads():
+    contracts = {"hospital": HOSPITAL, "finder": FINDER}
+    ai = {**BRIDGE, "mode": "ai-assisted with human confirmation",
+          "mapping": {"name": {"from": "name"}, "ward": {"extract": {"from": "ward", "what": "the ward"}}}}
+    assert "no field keeps it: copy ward" in " ".join(B.bridge_problems(ai, contracts))
+    ai["mapping"]["ward"] = {"extract": {"from": "name", "what": "a ward named in it"}}  # reads name, which is kept
+    assert B.bridge_problems(ai, contracts) == []

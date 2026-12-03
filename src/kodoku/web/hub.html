@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Kodoku</title>
+<meta name="description" content="Kodoku raises one working, tested app from many dead open-source projects.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='7' y='9' width='18' height='20' rx='4' fill='%231a1713' stroke='%23ece5d3' stroke-width='2'/%3E%3Crect x='9' y='4' width='14' height='5' rx='1.5' fill='%23ece5d3'/%3E%3Cpath d='M11 19h10' stroke='%23c0392b' stroke-width='2' stroke-dasharray='2 2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/hub.css">
+<script src="/hub.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="brand" href="/" aria-label="Kodoku home">
+    <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="7" width="14" height="15" rx="3"/><rect x="7" y="2.5" width="10" height="4" rx="1"/><path d="M8 14h8" stroke-dasharray="2 2"/></svg>
+    <span class="brand-name">Kodoku</span>
+  </a>
+  <nav aria-label="Sections">
+    <a href="#apps">Apps</a>
+    <a href="#raise">Raise a new app</a>
+    <a href="https://kiro.dev" rel="noopener">Built with Kiro</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <p class="eyebrow">Many dead apps in, one living app out</p>
+    <h1>Kodoku raises working software from dead open-source projects.</h1>
+    <p class="lead">Give it links to projects nobody maintains any more. Agents read each one, keep the rules worth
+      keeping, plan what to fuse, and write new code from blind tests. Only what passes Burn is served, as one app
+      behind one gateway, with a person deciding every change to people's records.</p>
+    <ol class="steps" aria-label="How a build runs">
+      <li><b>Drain</b><span>rules from each project, checked against its code</span></li>
+      <li><b>Judge</b><span>what to fuse, keep and drop; a person approves</span></li>
+      <li><b>Raise</b><span>contract, blind tests, new code</span></li>
+      <li><b>Burn</b><span>planted bugs the tests must catch</span></li>
+      <li><b>Fuse</b><span>one gateway, parts working together</span></li>
+    </ol>
+  </section>
+
+  <p id="demo-note" class="note" hidden>This is a public demo. Every person and message in it is made up; please do
+    not enter real people. What you add lasts until the server restarts.</p>
+
+  <section id="apps" aria-labelledby="apps-h">
+    <h2 id="apps-h">Apps Kodoku raised</h2>
+    <div id="gallery" class="gallery" aria-live="polite"><p class="dim">Loading.</p></div>
+    <div id="viewer" class="viewer" hidden>
+      <div class="viewer-bar">
+        <span id="viewer-title" class="viewer-title"></span>
+        <a id="viewer-open" class="btn small" target="_blank" rel="noopener">Open full page</a>
+        <button id="viewer-close" class="btn small" type="button">Close</button>
+      </div>
+      <iframe id="frame" title="The raised app, working"></iframe>
+    </div>
+  </section>
+
+  <section id="raise" aria-labelledby="raise-h">
+    <h2 id="raise-h">Raise a new app</h2>
+    <p class="dim">Paste links to 2 to 8 dead projects that did related jobs. Kodoku runs every stage and stops twice
+      for a person: to approve the fusion plan, and to approve the bridges between the parts that passed.</p>
+    <p id="builds-off" class="note" hidden>Building is off on this server, because a build spends money on a model
+      and runs for hours. To build, run Kodoku on your own computer:
+      <code>kodoku hub apps --builds builds --cap 300 --provider kiro</code> with <code>KODOKU_BUILD_CODE</code> set
+      (see the README). The form below still checks your links.</p>
+    <form id="build-form" class="card form" novalidate>
+      <label for="field">What field are these projects from?</label>
+      <input id="field" name="field" autocomplete="off" placeholder="for example disaster-relief" maxlength="40" required>
+      <label for="links">Links to the dead projects, one per line</label>
+      <textarea id="links" name="links" rows="5" required placeholder="https://github.com/owner/old-project-one&#10;https://github.com/owner/old-project-two"></textarea>
+      <label for="code">Access code</label>
+      <input id="code" name="code" type="password" autocomplete="off" maxlength="200">
+      <div class="row">
+        <button id="build-go" class="btn primary" type="submit">Start the build</button>
+        <span id="build-msg" class="msg" role="status"></span>
+      </div>
+    </form>
+    <div id="build" class="card build" hidden aria-live="polite"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Kodoku. Kiroween 2026, Frankenstein category. Every app here was raised by the pipeline in the repo; nothing on
+    this page is mocked.</p>
+</footer>
+</body>
+</html>

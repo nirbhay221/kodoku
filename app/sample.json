@@ -1,0 +1,12 @@
+{
+  "about": "Made-up records for the public demo. No real person. Loaded through the parts' own tools when the demo starts with an empty store, and written to the audit log as sample data.",
+  "calls": [
+    {"part": "smssync", "tool": "receive_sms", "arguments": {"sender_phone": "+15550100201", "body": "Missing: Maria Okafor, 9, last seen at the Lincoln School gate at noon. Please call her mother.", "timestamp": "2026-12-03T14:05:00Z"}},
+    {"part": "smssync", "tool": "receive_sms", "arguments": {"sender_phone": "+15550100377", "body": "Lincoln School shelter has 40 beds left and needs drinking water.", "timestamp": "2026-12-03T14:20:00Z"}},
+    {"part": "smssync", "tool": "receive_sms", "arguments": {"sender_phone": "+15550100412", "body": "Missing: Daniel Reyes, 71, uses a cane, last seen on Elm Street near the bridge.", "timestamp": "2026-12-03T15:02:00Z"}},
+    {"part": "person-locator", "tool": "create_person", "arguments": {"given_name": "Rosa", "family_name": "Mendes", "full_name": "Rosa Mendes", "status": "ali", "description": "Shelter coordinator at Lincoln School (sample record)", "home_city": "Riverton", "author_name": "Sample data"}},
+    {"part": "person-locator", "tool": "create_person", "arguments": {"given_name": "Samuel", "family_name": "Okafor", "full_name": "Samuel Okafor", "status": "mis", "age": "34", "last_seen": "Market Street, morning of the flood (sample record)", "home_city": "Riverton", "author_name": "Sample data"}},
+    {"part": "crisismap", "tool": "receive_incident", "arguments": {"record": {"incident_id": 9001, "title": "Flooded road at Elm Street bridge (sample)", "description": "Water over the road; cars turned back. Daniel Reyes, 71, is missing since the water rose; last seen here. Sample record.", "latitude": 29.7604, "longitude": -95.3698, "incident_date": "2026-12-03T13:40:00Z", "location_name": "Elm Street bridge, Riverton", "person_first_name": "Daniel", "person_last_name": "Reyes", "verified": true, "active": true}}},
+    {"part": "crisismap", "tool": "receive_incident", "arguments": {"record": {"incident_id": 9002, "title": "Shelter open at Lincoln School (sample)", "description": "40 beds, needs water. Sample record.", "latitude": 29.7710, "longitude": -95.3810, "incident_date": "2026-12-03T14:20:00Z", "location_name": "Lincoln School, Riverton", "verified": true, "active": true}}}
+  ]
+}

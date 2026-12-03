@@ -1,0 +1,214 @@
+{
+ "status": "approved",
+ "plan_sha256": "6c2829a75c6e06f601ea699c9cc79ba6e1c634b0e02047c6057f9839850add65",
+ "made": "2026-12-03T23:30:31+00:00",
+ "bridges": [
+  {
+   "carries": "Person",
+   "from": "smssync",
+   "from_key": "messages",
+   "from_tool": "list_messages",
+   "id": "BRIDGE-sms-message-to-person-record",
+   "mapping": {
+    "author_name": {
+     "const": "SMS Reporter"
+    },
+    "author_phone": {
+     "from": "sender_phone"
+    },
+    "description": {
+     "from": "body"
+    },
+    "entry_date": {
+     "from": "timestamp"
+    },
+    "family_name": {
+     "extract": {
+      "from": "body",
+      "what": "last or family name of missing person"
+     }
+    },
+    "full_name": {
+     "extract": {
+      "from": "body",
+      "what": "full name of missing person"
+     }
+    },
+    "given_name": {
+     "extract": {
+      "from": "body",
+      "what": "first or given name of missing person"
+     }
+    },
+    "home_city": {
+     "extract": {
+      "from": "body",
+      "what": "city or location"
+     }
+    },
+    "last_seen": {
+     "extract": {
+      "from": "body",
+      "what": "where person was last seen"
+     }
+    },
+    "person_uuid": {
+     "template": "sms-{uuid}"
+    },
+    "sex": {
+     "extract": {
+      "from": "body",
+      "what": "gender or sex"
+     }
+    },
+    "source_date": {
+     "from": "timestamp"
+    },
+    "source_name": {
+     "const": "SMS Report"
+    },
+    "status": {
+     "const": "mis"
+    }
+   },
+   "mode": "ai-assisted with human confirmation",
+   "only_when": {
+    "any": [
+     "missing",
+     "lost",
+     "looking for",
+     "search",
+     "haven't seen",
+     "can't find",
+     "disappeared",
+     "where is",
+     "last seen",
+     "help find"
+    ],
+    "field": "body"
+   },
+   "plain": "SMS messages reporting missing persons are parsed and registered in person locator to enable family searches and coordination",
+   "to": "person-locator",
+   "to_tool": "accept_person_from_incident",
+   "touches_personal_records": true
+  },
+  {
+   "carries": "Person",
+   "from": "crisismap",
+   "from_key": "incidents",
+   "from_tool": "list_incidents",
+   "id": "BRIDGE-crisis-incident-to-person-record",
+   "mapping": {
+    "age": {
+     "extract": {
+      "from": "description",
+      "what": "age or age range"
+     }
+    },
+    "author_email": {
+     "from": "person_email"
+    },
+    "author_name": {
+     "template": "{person_first_name} {person_last_name}"
+    },
+    "author_phone": {
+     "from": "person_phone"
+    },
+    "description": {
+     "from": "description"
+    },
+    "entry_date": {
+     "from": "created"
+    },
+    "family_name": {
+     "extract": {
+      "from": "description",
+      "what": "last or family name"
+     }
+    },
+    "full_name": {
+     "extract": {
+      "from": "description",
+      "what": "full name of missing person"
+     }
+    },
+    "given_name": {
+     "extract": {
+      "from": "description",
+      "what": "first or given name"
+     }
+    },
+    "home_city": {
+     "extract": {
+      "from": "location_name",
+      "what": "city"
+     }
+    },
+    "hospital_uuid": {
+     "template": "crisis-incident-{incident_id}"
+    },
+    "last_seen": {
+     "from": "location_name"
+    },
+    "last_updated": {
+     "from": "updated"
+    },
+    "person_uuid": {
+     "template": "crisis-person-{incident_id}"
+    },
+    "sex": {
+     "extract": {
+      "from": "description",
+      "what": "gender or sex"
+     }
+    },
+    "source_date": {
+     "from": "incident_date"
+    },
+    "source_name": {
+     "const": "Crisis Map"
+    },
+    "status": {
+     "const": "mis"
+    },
+    "verified": {
+     "from": "verified"
+    }
+   },
+   "mode": "ai-assisted with human confirmation",
+   "only_when": {
+    "any": [
+     "missing",
+     "lost",
+     "separated",
+     "looking for",
+     "search for",
+     "haven't seen",
+     "disappeared",
+     "whereabouts",
+     "last seen",
+     "cannot find",
+     "trying to find",
+     "family member",
+     "relative",
+     "child",
+     "elderly"
+    ],
+    "field": "description"
+   },
+   "plain": "Crisis incidents describing missing persons are extracted and registered in person locator to enable family searches and reunification",
+   "to": "person-locator",
+   "to_tool": "accept_person_from_incident",
+   "touches_personal_records": true
+  }
+ ],
+ "notes": [
+  "not served before: aidr, ushahidi-v2"
+ ],
+ "approval": {
+  "by": "Nirbhay Malhotra",
+  "at": "2026-12-03T23:34:21+00:00",
+  "bridges_sha256": "3e171643b5ca4be6f5c9e412a99d186e0fb2d8ec93c5ee9a164f6ce96f079025",
+  "plan_sha256": "6c2829a75c6e06f601ea699c9cc79ba6e1c634b0e02047c6057f9839850add65"
+ }
+}

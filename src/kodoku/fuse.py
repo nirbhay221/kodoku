@@ -134,6 +134,7 @@ class Gateway:
     def __init__(self, raise_dir: str | Path, store: Store, audit_path: str | Path | None = None, who: str = "local"):
         self.raise_dir = Path(raise_dir)
         self.extractor = None  # model -> AI parts of bridges (bridges.extract); none: their other fields only
+        self.extracted: dict[str, dict] = {}  # what was extracted, so a confirmed pass hands on what was shown
         self.store = store
         self.organs: dict[str, Organ] = {}
         self.refused: dict[str, str] = {}
@@ -346,10 +347,14 @@ def serve_gateway(gw: Gateway, name: str = "kodoku-app", ask_every_change: bool 
         src, dst = gw.organs[ln["from"]], gw.organs[ln["to"]]
         try:
             records = src.call(ln["from_tool"])[ln.get("from_key", "records") if ln.get("bridge") else "records"]
+            left_out = 0
             if ln.get("bridge"):  # a bridge hands on what its approved mapping makes of each record
-                from .bridges import apply, extract, extract_fields
+                from .bridges import apply, belongs, extract, extract_fields
+                kept = [r for r in records if belongs(ln, r)]
+                left_out, records = len(records) - len(kept), kept
                 takes = dst.tools[ln["to_tool"]]["input_schema"]["properties"]["record"]
-                found = extract(gw.extractor, ln, records[:MAX_PASS]) if gw.extractor and extract_fields(ln) else []
+                found = (extract(gw.extractor, ln, records[:MAX_PASS], cache=gw.extracted)
+                         if gw.extractor and extract_fields(ln) else [])
                 found += [{}] * (len(records) - len(found))  # past one pass: their other fields, words next time
                 records = [apply(ln["mapping"], r, takes, extra) for r, extra in zip(records, found)]
         except (Rejected, OrganError, RuntimeError) as e:
@@ -357,7 +362,8 @@ def serve_gateway(gw: Gateway, name: str = "kodoku-app", ask_every_change: bool 
             return text(f"{ln['from']} could not give its records: {str(e)[:200]}", True)
         if not records:
             gw.audit(name, {}, "ok")
-            return text({"link": lid, "given": 0, "taken": 0, "refused": [], "note": "nothing to hand on"})
+            return text({"link": lid, "given": 0, "taken": 0, "refused": [], "note": "nothing to hand on",
+                         **({"not_for_this_link": left_out} if ln.get("only_when") else {})})
         # Records handed on least often go first, so every record gets its turn however many there are. A record
         # goes again in a later pass: the other side may only now hold what it belongs to (an admission first, the
         # missing-person report later). The link check makes sure taking a record again creates nothing again.
@@ -409,7 +415,8 @@ def serve_gateway(gw: Gateway, name: str = "kodoku-app", ask_every_change: bool 
             if not gw.audit(f"{name} {ln['to']}{SEP}{ln['to_tool']}", {"record": r}, outcome):
                 return text(f"{lid} stopped after {i + 1} records: {gw.audit_problem}", True)
         return text({"link": lid, "given": len(records), "taken": taken, "refused": refused,
-                     "left_for_next_pass": sum(ledger.get(k, 0) == 0 for k, _ in todo[len(pairs):])})
+                     "left_for_next_pass": sum(ledger.get(k, 0) == 0 for k, _ in todo[len(pairs):]),
+                     **({"not_for_this_link": left_out} if ln.get("only_when") else {})})
 
     return Server(name, on_list_tools=list_tools, on_call_tool=call_tool)
 
