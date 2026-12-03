@@ -183,9 +183,9 @@ def open_queue(run_dir: str | Path) -> Queue:
 
 # --- one job: an agent that reads and proposes ------------------------------------------------
 
-SYSTEM = """You work in the background for a crisis response app built from several dead open-source \
+SYSTEM = """You work in the background for a {field} app built from several dead open-source \
 projects. You have one job, a capability of the app that needs judgment. Read what the app holds with \
-find_tools, describe_tool and read_tool, then propose changes a coordinator should make, with propose_change. \
+find_tools, describe_tool and read_tool, then propose changes a person running the app should make, with propose_change. \
 You cannot change anything yourself; a person approves or rejects every proposal.
 
 Propose only what the records you read support, and cite those reads by their numbers. Propose nothing when \
@@ -351,7 +351,7 @@ def run_job(gw: Gateway, queue: Queue, model: Model, job: dict, ttl: timedelta =
             f"Rejected before, with the person's reason: {json.dumps(rejected, ensure_ascii=False)}")
     submit = Tool("finish_job", "Finish, with a short summary of what you looked at and proposed.", FINISH_SCHEMA,
                   lambda _: "")
-    r = run_agent(model, SYSTEM, user, tools, submit, budget=budget, name=f"automate {job['capability']}")
+    r = run_agent(model, SYSTEM.replace("{field}", gw.field), user, tools, submit, budget=budget, name=f"automate {job['capability']}")
     summary = r.submitted["summary"] if r.submitted else r.detail
     return JobResult(job["capability"], "finished" if r.submitted else r.outcome, summary, proposed, len(reads))
 
@@ -392,6 +392,12 @@ def approve(gw: Gateway, queue: Queue, pid: str, by: str) -> dict:
     if _sha(body) != p["sha"]:
         queue.finish(pid, "failed", "the proposal changed after it was made; nothing was run", by=by)
         return {"status": "failed", "detail": "the proposal changed after it was made; nothing was run"}
+    if not isinstance(p["evidence"], list) or not all(
+            isinstance(ev, dict) and isinstance(ev.get("tool"), str) and isinstance(ev.get("arguments"), dict)
+            and isinstance(ev.get("result_sha"), str) for ev in p["evidence"]):
+        note = "the reads this proposal rests on are not in the shape automate writes; nothing was run"
+        queue.finish(pid, "failed", note, by=by)
+        return {"status": "failed", "detail": note}
     if gw.audit_problem:
         return {"status": "refused", "detail": f"{gw.audit_problem}; changes stay off until a person checks it"}
     if not queue.claim(pid, by):

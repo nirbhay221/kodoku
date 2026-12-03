@@ -122,8 +122,18 @@ def plan_matches(ok: dict, approved: str | None) -> bool:
 
 
 class Gateway:
+    @property
+    def field(self) -> str:
+        """The jar's field (crisis-response, for example), so prompts fit whatever projects were put in."""
+        try:
+            f = json.loads((self.raise_dir.parent / "run.json").read_text(encoding="utf-8")).get("field")
+        except (OSError, ValueError):
+            f = None
+        return str(f).replace("-", " ") if f else "general"
+
     def __init__(self, raise_dir: str | Path, store: Store, audit_path: str | Path | None = None, who: str = "local"):
         self.raise_dir = Path(raise_dir)
+        self.extractor = None  # model -> AI parts of bridges (bridges.extract); none: their other fields only
         self.store = store
         self.organs: dict[str, Organ] = {}
         self.refused: dict[str, str] = {}
@@ -227,7 +237,8 @@ META_TOOLS = [
 
 
 def link_view(ln: dict) -> dict:
-    return {k: ln[k] for k in ("id", "plain", "from", "to", "carries", "mode", "touches_personal_records")}
+    return {**{k: ln[k] for k in ("id", "plain", "from", "to", "carries", "mode", "touches_personal_records")},
+            "bridge": bool(ln.get("bridge"))}  # planned after Burn, between parts that passed
 
 
 def serve_gateway(gw: Gateway, name: str = "kodoku-app", ask_every_change: bool = False):
@@ -334,7 +345,13 @@ def serve_gateway(gw: Gateway, name: str = "kodoku-app", ask_every_change: bool 
             return text(f"refused: {gw.audit_problem}; changes stay off until a person checks it", True)
         src, dst = gw.organs[ln["from"]], gw.organs[ln["to"]]
         try:
-            records = src.call(ln["from_tool"])["records"]
+            records = src.call(ln["from_tool"])[ln.get("from_key", "records") if ln.get("bridge") else "records"]
+            if ln.get("bridge"):  # a bridge hands on what its approved mapping makes of each record
+                from .bridges import apply, extract, extract_fields
+                takes = dst.tools[ln["to_tool"]]["input_schema"]["properties"]["record"]
+                found = extract(gw.extractor, ln, records[:MAX_PASS]) if gw.extractor and extract_fields(ln) else []
+                found += [{}] * (len(records) - len(found))  # past one pass: their other fields, words next time
+                records = [apply(ln["mapping"], r, takes, extra) for r, extra in zip(records, found)]
         except (Rejected, OrganError, RuntimeError) as e:
             gw.audit(name, {}, "error")
             return text(f"{ln['from']} could not give its records: {str(e)[:200]}", True)

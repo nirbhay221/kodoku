@@ -36,15 +36,20 @@ def _now() -> str:
 
 
 def plan_links(run_dir: str | Path) -> list[dict]:
-    from .judge import require_approved
-    return require_approved(Path(run_dir) / "judge" / "plan.json").get("links", [])
+    """The approved plan's links, then the bridges a person approved for that plan (bridges.py)."""
+    from .bridges import approved_bridges
+    from .judge import plan_sha256, require_approved
+    plan = require_approved(Path(run_dir) / "judge" / "plan.json")
+    return plan.get("links", []) + approved_bridges(run_dir, plan_sha256(plan))
 
 
 def link_needs_confirmation(link: dict) -> bool:
     return link["touches_personal_records"] or link["mode"] == "ai-assisted with human confirmation"
 
 
-def end_tool(contract: dict, link_id: str, side: str) -> dict | None:
+def end_tool(contract: dict, link_id: str, side: str, link: dict | None = None) -> dict | None:
+    if link is not None and link.get("bridge"):  # a bridge names the tools it joins
+        return next((t for t in contract["tools"] if t["name"] == link[f"{side}_tool"]), None)
     for x in contract.get("links", []):
         if x["link"] == link_id and x["side"] == side:
             return next((t for t in contract["tools"] if t["name"] == x["tool"]), None)
@@ -58,7 +63,7 @@ def _ends(link: dict, raise_dir: Path) -> tuple[dict | None, list[str]]:
         if ok is None:
             problems.append(f"{side} target {link[side]}: {why}")
             continue
-        tool = end_tool(ok["contract"], link["id"], side)
+        tool = end_tool(ok["contract"], link["id"], side, link)
         if tool is None:
             problems.append(f"{side} target {link[side]} has no tool for {link['id']}")
             continue
@@ -95,11 +100,20 @@ def check_link(link: dict, raise_dir: str | Path, samples: int = 40) -> dict:
         rep["problems"] = problems
         return rep
     rep["locks"] = lock_marks(ends)
-    item = ends["from"]["tool"]["output_schema"]["properties"]["records"].get("items") or {}
+    bridge = bool(link.get("bridge"))
+    if bridge:  # its own shape checks first: a bridge names tools and fields a planned link does not
+        from .bridges import bridge_problems
+        rep["problems"] += bridge_problems(link, {link["from"]: ends["from"]["contract"],
+                                                  link["to"]: ends["to"]["contract"]})
+        if rep["problems"]:
+            return rep
+    key = link.get("from_key", "records") if bridge else "records"
+    item = ends["from"]["tool"]["output_schema"]["properties"][key].get("items") or {}
     record = ends["to"]["tool"]["input_schema"]["properties"]["record"]
-    gap = sorted(set(record.get("required", [])) - set(item.get("required", [])))
-    if gap:
-        rep["problems"].append(f"the to side requires {', '.join(gap)}, which the from side does not always give")
+    if not bridge:
+        gap = sorted(set(record.get("required", [])) - set(item.get("required", [])))
+        if gap:
+            rep["problems"].append(f"the to side requires {', '.join(gap)}, which the from side does not always give")
     from hypothesis.errors import HypothesisException
     try:
         recs = _records(item, samples)
@@ -110,6 +124,9 @@ def check_link(link: dict, raise_dir: str | Path, samples: int = 40) -> dict:
         rep["problems"].append("no record of the from side could be generated")
         return rep
     rep["samples"] = len(recs)
+    if bridge:  # what the to side is handed is each record made by the bridge's mapping
+        from .bridges import apply
+        recs = [apply(link["mapping"], r, record) for r in recs]
 
     def organ(side: str, store: Store) -> Organ:
         return Organ(ends[side]["contract"], make_worker(ends[side]["impl"], store), store)

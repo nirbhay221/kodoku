@@ -374,3 +374,16 @@ def test_a_change_to_a_persons_record_still_waits_for_a_person(run):
         assert [p["id"] for p in q.all("pending")] == ["P-0001"]
     finally:
         q.close()
+
+
+def test_a_proposal_whose_reads_are_malformed_fails_and_does_not_stay_running(run):
+    gw, q = open_app(run, who="review"), A.open_queue(run)
+    try:
+        p = q.add("CAP-x", "finder__take_person", {"record": {"name": "A"}}, "w",
+                  [{"tool": "finder__missing", "arguments": {}}], A.timedelta(hours=1))
+        out = A.approve(gw, q, p["id"], "Asha")
+        assert out["status"] == "failed" and "not in the shape" in out["detail"]
+        assert q.get(p["id"])["status"] == "failed"
+    finally:
+        q.close()
+        gw.close()

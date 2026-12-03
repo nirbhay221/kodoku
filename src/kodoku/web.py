@@ -48,6 +48,7 @@ class App:
         self.gw = gateway or open_app(self.run_dir, who="web")
         self.server = serve_gateway(self.gw)
         self.hosts, self.password, self.model = hosts, password, model
+        self.gw.extractor = self.gw.extractor or model  # the bridges' AI parts use the same model as questions
         self.lock, self.ask_lock = threading.Lock(), threading.Lock()
         self.sessions: dict[str, float] = {}
         self.wrong: list[float] = []
@@ -82,18 +83,30 @@ class App:
                  for t in self.gw.catalogue()]
         return {"app": self._about(), "served": sorted(self.gw.organs), "refused": self.gw.refused, "tools": tools,
                 "links": [link_view(ln) for _, ln in sorted(self.gw.links.items())],
-                "links_refused": self.gw.links_refused, "audit": self.gw.audit_problem or "ok",
+                "links_refused": self.gw.links_refused, "links_refused_detail": self._refused_links(),
+                "audit": self.gw.audit_problem or "ok",
                 "can_ask": self.model is not None}
+
+    def _refused_links(self) -> list[dict]:
+        """Each planned link that is not served, with its ends, for drawing."""
+        from .links import plan_links
+        try:
+            planned = {ln["id"]: ln for ln in plan_links(self.run_dir)}
+        except Exception:  # noqa: BLE001 - a plan that cannot be read leaves the ids and reasons only
+            planned = {}
+        return [{"id": lid, "reason": why, **{k: planned.get(lid, {}).get(k, "") for k in ("from", "to", "carries", "plain")}}
+                for lid, why in sorted(self.gw.links_refused.items())]
 
     def _about(self) -> dict:
         """Which dead projects each part came from, as the approved plan says."""
         try:
             plan = json.loads((self.run_dir / "judge" / "plan.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            return {"field": "", "parts": []}
+            return {"field": "", "projects": [], "parts": []}
         from .judge import targets_of
         caps = plan["capabilities"]
-        return {"field": plan["jar"], "parts": [
+        return {"field": plan["jar"], "projects": [  # every dead project in the jar, and what the Judge decided
+            {k: o.get(k) for k in ("organ", "fate", "into", "reason")} for o in plan["organs"]], "parts": [
             {"target": t, "organs": organs,
              "does": [c["plain"] for c in caps if any(s["organ"] in organs for s in c["sources"])][:8]}
             for t, organs in sorted(targets_of(plan["organs"]).items())]}
@@ -341,7 +354,7 @@ def export_app(run_dir: str | Path, out: str | Path) -> list[str]:
     if out.exists() and any(out.iterdir()):
         raise ValueError(f"{out} is not empty; export to a new folder")
     (out / "judge").mkdir(parents=True, exist_ok=True)
-    copied = ["run.json", "judge/plan.json", "judge/plan.md", "raise/links.json"]
+    copied = ["run.json", "judge/plan.json", "judge/plan.md", "judge/relink.json", "raise/links.json"]
     copied += [f"raise/{f.name}/{n}" for f in good for n in EXPORT_FILES]
     done = []
     for rel in copied:

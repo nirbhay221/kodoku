@@ -403,6 +403,7 @@ class TargetState(TypedDict, total=False):
     disputes: list  # tests the implementer says contradict their rule; they go back to the test writer once
     disputed: int
     prev_score: float  # the mutation score before the last Burn
+    best: dict  # the tests, code and Burn report that caught the most planted bugs so far
     answered: bool  # the tests now in hand answered a dispute; they are not disputed again
     contract_problem: str  # the implementer says the contract cannot be met; it goes back to its writer once
     contract_changed: str  # what the reopened contract changed, for the test writer
@@ -778,8 +779,17 @@ def build_raise_graph(model: Model, out_dir: Path, plan_hash: str, budget: Budge
         c = state["contract"]
         rep = burn(c, state["impl"], state["tests"], c["rules"], mutant_limit=mutant_limit, threshold=threshold)
         log = list(state.get("log", [])) + [{"step": "burn", "passed": rep.passed, "mutation_score": rep.mutation_score}]
-        return {"report": rep.as_dict(), "log": log,
-                "prev_score": (state.get("report") or {}).get("mutation_score")}
+        out = {"report": rep.as_dict(), "log": log, "prev_score": (state.get("report") or {}).get("mutation_score")}
+        # Rounds only add: on a real raise a strengthen round's tests made the implementer rewrite the code, and the
+        # new pair caught 7 planted bugs where the old one caught 18. The best pair is kept and the next round, and
+        # the end, start from it (accumulate-only suites, as in Meta's ACH and MuTAP).
+        best, now = state.get("best"), rep.mutation_score
+        if out["report"].get("tests_pass") and now is not None and (not best or now > best["report"]["mutation_score"]):
+            out["best"] = {"tests": state["tests"], "impl": state["impl"], "report": out["report"]}
+        elif best and not rep.passed and (now is None or now < best["report"]["mutation_score"]):
+            log[-1]["went_back_to"] = best["report"]["mutation_score"]
+            out.update(tests=best["tests"], impl=best["impl"], report=best["report"])
+        return out
 
     def after_burn(state: TargetState) -> str:
         rep = state["report"]

@@ -1,66 +1,165 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
 <title>Kodoku</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='7' y='9' width='18' height='20' rx='4' fill='%231a1713' stroke='%23ece5d3' stroke-width='2'/%3E%3Crect x='9' y='4' width='14' height='5' rx='1.5' fill='%23ece5d3'/%3E%3Cpath d='M11 19h10' stroke='%23c0392b' stroke-width='2' stroke-dasharray='2 2'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/app.css">
+<script src="/app.js"></script>
 </head>
 <body>
-<header>
-  <h1>Kodoku</h1>
-  <p id="lead">One living app, made from many dead ones.</p>
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-jar" viewBox="0 0 24 24"><rect x="5" y="7" width="14" height="15" rx="3"/><rect x="7" y="2.5" width="10" height="4" rx="1"/><path d="M8 14h8" stroke-dasharray="2 2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-6.5 8-6.5s7 2 8 6.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-message" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></symbol>
+  <symbol id="i-ask" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18M6 21h12M4 7h16"/><path d="M4 7l-2.5 6a3 3 0 0 0 5 0zM20 7l-2.5 6a3 3 0 0 0 5 0z"/></symbol>
+  <symbol id="i-organ" viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/><path d="M7 11h3l1-2 2 4 1-2h3"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-stone" viewBox="0 0 24 24"><path d="M6 21V10a6 6 0 0 1 12 0v11z"/><path d="M4 21h16M12 9v6M9.5 11.5h5"/></symbol>
+</svg>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="#/" aria-label="Kodoku home">
+    <svg class="icon brand-mark" aria-hidden="true"><use href="#i-jar"></use></svg>
+    <span class="brand-name">Kodoku</span>
+    <span class="brand-field" id="field"></span>
+  </a>
+  <button type="button" class="palette-btn" id="open-palette" aria-keyshortcuts="Control+K" hidden>
+    <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+    <span>Search tasks and tools</span>
+    <kbd>Ctrl K</kbd>
+  </button>
+  <button type="button" class="icon-btn" id="theme" aria-label="Switch to light theme">
+    <svg class="icon" aria-hidden="true"><use href="#i-sun"></use></svg>
+  </button>
 </header>
 
-<form id="login" hidden>
+<form id="login" class="login" hidden>
+  <svg class="icon login-mark" aria-hidden="true"><use href="#i-jar"></use></svg>
+  <h1>Sign in to Kodoku</h1>
+  <p class="dim">This app holds records about real people. It is only for the people running the response.</p>
   <label for="password">Password</label>
   <input id="password" type="password" autocomplete="current-password" required>
-  <button>Sign in</button>
+  <button class="btn primary">Sign in</button>
   <p id="login-error" class="error" role="alert"></p>
 </form>
 
-<main id="app" hidden>
-  <p id="warning" class="error" role="alert"></p>
+<div id="app" class="shell" hidden>
+  <nav class="side" aria-label="Sections">
+    <a href="#/" data-route="home"><svg class="icon" aria-hidden="true"><use href="#i-home"></use></svg><span>Home</span></a>
+    <a href="#/parts" data-route="parts"><svg class="icon" aria-hidden="true"><use href="#i-organ"></use></svg><span>Parts</span></a>
+    <a href="#/links" data-route="links"><svg class="icon" aria-hidden="true"><use href="#i-link"></use></svg><span>Together</span></a>
+    <a href="#/decisions" data-route="decisions"><svg class="icon" aria-hidden="true"><use href="#i-scale"></use></svg><span>Decisions</span><span class="count" id="waiting-count" hidden></span></a>
+    <a href="#/tools" data-route="tools"><svg class="icon" aria-hidden="true"><use href="#i-list"></use></svg><span>All tools</span></a>
+  </nav>
 
-  <section id="ask-box" hidden aria-labelledby="ask-title">
-    <h2 id="ask-title">Ask the whole app</h2>
-    <form id="ask">
-      <label for="question">Your question</label>
-      <textarea id="question" rows="2" maxlength="2000" required
-        placeholder="Who is still unaccounted for in sector 4, and which shelters have space?"></textarea>
-      <button>Ask</button>
-    </form>
-    <div id="answer" aria-live="polite"></div>
-  </section>
+  <main id="main" tabindex="-1">
+    <p id="warning" class="banner error" role="alert"></p>
 
-  <section aria-labelledby="parts-title">
-    <h2 id="parts-title">What crawled out of the jar</h2>
-    <div id="parts"></div>
-  </section>
+    <section id="view-home" class="view" aria-labelledby="home-title">
+      <div class="hero">
+        <p class="eyebrow" id="hero-eyebrow">One app, raised from dead ones</p>
+        <h1 id="home-title">One living app, <span class="nowrap">made from many dead ones.</span></h1>
+        <p class="lead" id="lead">Loading the parts...</p>
+        <div class="stats" id="stats"></div>
+        <ol class="graves" id="graves" aria-label="The dead projects inside this app"></ol>
+      </div>
 
-  <section aria-labelledby="links-title">
-    <h2 id="links-title">How the parts work together</h2>
-    <div id="links"></div>
-  </section>
+      <h2 class="section-title">What do you need to do?</h2>
+      <div class="tasks" id="tasks"></div>
 
-  <section aria-labelledby="proposals-title">
-    <h2 id="proposals-title">Waiting for your decision</h2>
-    <p class="note">Background AI reads the app and proposes changes. Nothing happens until a person says yes.</p>
-    <div id="proposals"></div>
-  </section>
-</main>
+      <section id="ask-box" class="panel" hidden aria-labelledby="ask-title">
+        <h2 id="ask-title">Ask the whole app</h2>
+        <p class="dim">A question in words is answered by reading the parts. An answer can never change records.</p>
+        <form id="ask">
+          <label for="question">Your question</label>
+          <textarea id="question" rows="2" maxlength="2000" required
+            placeholder="Who is still unaccounted for in sector 4, and which shelters have space?"></textarea>
+          <button class="btn primary">Ask</button>
+        </form>
+        <div id="answer" aria-live="polite"></div>
+      </section>
+    </section>
 
-<dialog id="confirm" aria-labelledby="confirm-title">
+    <section id="view-tool" class="view" hidden aria-labelledby="tool-title">
+      <nav class="crumbs" aria-label="Breadcrumb"><ol id="crumbs"></ol></nav>
+      <div id="tool"></div>
+    </section>
+
+    <section id="view-parts" class="view" hidden aria-labelledby="parts-title">
+      <h1 id="parts-title">The revived parts</h1>
+      <p class="lead">Each part was rebuilt as new code from the rules of the dead projects it came from, checked with blind tests and mutation testing, and is served behind one gateway.</p>
+      <div id="parts" class="organs"></div>
+    </section>
+
+    <section id="view-links" class="view" hidden aria-labelledby="links-title">
+      <h1 id="links-title">How the parts work together</h1>
+      <p class="lead">A link hands records from one part to another. A link is only served when both parts are alive and the hand-off passed its check.</p>
+      <div id="links"></div>
+    </section>
+
+    <section id="view-decisions" class="view" hidden aria-labelledby="proposals-title">
+      <h1 id="proposals-title">Waiting for your decision</h1>
+      <p class="lead">Background AI reads the app and proposes changes. Nothing happens until a person says yes. Each proposal shows what it would do, why, and what it rests on.</p>
+      <div id="proposals"></div>
+    </section>
+
+    <section id="view-tools" class="view" hidden aria-labelledby="tools-title">
+      <h1 id="tools-title">All tools</h1>
+      <div class="filters">
+        <label class="sr" for="tool-filter">Filter tools</label>
+        <input id="tool-filter" type="search" placeholder="Filter by name or what it does" autocomplete="off">
+        <div class="seg" role="group" aria-label="Show">
+          <button type="button" data-kind="all" aria-pressed="true">All</button>
+          <button type="button" data-kind="read" aria-pressed="false">Reads</button>
+          <button type="button" data-kind="change" aria-pressed="false">Changes records</button>
+        </div>
+      </div>
+      <p class="dim" id="tool-count" role="status"></p>
+      <div id="tool-list"></div>
+    </section>
+  </main>
+</div>
+
+<dialog id="palette" class="palette" aria-label="Search tasks and tools">
+  <div class="palette-input">
+    <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+    <input id="palette-q" type="text" role="combobox" aria-expanded="true" aria-controls="palette-list"
+      aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Find a person, read messages, map layers...">
+    <kbd>Esc</kbd>
+  </div>
+  <ul id="palette-list" role="listbox" aria-label="Results"></ul>
+  <p class="palette-foot dim"><kbd>Up</kbd> <kbd>Down</kbd> to move, <kbd>Enter</kbd> to open</p>
+</dialog>
+
+<dialog id="confirm" class="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-lead">
   <h2 id="confirm-title">This will change records</h2>
+  <p id="confirm-lead" class="dim">The app asks, word for word:</p>
   <pre id="confirm-text"></pre>
+  <div id="confirm-args"></div>
+  <p class="dim small">Say yes only if this is exactly what you mean. If the records move before you answer, you will be asked again.</p>
   <div class="row">
-    <button id="confirm-no" autofocus>No, change nothing</button>
-    <button id="confirm-yes" class="danger">Yes, do it</button>
+    <button id="confirm-no" class="btn" autofocus>No, change nothing</button>
+    <button id="confirm-yes" class="btn danger">Yes, change records</button>
   </div>
 </dialog>
 
-<noscript>This page needs JavaScript.</noscript>
-<script src="/app.js"></script>
+<noscript><p class="noscript">This page needs JavaScript.</p></noscript>
 </body>
 </html>

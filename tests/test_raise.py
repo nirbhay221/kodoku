@@ -317,10 +317,10 @@ def test_good_contract_passes(raised):
 
 def test_raise_end_to_end(raised):
     run, model, res = raised
-    assert res == [{"target": "people", "passed": True, "reason": "", "mutation_score": 4 / 6}]
-    # real gaps in the scripted tests: nothing asserts case-insensitive merging or the admitted flag
+    assert res == [{"target": "people", "passed": True, "reason": "", "mutation_score": 9 / 12}]  # three planted bugs in each of the four functions
+    # real gaps in the scripted tests: nothing asserts case-insensitive merging or that names are trimmed
     assert json.loads((run / "raise" / "people" / "burn.json").read_text(encoding="utf-8"))["survivors"] == [
-        "line 5: .casefold() removed", "line 12: True -> False"]
+        "line 5: .casefold() removed", "line 12: .strip() removed", "line 19: .strip() removed"]
     msgs = [json.dumps(c["messages"][-1]["content"]) for c in model.calls]
     assert "rule HOSPITAL-R-001 is not served by any tool" in msgs[1]
     assert "every test of HOSPITAL-R-001 passes against an implementation that does nothing" in msgs[3]
@@ -1116,3 +1116,55 @@ def test_hospital_r_001_long_ward_is_admitted(ward):
     assert res[0]["passed"] is True, res
     told = json.dumps(model.calls[3]["messages"])
     assert "breaks before it reaches any code" in told and "test_hospital_r_001_long_ward_is_admitted" in told
+
+
+def test_the_assistant_is_told_the_field_of_the_jar_not_crisis_response(run_copy):
+    # any projects can be put in a jar; the prompt follows the jar's field
+    (run_copy / "run.json").write_text(json.dumps({"field": "note-taking"}), encoding="utf-8")
+    gw = open_app(run_copy)
+    assert gw.field == "note taking"
+    model = ScriptedModel([tool_turn(("submit_answer", {"answer": "Nothing to report.", "used_tools": []}))])
+    ask(gw, model, "Anything new?", lambda m: False)
+    system = json.dumps(model.calls[0])
+    assert "a note taking app" in system and "crisis" not in system and "coordinator" not in system
+
+
+def test_a_round_that_catches_fewer_bugs_goes_back_to_the_best_tests(run_copy, monkeypatch):
+    # real raise: 0.45, then a strengthen round whose pair caught 0.175, and the worse pair was what got written
+    shutil.rmtree(run_copy / "raise")
+    base = {"tests_pass": True, "failing_tests": [], "failure_detail": "", "vacuous_rules": [], "mutants_total": 40,
+            "survivors": ["line 9: Eq -> NotEq"], "threshold": 0.5}
+    scores = iter([0.45, 0.175, 0.40])
+
+    class Rep:
+        def __init__(self, s):
+            self.mutation_score, self.passed = s, s >= 0.5
+            self.d = {**base, "mutation_score": s, "passed": self.passed}
+
+        def as_dict(self):
+            return self.d
+
+    monkeypatch.setattr(raising, "burn", lambda *a, **k: Rep(next(scores)))
+    monkeypatch.setattr(raising, "mutation_run", lambda *a, **k: (1.0, [], 40))
+    second, third = TESTS + "\n# round two\n", TESTS + "\n# round three\n"
+    model = ScriptedModel([tool_turn(("submit_contract", CONTRACT)), tool_turn(("submit_tests", {"source": TESTS})),
+                           tool_turn(("submit_implementation", {"source": IMPL})),
+                           tool_turn(("submit_tests", {"source": second})), tool_turn(("submit_tests", {"source": third}))])
+    res = run_raise(run_copy, model)
+    d = run_copy / "raise" / "people"
+    log = json.loads((d / "log.json").read_text(encoding="utf-8"))
+    assert [x.get("went_back_to") for x in log if x["step"] == "burn"] == [None, 0.45, 0.45]
+    assert json.loads((d / "burn.json").read_text(encoding="utf-8"))["mutation_score"] == 0.45
+    assert (d / "test_organ.py").read_text(encoding="utf-8") == TESTS
+    assert res[0]["passed"] is False and res[0]["mutation_score"] == 0.45
+
+
+def test_a_part_with_many_functions_gets_mutants_in_every_one():
+    from kodoku.burn import mutant_count
+    src = "\n".join(f"def f{i}(store, *, x):\n    if x > {i}:\n        return x + 1\n    return x - 1\n" for i in range(30))
+    n = mutant_count(src, 40)
+    assert n == 90  # three per function, not the 40 that left most tools of a large part untested
+    hit = {label.split(":")[0] for label, _ in mutants(src, n)}
+    assert len(hit) == 90 and mutant_count(src, 0) == 0 and mutant_count("def f():\n    return 1\n", 40) == 40
+    one_each = {int(label.split(" ")[1].rstrip(":")) // 5 for label, _ in mutants(src, 30)}
+    assert len(one_each) == 30  # with fewer mutants than that, each function still gets one first

@@ -168,10 +168,22 @@ _NORMALIZE = {"strip", "lstrip", "rstrip", "lower", "upper", "casefold"}
 class _Mutator(ast.NodeTransformer):
     def __init__(self, target: int | None):
         self.target, self.count, self.label = target, 0, ""
+        self.func, self.site_funcs = "", []  # the top-level function each site is in, in visiting order
+
+    def visit_FunctionDef(self, node):
+        outer = self.func
+        self.func = self.func or node.name
+        try:
+            return self.generic_visit(node)
+        finally:
+            self.func = outer
+
+    visit_AsyncFunctionDef = visit_FunctionDef
 
     def _hit(self, label: str) -> bool:
         i = self.count
         self.count += 1
+        self.site_funcs.append(self.func)
         if i == self.target:
             self.label = label
             return True
@@ -268,15 +280,49 @@ def describe_survivor(source: str, label: str) -> str:
     return f"in {where}: `{text}` with {change} still passed every test"
 
 
+PER_FUNCTION, MAX_MUTANTS = 3, 150
+
+
+def mutant_count(source: str, floor: int) -> int:
+    """How many mutants Burn plants: at least `floor`, more on a part with many functions."""
+    m = _Mutator(None)
+    m.visit(ast.parse(source))
+    return max(floor, min(MAX_MUTANTS, PER_FUNCTION * len(set(m.site_funcs)))) if floor > 0 else 0
+
+
 def mutants(source: str, limit: int) -> list[tuple[str, str]]:
-    """Up to `limit` single-change mutants, spread evenly over the mutation sites. Deterministic."""
+    """Single-change mutants, spread over every function: each function gets its turn before any gets another,
+    and its sites are taken evenly. Deterministic. On a large part (40 tools, 1,000 lines) 40 mutants spread over
+    the whole file left most tools with one planted bug or none, and one bug either way moved the score across
+    the bar; so the count grows to PER_FUNCTION per function, at most MAX_MUTANTS (sampling per stratum, as in
+    Gopinath et al., ISSRE 2015)."""
     counter = _Mutator(None)
     counter.visit(ast.parse(source))
     sites = counter.count
     if sites == 0 or limit <= 0:
         return []
-    n = min(limit, sites)
-    picks = sorted({round(i * (sites - 1) / max(1, n - 1)) for i in range(n)})
+    by_func: dict[str, list[int]] = {}
+    for i, fn in enumerate(counter.site_funcs):
+        by_func.setdefault(fn, []).append(i)
+    n = min(sites, limit)
+
+    def spread(ix: list[int], k: int) -> list[int]:
+        return [ix[round(j * (len(ix) - 1) / max(1, k - 1))] for j in range(k)] if k > 1 else [ix[len(ix) // 2]]
+
+    def most_spread_first(ix: list[int]) -> list[int]:
+        out: list[int] = []
+        for k in range(1, len(ix) + 1):
+            out += [i for i in spread(ix, k) if i not in out]
+        return out
+
+    # functions take turns: a function's k-th site is taken only after every function has had k - 1
+    queues = [most_spread_first(ix) for ix in by_func.values()]
+    picks: list[int] = []
+    for k in range(max(len(q) for q in queues)):
+        for q in queues:
+            if k < len(q) and len(picks) < n:
+                picks.append(q[k])
+    picks.sort()
     out = []
     for i in picks:
         m = _Mutator(i)
@@ -376,7 +422,7 @@ def contract_check(contract: dict, impl_source: str, timeout: int = 180) -> list
 def mutation_run(contract: dict, impl_source: str, test_source: str, mutant_limit: int = 20, timeout: int = 180,
                  workers: int = 4) -> tuple[float | None, list[str], int]:
     """(score, survivors, mutants counted) of a test module against the planted bugs of one implementation."""
-    ms = mutants(impl_source, mutant_limit)
+    ms = mutants(impl_source, mutant_count(impl_source, mutant_limit))
     total = len(ms)
     with ThreadPoolExecutor(max_workers=workers) as pool:
         runs = list(pool.map(lambda m: run_tests(contract, m[1], test_source, timeout), ms))

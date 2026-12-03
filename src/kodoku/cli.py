@@ -120,6 +120,14 @@ def main(argv: list[str] | None = None) -> int:
 
     gw = sub.add_parser("gateway", help="serve the fused app over MCP (stdio)")
     gw.add_argument("run_dir")
+    gw.add_argument("--ai", action="store_true", help="let bridges with an AI part extract words (calls a model)")
+    _model_args(gw)
+
+    rl = sub.add_parser("relink", help="after Burn: propose bridges between the parts that passed, or approve them")
+    rl.add_argument("run_dir")
+    rl.add_argument("--approve", action="store_true", help="approve the waiting bridges (no model)")
+    rl.add_argument("--by", default="", help="who approves")
+    _model_args(rl)
 
     web = sub.add_parser("web", help="serve the fused app as a web page")
     web.add_argument("run_dir")
@@ -167,12 +175,12 @@ def main(argv: list[str] | None = None) -> int:
                         help="JSON log lines go to stderr; stdout stays clean for MCP")
     args = parser.parse_args(argv)
     handlers = {"drain": _drain, "judge": _judge, "answer": _answer, "mcp": _mcp, "raise": _raise,
-                "links": _links, "gateway": _gateway, "ask": _ask, "heartbeat": _heartbeat,
+                "links": _links, "gateway": _gateway, "relink": _relink, "ask": _ask, "heartbeat": _heartbeat,
                 "automate": _automate, "review": _review, "web": _web, "export": _export}
     from . import obs
     obs.setup_logging(args.log_level)
     run_dir = getattr(args, "run_dir", None)
-    if run_dir is not None and args.command in ("links", "gateway", "ask", "heartbeat", "automate", "review", "web",
+    if run_dir is not None and args.command in ("links", "gateway", "relink", "ask", "heartbeat", "automate", "review", "web",
                                                 "export"):
         run_dir = str(_resolve_run(run_dir))
     if run_dir is not None and not Path(run_dir).is_dir():
@@ -372,6 +380,8 @@ def _gateway(args) -> int:
         return 2
     for t, why in gw.refused.items():
         print(f"refused {t}: {why}", file=sys.stderr)
+    if args.ai:
+        gw.extractor = _model(args)
     server = serve_gateway(gw)
 
     async def run() -> None:
@@ -380,6 +390,31 @@ def _gateway(args) -> int:
 
     anyio.run(run)
     return 0
+
+
+def _relink(args) -> int:
+    run_dir = _resolve_run(args.run_dir)
+    from .bridges import BridgeError, approve, propose, relink_path
+    from .judge import JudgeError
+    try:
+        if args.approve:
+            body = approve(run_dir, args.by)
+            print(f"approved {len(body['bridges'])} bridge(s) by {body['approval']['by']}; "
+                  f"next: kodoku links {args.run_dir}")
+            return 0
+        from .agent import Budget
+        out = propose(_model(args), run_dir, budget=Budget(max_turns=12, max_seconds=_seconds(args)))
+    except (FileNotFoundError, JudgeError, BridgeError, ValueError) as e:
+        print(e, file=sys.stderr)
+        return 2
+    for b in out["bridges"]:
+        print(f"  {b['id']:<28} {b['from']} -> {b['to']}: {b['plain']}")
+    for n in out["notes"]:
+        print(f"  note: {n}")
+    print(f"  if one part fails, links still standing: {out['survival']}")
+    print(f"{len(out['bridges'])} bridge(s) passed every check ({out['outcome']}); waiting for a person in "
+          f"{relink_path(run_dir)}: kodoku relink {args.run_dir} --approve --by \"Your Name\"")
+    return 0 if out["bridges"] else 1
 
 
 def _web(args) -> int:

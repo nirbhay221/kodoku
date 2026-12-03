@@ -527,6 +527,10 @@ def check_links(body: dict, targets: dict[str, list[str]], shared: dict[str, set
         if len(groups) > 1:
             errs.append("the targets do not form one connected body: " + " | ".join(", ".join(g) for g in groups)
                         + ". Add links between these groups, or list a target under unlinked with the reason")
+        # The first real plan put every link through Ushahidi; it failed Burn and no link was served at all.
+        from .bridges import hub_problems
+        errs += [p + ". Plan links between other parts too, so the app still works together when one part fails"
+                 for p in hub_problems(body["links"], joined)]
     return errs
 
 
