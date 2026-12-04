@@ -1,18 +1,80 @@
-# Kodoku
+<p align="center"><img src="docs/cover.png" alt="Kodoku: 7 dead apps in, 1 living app out" width="100%"></p>
 
-> Seal the dead in one jar. What crawls out carries all of them.
+<h1 align="center">Kodoku</h1>
 
-**Kiroween 2026, Frankenstein category.**
+<p align="center"><em>Seal the dead in one jar. What crawls out carries all of them.</em></p>
+
+<p align="center">
+  <a href="https://kodoku.onrender.com"><img alt="Live demo" src="https://img.shields.io/badge/live%20demo-kodoku.onrender.com-7fe08f?style=for-the-badge&labelColor=0d0b09"></a>
+  <img alt="Kiroween 2026: Frankenstein" src="https://img.shields.io/badge/Kiroween%202026-Frankenstein-ff6b52?style=for-the-badge&labelColor=0d0b09">
+  <img alt="Built with Kiro" src="https://img.shields.io/badge/built%20with-Kiro%20CLI%20%2B%20specs-f4ead6?style=for-the-badge&labelColor=0d0b09">
+  <img alt="744 tests" src="https://img.shields.io/badge/tests-744%20passing-7fe08f?style=for-the-badge&labelColor=0d0b09">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-f4ead6?style=for-the-badge&labelColor=0d0b09"></a>
+</p>
+
+<p align="center">
+  <a href="#where-the-idea-came-from">The idea</a> ·
+  <a href="#at-a-glance">At a glance</a> ·
+  <a href="#try-it-in-two-minutes">Try it</a> ·
+  <a href="#the-pipeline">Pipeline</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#built-with-kiro">Built with Kiro</a> ·
+  <a href="#honest-limits">Honest limits</a> ·
+  <a href="#run-it">Run it</a>
+</p>
+
+---
 
 In Japanese folklore, *kodoku* is a curse: poisonous creatures are sealed in a jar until they devour each other, and the one that survives holds the poison of all the rest.
 
-Kodoku does that to dead software. Feed it several abandoned open-source projects from the same field. It drains what each one knew, decides what should be fused, kept or dropped, raises the survivors as new code with today's security, proves the new code with tests written blind, and joins them into one app behind one MCP gateway.
+Kodoku does that to dead software. Feed it several abandoned open-source projects from the same field. It drains what each one knew, decides what should be fused, kept or dropped, raises the survivors as new code with today's security, proves the new code with tests written blind, and joins them into one app behind one MCP gateway. **Other tools bring one dead project back. Kodoku makes one living app out of many.**
 
-Other tools bring one dead project back. Kodoku makes one living app out of many.
+## Where the idea came from
 
-**Try it:** the website (link on the Devpost page) shows every app Kodoku raised, working inside the page, with the dead projects it came from. Its records are made up and reset when the server restarts. On the free host the first visit after a quiet spell can take about a minute to wake. To run it yourself: `pip install -e .` then `kodoku hub app` (or put each app folder side by side and give `kodoku hub` that folder), and open http://127.0.0.1:8008/.
+<p align="center"><img src="https://media.giphy.com/media/7UbtsSSabBlpTwSb4b/giphy.gif" alt="A creature from Resident Evil (2026)" width="520"><br><sub>Resident Evil (2026), official GIF by Sony Pictures on <a href="https://giphy.com/gifs/sonypictures-resident-evil-zach-cregger-2026-7UbtsSSabBlpTwSb4b">GIPHY</a></sub></p>
 
-## Results on the first jar
+Two monsters, one idea. In Zach Cregger's *Resident Evil* (2026), the virus does not just raise the dead: it [pulls several bodies together into one creature](https://guides.justwatch.com/us/resident-evil-2026-amalgamation-monster-explained) that moves with all of their limbs. And in Japanese folklore, *kodoku* seals many poisonous creatures in one jar until the survivor carries all of their poison.
+
+Abandoned open source looked the same to us: dozens of dead projects in one field, each holding a piece of what the field needs, none alive on its own. Kodoku is the virus and the jar. It takes many dead bodies of code and makes one creature that carries all of them, and unlike the movie, a person has to approve what it becomes.
+
+## At a glance
+
+| | Jar 1: crisis response | Jar 2: code review |
+|---|---|---|
+| **Dead projects in** | 7 | 3 |
+| **Rules kept / claims thrown out** | 795 / 1,496 | 577 / 524 |
+| **Fused** | Google Person Finder + Sahana Vesuvius → `person-locator` | Critic + Gitorious → `code-review-core` |
+| **Kept as their own part** | Google Crisis Map → `crisismap`, SMSSync → `smssync` | |
+| **Dropped by the Judge** | SwiftRiver (a general content aggregator) | Rietveld (App Engine Python 2.7, end of life) |
+| **Failed Burn, refused** | AIDR (19 of 40 bugs caught, needs 20), Ushahidi v2 | none |
+| **Living app** | 3 parts, 65 tools, 2 bridges | 1 part, 40 tools |
+| **Planted bugs the blind tests catch** | 52% to 72% per part | 78% |
+
+Both apps run on the website, inside the page, next to the dead projects they came from. Every agent ran through the **Kiro CLI**; Kodoku itself was built from Kiro specs, steering, a hook, a custom agent, a skill and two MCP servers (all in [`.kiro/`](.kiro)). 744 tests guard the pipeline.
+
+## Try it in two minutes
+
+1. Open https://kodoku.onrender.com. On the free plan the first visit after a quiet spell takes up to a minute to wake.
+2. On **Crisis response**, press **Use it here**, then **Parts**: each part says which dead projects it was raised from.
+3. **Home**, then **Create person**: enter a made-up name and press Continue. The gateway stops and asks you to confirm, word for word, because it changes records about a person. Say yes, then **List persons**.
+4. On **Code review**, open **Get comments** and press Show to see review data in the app raised from Critic and Gitorious.
+
+Records are made up and reset when the server restarts. Asking in words and building new apps spend model credits, so they are off on the public site; run them locally (see [Run it](#run-it)): `pip install -e .`, then `kodoku hub app` for the crisis app (or `kodoku hub apps` for the code-review app), and open http://127.0.0.1:8008/.
+
+## The pipeline
+
+<p align="center"><img src="docs/architecture.png" alt="Kodoku architecture: the jar of dead projects goes through Drain, Judge, Raise, Burn and Fuse into one MCP gateway used by the website, Kiro, Ask and Automate, with Heartbeat keeping it alive" width="100%"></p>
+
+| Stage | What it does | Why you can trust it |
+|---|---|---|
+| **Drain** | Reads each dead repo at a pinned commit, without running it, and writes down its rules | Every rule cites a file and lines; code checks the quote is there |
+| **Judge** | Plans what to fuse, keep or drop, the shared data model and the links | A critic agent argues every decision; a person approves; the plan is hashed |
+| **Raise** | Rebuilds each part: contract writer, blind test writer, implementer | The test writer never sees the code; the implementer cannot edit the tests |
+| **Burn** | Plants bugs in the new code | Tests must catch at least half, and fail on code that does nothing |
+| **Fuse** | Serves the parts that passed behind one MCP gateway | Changes to records about people need a person's yes; hash-chained audit log |
+| **Heartbeat** | Keeps re-checking locks, tests and dependencies | Change one word of the plan and its parts are refused until raised again |
+
+## Results on the first jar, in detail
 
 Seven dead crisis-response projects went in. Everything below ran for real through the Kiro CLI under a credit cap (Drain on Claude Haiku 4.5; Judge, Raise, Ask and automate on Claude Sonnet 4.5), not on a scripted model.
 
@@ -127,7 +189,7 @@ Kodoku drains the rules and behavior of each project into specs. The agents that
 
 ## Architecture
 
-![Kodoku architecture: the jar of dead projects goes through Drain, Judge, Raise, Burn and Fuse into one MCP gateway used by the website, Kiro, Ask and Automate, with Heartbeat keeping it alive](docs/architecture.png)
+The diagram is at the top of [The pipeline](#the-pipeline).
 
 The detailed flow, stage by stage:
 
