@@ -721,7 +721,7 @@ been assessed; each dossier lists the organ's verified rules, entities, workflow
 each with an ID. You write the fusion plan for one new, living app built from them.
 
 Decide:
-- capabilities: what the new app does, in words a coordinator uses. Map each to the organs and rule IDs \
+- capabilities: what the new app does, in the words its own users use. Map each to the organs and rule IDs \
 that supply it. Where several organs supply the same capability, write for each source how that organ did it.
 - organs: for each organ, fuse (merged with others into a named target), keep (raised as its own service) \
 or drop. Give a reason and cite IDs. Keep what each organ exists for, as its purpose says; if that cannot be kept, \
@@ -739,10 +739,10 @@ background and queues each result for a person. A step that only needs a person'
 from a model, is deterministic with touches_personal_records true: confirmation comes from that, not from \
 the mode.
 - links: how the revived targets work together as one body. For each link: which target hands what to \
-which other target (carries is a shared entity), what that does for a coordinator, the rule IDs on the from \
+which other target (carries is a shared entity), what that does for the people who use the app, the rule IDs on the from \
 side and on the to side that ground it, and a mode, as for capabilities. Look hard for links: one organ's \
-output is often another organ's input (a message becomes a report, a report becomes a map point, a hospital \
-admission answers a missing-person record). Every target must be joined to the rest; a target that truly \
+output is often another organ's input (in a crisis jar a message becomes a report; in a code-review jar an \
+uploaded patch becomes a review request). Every target must be joined to the rest; a target that truly \
 has nothing to hand on or take goes under unlinked with the reason and evidence. Prefer keeping an organ and \
 linking it over dropping it; drop only what nothing would miss, and say why.
 - baseline_checks: every raised target (each kept organ, each fuse target) against every baseline item: \
@@ -758,7 +758,7 @@ CRITIC_SYSTEM = """You are the critic in Kodoku. You did not write the plan you 
 the dossiers. Look for: organs fused although their data models or workflows conflict without a resolution; \
 AI used where fixed rules suffice, or used without human confirmation where a wrong answer harms a person; \
 a mode with ai where no model judgment is involved, only a person's sign-off; \
-rules a coordinator needs that the plan loses; baseline items marked met or not-applicable without grounds; \
+rules the app's users need that the plan loses; baseline items marked met or not-applicable without grounds; \
 an organ kept without the behavior its own purpose names (a classifier that no longer classifies); a large group of \
 lost rules called internal or replaced although what it did was done for or by people: read its rules with \
 get_item; an organ whose \
@@ -1120,6 +1120,12 @@ def build_judge_graph(model: Model | None, dossiers: dict[str, dict], baseline: 
         pack = json.dumps(focused_pack(dossiers, baseline, {}, []), **tight)
     get_item = _get_item_tool(dossiers)
     items = item_index(dossiers)
+    try:  # the jar's own field, so a plan for code review is not written as if it were for the first jar
+        field = str(json.loads((out_dir.parent / "run.json").read_text("utf-8")).get("field") or "")
+    except (OSError, ValueError, AttributeError):
+        field = ""
+    pack = (f"The field of these projects, as the jar names it: {field}. Plan an app for that field and its own "
+            "users; examples in the instructions come from other fields.\n" if field else "") + pack
 
     def open_objs(state: JudgeState) -> list[dict]:
         return [o for o in state.get("objections", []) if o["response"] == "open"]
@@ -1139,7 +1145,8 @@ def build_judge_graph(model: Model | None, dossiers: dict[str, dict], baseline: 
                     + (f"\n\nAn earlier attempt was stopped; the draft holds what it had made ({d.summary()}). View it "
                        "and continue from there." if wip else ""))
         else:
-            focused = json.dumps(focused_pack(dossiers, baseline, state["plan"], pending), **tight)
+            focused = (f"The field: {field}.\n" if field else "") + json.dumps(
+                focused_pack(dossiers, baseline, state["plan"], pending), **tight)
             user = (f"Evidence (dossiers and baseline):\n{focused}\n\nThe draft already holds your current plan "
                     f"({d.summary()}); view_draft shows any section."
                     + (" Your last attempt stopped before it was accepted; the draft holds the changes you had "

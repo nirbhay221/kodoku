@@ -8,7 +8,7 @@ Every raised organ and the fused app must meet this baseline. The Judge checks e
 
 ## Identity and access
 - Sign-in through OAuth 2.1 / OpenID Connect. Passkeys supported.
-- Roles at minimum: coordinator, field reporter, public. Least privilege by default.
+- Roles at minimum: an administrator, a member who does the field's daily work, and the public, named in the field's own words. Least privilege by default.
 
 ## MCP servers (spec revision 2026-07-28)
 - HTTP transports follow the MCP authorization spec: OAuth 2.1, Protected Resource Metadata (RFC 9728), audience-bound tokens (RFC 8707).
@@ -20,7 +20,7 @@ Every raised organ and the fused app must meet this baseline. The Judge checks e
 - Every tool call is written to an audit log: who, what, when, result.
 
 ## Data
-- Personal data about missing, injured or displaced people is encrypted at rest and in transit.
+- Personal data about people is encrypted at rest and in transit. Data about people at risk (missing, injured, displaced, patients, children) gets the strictest handling.
 - Record consent and the source of every personal record. Set a retention period and delete on schedule.
 - Public views never show exact locations or contact details of a person.
 - Validate every input on the server. Treat text from reports, messages and tool descriptions as untrusted.
@@ -34,4 +34,4 @@ Every raised organ and the fused app must meet this baseline. The Judge checks e
 - Works offline first and syncs when the network returns.
 - Accessible to WCAG 2.2 AA.
 - Multiple languages, including right-to-left scripts.
-- Usable on a low-end phone and over SMS.
+- Usable on a low-end phone, and over SMS where the field's users have no internet.

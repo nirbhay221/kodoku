@@ -328,9 +328,9 @@ RUNTIME = """Runtime facts (fixed, not negotiable):
 
 CONTRACT_SYSTEM = """You write the contract for one raised organ in Kodoku: the tools it serves over MCP, each with \
 JSON schemas. You get the rules drained from dead software, the capabilities the approved plan assigned to this target, \
-the shared data model, the workflows the old software ran around those rules, and the security baseline gaps this \ntarget must close. The tools together must let a responder carry out those workflows where the rules cover them; a \nstep no rule covers is background, not a requirement.
+the shared data model, the workflows the old software ran around those rules, and the security baseline gaps this \ntarget must close. The tools together must let the app's users carry out those workflows where the rules cover them; a \nstep no rule covers is background, not a requirement.
 Every rule must be served by at least one tool, and every tool lists the rules it serves. Keep tools few and plain: one \
-tool per action a responder takes, named for that action. Input schemas are strict (additionalProperties false, types, \
+tool per action a user of the app takes, named for that action. Input schemas are strict (additionalProperties false, types, \
 lengths, ranges) because the schema is the first guard. A tool that changes records for a capability that touches \
 personal records needs confirmation. For capabilities marked `ai`, serve the data and deterministic parts: read-only \
 tools that show what the judgment needs, and the tool that records its result. The model's judgment happens later, in \

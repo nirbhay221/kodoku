@@ -754,3 +754,25 @@ def test_a_judge_that_fails_twice_still_ends_the_run(run_dir, tmp_path):
     model = ScriptedModel([tool_turn(("put_organs", {"items": g["organs"]}))] + stuck + stuck)
     s = run_judge(run_dir, model, tmp_path / "security.md")
     assert "did not produce an accepted plan" in s["failure"]
+
+
+def test_what_every_agent_reads_assumes_no_one_field():
+    """The code-review jar was planned as a crisis app: the default baseline named coordinators and field
+    reporters, and the Judge's instructions spoke of a coordinator. Nothing every jar reads may assume one field."""
+    import re
+    from pathlib import Path
+    from kodoku import judge, raising
+    root = Path(__file__).resolve().parents[1]
+    texts = {"security.md": (root / ".kiro/steering/security.md").read_text("utf-8"),
+             "product.md": (root / ".kiro/steering/product.md").read_text("utf-8"),
+             "JUDGE_SYSTEM": judge.JUDGE_SYSTEM, "CRITIC": getattr(judge, "CRITIC_SYSTEM", ""),
+             **{n: v for n, v in vars(raising).items() if n.isupper() and isinstance(v, str) and len(v) > 200}}
+    for name, text in texts.items():
+        assert not re.search(r"\b(coordinators?|field reporters?|responders?)\b", text, re.I), name
+
+
+def test_the_judge_is_told_the_jars_field(run_dir, tmp_path):
+    (tmp_path / "security.md").write_text(BASELINE_MD, encoding="utf-8")
+    model = ScriptedModel([tool_turn(("submit_plan", good_plan())), tool_turn(("submit_objections", {"objections": []}))])
+    run_judge(run_dir, model, tmp_path / "security.md")
+    assert "The field of these projects, as the jar names it: crisis-test." in model.calls[0]["messages"][0]["content"]
