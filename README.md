@@ -31,7 +31,7 @@ Kodoku does that to dead software. Feed it several abandoned open-source project
 
 ## Where the idea came from
 
-<p align="center"><img src="https://media.giphy.com/media/7UbtsSSabBlpTwSb4b/giphy.gif" alt="A creature from Resident Evil (2026)" width="520"><br><sub>Resident Evil (2026), official GIF by Sony Pictures on <a href="https://giphy.com/gifs/sonypictures-resident-evil-zach-cregger-2026-7UbtsSSabBlpTwSb4b">GIPHY</a></sub></p>
+<p align="center"><img src="https://media1.tenor.com/m/_fB_AX08US8AAAAC/spider-monster-2026.gif" alt="The merged creature from Resident Evil (2026)" width="520"><br><sub>Resident Evil (2026), via <a href="https://tenor.com/view/spider-monster-2026-mutant-zombie-zach-cregger's-resident-evil-resident-evil-gif-18298264930379125039">Tenor</a></sub></p>
 
 Two monsters, one idea. In Zach Cregger's *Resident Evil* (2026), the virus does not just raise the dead: it [pulls several bodies together into one creature](https://guides.justwatch.com/us/resident-evil-2026-amalgamation-monster-explained) that moves with all of their limbs. And in Japanese folklore, *kodoku* seals many poisonous creatures in one jar until the survivor carries all of their poison.
 

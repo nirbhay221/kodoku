@@ -1,0 +1,142 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--red:#ff6b52;--grn:#7fe08f;--gold:#e8b15a;--blu:#7cb7ff;--vio:#c49bff;--ink:#f4ead6;--dim:#b3a38b;--card:#17120f}
+body{width:1800px;height:1120px;overflow:hidden;color:var(--ink);font-family:"Segoe UI",system-ui,sans-serif;position:relative;
+ background:radial-gradient(900px 500px at 12% 30%,rgba(255,107,82,.16),transparent 60%),
+ radial-gradient(900px 600px at 92% 35%,rgba(127,224,143,.15),transparent 60%),
+ radial-gradient(1200px 500px at 50% 110%,rgba(255,107,82,.10),transparent 60%),#0c0a08}
+.grain{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.015) 0 1px,transparent 1px 3px);pointer-events:none}
+header{position:absolute;left:70px;top:46px}
+.kick{font:700 17px "Segoe UI";letter-spacing:.28em;color:var(--red)}
+h1{font:700 52px Georgia,serif;margin-top:8px;letter-spacing:-.01em}
+h1 .d{color:#a89a85;text-decoration:line-through;text-decoration-color:var(--red);text-decoration-thickness:4px}
+h1 .a{color:var(--grn)}
+.kiro{position:absolute;right:70px;top:62px;display:flex;align-items:center;gap:12px;padding:12px 20px;border:1px solid #3b3027;border-radius:999px;background:rgba(23,18,15,.8);font:600 18px "Segoe UI";color:var(--dim)}
+.kiro b{color:var(--ink)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--grn);box-shadow:0 0 12px var(--grn)}
+/* flow */
+.flow{position:absolute;left:70px;right:70px;top:200px;height:470px;display:grid;grid-template-columns:250px 1fr 1fr 1.25fr 1fr 290px;gap:46px;align-items:stretch}
+.card{position:relative;background:linear-gradient(180deg,rgba(32,25,21,.95),rgba(20,16,13,.95));border:1px solid #3a2e25;border-radius:22px;padding:24px 22px;box-shadow:0 20px 60px rgba(0,0,0,.55)}
+.card::before{content:"";position:absolute;left:18px;right:18px;top:-1px;height:3px;border-radius:3px;background:var(--c);box-shadow:0 0 18px var(--c)}
+.num{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--c);color:#120e0b;font:800 18px "Segoe UI";margin-right:10px}
+.top{display:flex;align-items:center;margin-bottom:14px}
+.top svg{width:26px;height:26px;flex:none;margin-left:10px !important;stroke:var(--c);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-left:auto}
+.name{font:700 28px Georgia,serif}
+.what{font-size:18px;line-height:1.45;color:#ddd0b9}
+.what b{color:var(--ink)}
+.chip{display:inline-block;margin-top:14px;padding:8px 13px;border-radius:12px;font:700 16px "Segoe UI";background:rgba(255,255,255,.04);border:1px solid var(--c);color:var(--c)}
+.chip.r{border-color:var(--red);color:var(--red)}
+.model{position:absolute;left:22px;bottom:18px;font:600 14px "Segoe UI";color:#8f816c}
+.gate{margin-top:14px;padding:12px 14px;border-radius:14px;background:rgba(255,107,82,.1);border:1px solid rgba(255,107,82,.55);font-size:16px;line-height:1.35}
+.gate b{color:var(--red)}
+.agents{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.ag{padding:10px 14px;border-radius:12px;background:rgba(124,183,255,.07);border:1px solid rgba(124,183,255,.45);font:600 17px "Segoe UI"}
+.ag small{display:block;font:500 14px "Segoe UI";color:var(--dim)}
+.wall{height:0;border-top:2px dashed rgba(124,183,255,.35);margin:0 8px}
+/* jar */
+.jar{--c:#8a7b66}
+.jarshape{margin-top:26px;border:2px solid #6d5d4c;border-top:none;border-radius:0 0 34px 34px;padding:16px 12px 14px;position:relative;background:rgba(255,255,255,.02)}
+.jarshape::before{content:"";position:absolute;left:-10px;right:-10px;top:-12px;height:12px;border:2px solid #6d5d4c;border-radius:8px;background:#1d1713}
+.tomb{display:flex;align-items:center;gap:8px;padding:6px 10px;margin:6px 0;border-radius:12px 12px 4px 4px;background:#221b16;border:1px solid #4a3d32;font:600 15px "Segoe UI";color:#cdbfa6}
+.tomb::before{content:"✝";color:#7d6c59;font-size:13px}
+.tomb.x{opacity:.55}
+/* app */
+.app{--c:var(--grn);border-color:rgba(127,224,143,.5);box-shadow:0 0 70px rgba(127,224,143,.18),0 20px 60px rgba(0,0,0,.55)}
+.part{display:flex;align-items:center;gap:9px;padding:10px 12px;margin:9px 0;border-radius:12px;background:rgba(127,224,143,.08);border:1px solid rgba(127,224,143,.5);font:600 16px "Segoe UI"}
+.part i{width:9px;height:9px;border-radius:50%;background:var(--grn);box-shadow:0 0 10px var(--grn)}
+.part small{margin-left:auto;color:var(--dim);font-weight:500}
+.big{font:800 44px Georgia,serif;color:var(--grn);line-height:1}
+/* arrows */
+svg.ov{position:absolute;inset:0;width:1800px;height:1120px;pointer-events:none}
+/* bottom */
+.users{position:absolute;left:70px;right:70px;top:742px;display:grid;grid-template-columns:repeat(4,1fr);gap:26px}
+.u{display:flex;gap:16px;align-items:flex-start;padding:20px 22px;border-radius:18px;background:rgba(23,18,15,.9);border:1px solid #3a2e25}
+.u svg{flex:none;width:34px;height:34px;stroke:var(--grn);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.u b{display:block;font:700 21px Georgia,serif;margin-bottom:4px}
+.u span{font-size:16px;line-height:1.4;color:var(--dim)}
+.lbl{position:absolute;left:70px;top:702px;font:700 15px "Segoe UI";letter-spacing:.24em;color:var(--grn)}
+.hb{position:absolute;left:70px;right:70px;top:925px;height:140px;border-radius:20px;border:1px solid rgba(255,107,82,.5);background:rgba(255,107,82,.06);padding:22px 28px}
+.hb .t{font:700 26px Georgia,serif;color:var(--red)}
+.hb .t span{font:600 15px "Segoe UI";letter-spacing:.2em;color:var(--red);margin-right:12px}
+.hb p{font-size:18px;color:#ddd0b9;margin-top:8px;max-width:1000px;line-height:1.45}
+.hb svg{position:absolute;right:30px;top:28px;width:520px;height:84px}
+</style></head><body><div class="grain"></div>
+<header><div class="kick">KODOKU · ARCHITECTURE</div><h1><span class="d">Many dead projects</span> in. <span class="a">One tested app</span> out.</h1></header>
+<div class="kiro"><span class="dot"></span>Every agent runs through the <b>Kiro CLI</b></div>
+
+<div class="flow">
+ <div class="card jar"><div class="top"><span class="name">The jar</span></div>
+  <div class="what" style="font-size:15px;color:var(--dim)">dead repos, pinned commits, read only</div>
+  <div class="jarshape">
+   <div class="tomb">Person Finder</div><div class="tomb">Sahana Vesuvius</div><div class="tomb">Crisis Map</div><div class="tomb">SMSSync</div><div class="tomb x">Ushahidi v2</div><div class="tomb x">AIDR</div><div class="tomb x">SwiftRiver</div>
+  </div></div>
+
+ <div class="card" style="--c:var(--gold)"><div class="top"><span class="num">1</span><span class="name">Drain</span><svg viewBox="0 0 24 24"><path d="M12 2.7c3 3.6 6 6.6 6 10.3a6 6 0 0 1-12 0c0-3.7 3-6.7 6-10.3z"/></svg></div>
+  <div class="what">An agent reads each project and writes its <b>rules</b>. Each must cite a file and lines.</div>
+  <div class="gate" style="background:rgba(232,177,90,.08);border-color:rgba(232,177,90,.5)"><b style="color:var(--gold)">Code checks every quote</b> is really in those lines.</div>
+  <div><span class="chip">795 rules kept</span> <span class="chip r">1,496 rejected</span></div>
+  <div class="model">Claude Haiku 4.5 via Kiro</div></div>
+
+ <div class="card" style="--c:var(--red)"><div class="top"><span class="num">2</span><span class="name">Judge</span><svg viewBox="0 0 24 24"><path d="M12 3v18M5 7h14M5 7l-3 7a4 4 0 0 0 6 0zM19 7l-3 7a4 4 0 0 0 6 0zM8 21h8"/></svg></div>
+  <div class="what">Plans what to <b>fuse, keep or drop</b>. A critic agent argues every decision.</div>
+  <div class="gate"><b>A person approves.</b> The plan is locked by SHA-256.</div>
+  <div><span class="chip" style="--c:var(--red)">252 objections argued</span></div>
+  <div class="model">Claude Sonnet 4.5 via Kiro</div></div>
+
+ <div class="card" style="--c:var(--blu)"><div class="top"><span class="num">3</span><span class="name">Raise</span><svg viewBox="0 0 24 24"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg></div>
+  <div class="what" style="font-size:16px">Three agents, walled off from each other:</div>
+  <div class="agents">
+   <div class="ag">Contract writer<small>tools and schemas</small></div><div class="wall"></div>
+   <div class="ag">Test writer<small>never sees the code</small></div><div class="wall"></div>
+   <div class="ag">Implementer<small>cannot touch the tests</small></div>
+  </div></div>
+
+ <div class="card" style="--c:var(--vio)"><div class="top"><span class="num">4</span><span class="name">Burn</span><svg viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3.2.4 1.2 1.4 2.2 2.5 2.7z"/></svg></div>
+  <div class="what">Plants <b>bugs</b> in the new code. Blind tests must catch at least half, and fail on code that does nothing.</div>
+  <div class="gate" style="background:rgba(196,155,255,.08);border-color:rgba(196,155,255,.5)"><b style="color:var(--vio)">Fail = not served.</b> Kodoku refuses it, and says why.</div>
+  <div><span class="chip">52 to 78% caught</span></div></div>
+
+ <div class="card app"><div class="top"><span class="num">5</span><span class="name">Fuse</span><svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div>
+  <div class="what" style="font-size:16px">One <b>MCP gateway</b>, one living app</div>
+  <div class="part"><i></i>person-locator<small>2 fused</small></div>
+  <div class="part"><i></i>crisismap<small>kept</small></div>
+  <div class="part"><i></i>smssync<small>kept</small></div>
+  <div style="display:flex;align-items:baseline;gap:10px;margin-top:12px"><span class="big">65</span><span class="what">tools, <b>2 bridges</b></span></div>
+  <div class="what" style="font-size:15px;margin-top:8px;color:var(--dim)">Changes to people need a person's yes. Hash-chained audit log.</div></div>
+</div>
+
+<svg class="ov" viewBox="0 0 1800 1120">
+ <defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#f4ead6"/></marker>
+ <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c49bff"/></marker>
+ <filter id="gl"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+ <g stroke="#f4ead6" stroke-width="3.5" marker-end="url(#ar)">
+  <line id="a1" x1="0" y1="435" x2="0" y2="435"/><line id="a2" x1="0" y1="435" x2="0" y2="435"/><line id="a3" x1="0" y1="435" x2="0" y2="435"/><line id="a4" x1="0" y1="435" x2="0" y2="435"/><line id="a5" x1="0" y1="435" x2="0" y2="435"/>
+ </g>
+ <path id="loop" d="" fill="none" stroke="#c49bff" stroke-width="2.5" stroke-dasharray="7 6" marker-end="url(#arr)"/>
+ <text id="loopt" fill="#c49bff" font-family="Segoe UI" font-size="15" font-weight="700" text-anchor="middle">weak tests: strengthen and retry</text>
+ <path id="down" d="" fill="none" stroke="#7fe08f" stroke-width="2.5" stroke-dasharray="2 7" stroke-linecap="round"/>
+</svg>
+
+<div class="lbl">WHO USES THE LIVING APP</div>
+<div class="users">
+ <div class="u"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 8h18M8 21h8"/></svg><div><b>The website</b><span>every raised app working in the page; raise a new one from links</span></div></div>
+ <div class="u"><svg viewBox="0 0 24 24"><path d="M9 3v4M15 3v4M7 7h10v4a5 5 0 0 1-10 0zM12 16v5"/></svg><div><b>Kiro or any MCP client</b><span>calls the gateway's tools; changes still need a person</span></div></div>
+ <div class="u"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01"/></svg><div><b>Ask</b><span>one question across every part; cites only the tools it called</span></div></div>
+ <div class="u"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg><div><b>Automate</b><span>background jobs read and propose; a person decides</span></div></div>
+</div>
+
+<div class="hb"><div class="t"><span>6</span>Heartbeat, so it does not die again</div>
+ <p>Re-checks every lock, test and dependency (OSV) and the audit hash chain. Change one word of the approved plan and every part raised from it is refused until raised again.</p>
+ <svg viewBox="0 0 520 84"><path d="M0 50 H170 L190 50 L205 12 L222 78 L238 30 L250 50 H330 L345 50 L358 22 L372 70 L384 50 H520" fill="none" stroke="#ff6b52" stroke-width="3" filter="url(#gl)"/></svg></div>
+
+<script>
+const cards=[...document.querySelectorAll('.flow .card')];
+const r=cards.map(c=>c.getBoundingClientRect());
+for(let i=0;i<5;i++){const l=document.getElementById('a'+(i+1));const y=r[i].top+r[i].height/2;
+ l.setAttribute('x1',r[i].right+6);l.setAttribute('x2',r[i+1].left-6);l.setAttribute('y1',y);l.setAttribute('y2',y);}
+const b=r[4],a=r[3];
+document.getElementById('loop').setAttribute('d',`M${b.left+b.width/2} ${b.top-4} C ${b.left+b.width/2} ${b.top-50}, ${a.left+a.width/2} ${a.top-50}, ${a.left+a.width/2} ${a.top-8}`);
+const t=document.getElementById('loopt');t.setAttribute('x',(a.left+a.width/2+b.left+b.width/2)/2);t.setAttribute('y',a.top-42);
+const f=r[5];document.getElementById('down').setAttribute('d',`M${f.left+f.width/2} ${f.bottom+4} V 728`);
+</script>
+</body></html>
