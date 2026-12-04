@@ -1168,3 +1168,13 @@ def test_a_part_with_many_functions_gets_mutants_in_every_one():
     assert len(hit) == 90 and mutant_count(src, 0) == 0 and mutant_count("def f():\n    return 1\n", 40) == 40
     one_each = {int(label.split(" ")[1].rstrip(":")) // 5 for label, _ in mutants(src, 30)}
     assert len(one_each) == 30  # with fewer mutants than that, each function still gets one first
+
+
+def test_an_agents_turns_grow_with_the_contract():
+    """A test writer for a 40-tool contract stopped at 140 tool calls on a real raise; 40 turns suit 10 tools."""
+    from kodoku.agent import Budget
+    from kodoku.raising import sized
+    base = Budget(max_turns=40)
+    assert sized(base, {"tools": [{}] * 10}).max_turns == 40
+    assert sized(base, {"tools": [{}] * 40}).max_turns == 100
+    assert sized(Budget(max_turns=200), {"tools": [{}] * 40}).max_turns == 200  # never less than asked for

@@ -517,6 +517,14 @@ def _null_check(contract: dict, source: str) -> list[str]:
     return errs
 
 
+def sized(budget: Budget, contract: dict) -> Budget:
+    """More tools, more work: a test writer for a 40-tool contract ran out at the turns that suit 10 tools, on a
+    real raise. Two turns a tool plus twenty, never less than the run's own budget."""
+    from dataclasses import replace as _replace
+    need = 2 * len(contract.get("tools") or []) + 20
+    return budget if need <= budget.max_turns else _replace(budget, max_turns=need)
+
+
 def build_raise_graph(model: Model, out_dir: Path, plan_hash: str, budget: Budget,
                       mutant_limit: int = 20, threshold: float = 0.5, max_strengthen: int = 2):
 
@@ -640,8 +648,8 @@ def build_raise_graph(model: Model, out_dir: Path, plan_hash: str, budget: Budge
 
         submit = Tool("submit_tests", "Submit the test module built in the draft (or a whole module in source).",
                       SUBMIT_SOURCE_SCHEMA, lambda _: "")
-        r = run_agent(model, TESTS_SYSTEM, user, source_tools(d), submit, check_submit=check, budget=budget,
-                      name=f"test writer {state['target']}")
+        r = run_agent(model, TESTS_SYSTEM, user, source_tools(d), submit, check_submit=check,
+                      budget=sized(budget, c), name=f"test writer {state['target']}")
         if r.submitted is not None:
             r.submitted = {"source": d.source()}
         log = list(state.get("log", [])) + [{"step": "tests", "outcome": r.outcome, "turns": r.turns, "usage": r.usage,
@@ -746,7 +754,7 @@ def build_raise_graph(model: Model, out_dir: Path, plan_hash: str, budget: Budge
                                   "type": "object", "additionalProperties": False, "required": ["why"],
                                   "properties": {"why": {"type": "string", "minLength": 30, "maxLength": 1500}}},
                               contract_problem))
-        r = run_agent(model, IMPL_SYSTEM, user, tools, submit, check_submit=check, budget=budget,
+        r = run_agent(model, IMPL_SYSTEM, user, tools, submit, check_submit=check, budget=sized(budget, c),
                       name=f"implementer {state['target']}")
         if r.submitted is not None:
             r.submitted = {"source": d.source()}
