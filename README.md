@@ -81,6 +81,7 @@ Kodoku drains the rules and behavior of each project into specs. The agents that
 ## Built with Kiro
 
 - **Kiro CLI as the model.** Every agent in the real run (assessors, orchestrator, critic, contract writers, test writers, implementers, Ask, automate) ran through the Kiro CLI in headless mode with `--provider kiro`. Kiro gets Kodoku's tools as a real MCP server (`kiro_bridge.py`) through a custom agent that has nothing else, so a model cannot write a tool's result itself. Every command runs under a credit cap (`KODOKU_MAX_KIRO_CREDITS`), read back from Kiro's own usage report.
+- **By the numbers, from the crisis run's own traces:** 290 Kiro CLI agent sessions (170 on Claude Haiku 4.5, 120 on Claude Sonnet 4.5): Drain 85, Judge 93, Raise 90, answering the critic 17, relink 5. Kodoku itself was specced in Kiro: 4 specs (drain, judge, raise, pre-ai) with requirements, design and tasks, 3 steering files, 1 hook, 1 custom agent, 1 skill and 2 MCP servers, all in `.kiro/`.
 - **Specs.** Every dossier and the fusion plan are written as Kiro specs; Kodoku's own stages are specced in `.kiro/specs/` (drain, judge, raise, pre-ai).
 - **Steering.** The security and feature baselines live in `.kiro/steering/`, so every agent and every generated line follows them.
 - **Hooks.** Saving a jar file under `jar/` runs Drain on it (`.kiro/hooks/drain-on-jar-save.json`).

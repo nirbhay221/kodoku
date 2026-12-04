@@ -438,3 +438,27 @@ def test_a_quote_that_is_not_found_says_what_to_fix():
     assert _quote_hint(lines, moved, 1, 3) == "; that text is at lines 5-6, so cite those lines"
     assert _quote_hint(lines, "def made_up(self):", 1, 7) == ""  # nothing like it: no hint, still refused
     assert _quote_hint(lines, "return None\nclass Key:", 1, 7) == ""  # out of order is not a skipped line
+
+
+def test_a_folder_of_mostly_minified_files_can_be_closed_after_reading_what_can_be_read(repo_factory, tmp_path):
+    """Gitorious's public/ had 2 readable files and 3 minified ones, and the second look demanded 3 reads, so the
+    agent could never close the folder. Only files read_excerpt can open now count."""
+    from kodoku.coverage import _one_batch, areas_of
+    mini = b"var a=" + b"1+" * 3000 + b"1;\n"
+    files = {"web/app.js": b"\n".join(f"function f{i}() {{ return {i}; }}".encode() for i in range(12)) + b"\n",
+             "web/a.js": mini, "web/b.js": mini, "web/c.js": mini}
+    url, _ = repo_factory(files)
+    organ = Organ("site", url, None, "MIT")
+    git = Git(tmp_path / "cache", allow_file=True)
+    d, found, repo, entries, _ = _drain_core(organ, git, None)
+    view = OrganView("site", d["commit"], entries, BlobReader(git, repo), found)
+    groups = areas_of(view)
+    assert sorted(groups["web/"]) == ["web/a.js", "web/app.js", "web/b.js", "web/c.js"]
+    why = {"folder": "web/", "reason": "only a page script that numbers things; no behavior of the organ"}
+    model = ScriptedModel([tool_turn(("no_findings", why)),
+                           tool_turn(("read_excerpt", {"path": "web/app.js", "start": 1, "end": 12})),
+                           tool_turn(("no_findings", why)),
+                           tool_turn(("submit_findings", {"purpose": "A site."}))])
+    out, res = _one_batch(view, model, "look", ["web/"], groups, Budget(max_turns=10), {"organ": "site"}, None)
+    assert "read at least 1" in str(model.calls[1]["messages"][-1]["content"])  # 1 readable file, not 3
+    assert out["reasons"] == {"web/": why["reason"]} and out["done"]

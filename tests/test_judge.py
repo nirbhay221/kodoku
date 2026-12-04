@@ -700,3 +700,22 @@ def test_evidence_too_large_to_send_in_full_goes_to_the_first_draft_short(run_di
     assert run_judge(run_dir, model, tmp_path / "security.md")["waiting_for_human"]
     first = json.dumps(model.calls[0]["messages"], ensure_ascii=False)
     assert '\\"brief\\":' in first and "call get_item for any of them in full" in first
+
+
+def test_a_mapping_for_an_organ_with_no_entities_says_how_to_take_it_out(baseline):
+    """The code-review run: the Judge mapped fields of an organ whose dossier lists no entities, was refused, and
+    stalled because it did not know a wrong item could be removed. The refusal now names the exact call."""
+    from kodoku.judge import PlanDraft, draft_tools
+    dossiers = {**DOSSIERS, "bare": dossier("bare", [], [])}
+    body = good_plan()
+    body["organs"].append({"organ": "bare", "fate": "keep", "into": None, "reason": "r", "evidence": [], "lost_rules": []})
+    wrong = {"organ": "bare", "entity": "BARE-E-001", "field": "title", "to": "Person.name"}
+    body["shared_model"]["mappings"].append(wrong)
+    errs = [e for e in check_plan(body, dossiers, baseline, []) if "BARE-E-001" in e]
+    assert errs and "it has none" in errs[0]
+    assert 'remove_items section "shared_model.mappings" keys ["bare|BARE-E-001|title"]' in errs[0]
+    d = PlanDraft(body)
+    (rm,) = [t for t in draft_tools(d) if t.name == "remove_items"]
+    rm.handler({"section": "shared_model.mappings", "keys": ["bare|BARE-E-001|title"]})
+    assert wrong not in d.body["shared_model"]["mappings"]
+    assert not [e for e in check_plan(d.body, dossiers, baseline, []) if "BARE-E-001" in e]

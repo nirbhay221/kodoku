@@ -196,7 +196,7 @@ def fill_gaps(view: OrganView, dossier: dict, items: dict, model, cache_dir: Pat
     for i in range(0, len(todo), PER_AGENT):
         batch = todo[i:i + PER_AGENT]
         listing = "\n".join(json.dumps({"folder": a, "source_files": len(groups[a]),
-                                        "must_read": files_to_read(len(groups[a])),
+                                        "must_read": files_to_read(sum(view.lines(p) is not None for p in groups[a])),
                                         "must_cite": files_to_cite(len(groups[a])),
                                         "read_these": [p for p in look_first if p in groups[a]],
                                         "old_tests": sorted({t for p in groups[a] for t in view.tests_for(p)})[:40],
@@ -275,8 +275,13 @@ def _one_batch(view: OrganView, model, user: str, batch: list[str], groups: dict
             t = replace(t, handler=handler)
         tools.append(t)
 
+    readable: dict[str, list[str]] = {}
+
     def unread(area: str) -> str:
-        n, need = len(read & set(groups[area])), files_to_read(len(groups[area]))
+        # Only files read_excerpt can open count: a folder of minified or binary files cannot be read more.
+        if area not in readable:
+            readable[area] = [p for p in groups[area] if view.lines(p) is not None]
+        n, need = len(read & set(readable[area])), files_to_read(len(readable[area]))
         if named := [p for p in look_first if p in groups[area] and p not in read]:
             return f"{area}: read these files first: {', '.join(named[:10])}"
         return "" if n >= need else f"{area}: you have read the code of {n} of its files; read at least {need}"
