@@ -41,7 +41,7 @@ function drawGallery() {
     const card = el("article", undefined, "card app-card");
     card.append(el("h3", titleOf(a.field)));
     const alive = a.projects.filter((p) => p.fate !== "drop" && a.parts.includes(p.into || p.organ)).length;
-    card.append(el("p", a.parts.length + " parts alive, raised from " + alive + " of " + a.projects.length
+    card.append(el("p", a.parts.length + (a.parts.length === 1 ? " part" : " parts") + " alive, raised from " + alive + " of " + a.projects.length
       + " dead projects; " + a.links_joined + (a.links_joined === 1 ? " link" : " links") + " working", "meta"));
     const ul = el("ul", undefined, "graves");
     for (const p of a.projects) {
