@@ -16,14 +16,13 @@ import json
 import os
 import re
 import threading
-from http.server import ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from . import obs
 from .build import STAGES, BuildError, Builds
-from .web import LOOPBACK, POLICY, App, _text, handler_for
+from .web import LOOPBACK, POLICY, App, Server, _text, handler_for
 
 HUB_FILES = {"/": ("hub.html", "text/html; charset=utf-8"), "/hub.js": ("hub.js", "text/javascript; charset=utf-8"),
              "/hub.css": ("hub.css", "text/css; charset=utf-8")}
@@ -255,7 +254,7 @@ def serve_hub(apps_root: str | Path, host: str = "127.0.0.1", port: int = 8008, 
             except Exception as e:  # noqa: BLE001 - the app then starts on its first visit instead
                 obs.log("app did not start early", 30, app=name, error=type(e).__name__)
     threading.Thread(target=warm, daemon=True).start()
-    srv = ThreadingHTTPServer((host, port), hub_handler(hub, secure=not local))
+    srv = Server((host, port), hub_handler(hub, secure=not local))
     srv.daemon_threads = True
     print(f"Kodoku is at http://{'127.0.0.1' if local else public_host}:{port}/ with "
           f"{len(app_names(Path(apps_root)))} app(s); builds {'on' if builds else 'off'}; Ctrl+C stops it", flush=True)

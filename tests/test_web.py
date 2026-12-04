@@ -122,3 +122,13 @@ def test_export_keeps_the_approved_bridges(run, tmp_path):  # noqa: F811
     assert "judge/relink.json" in files
     assert [ln["id"] for ln in L.plan_links(tmp_path / "out")] == [BRIDGE["id"]]
     assert B.relink_path(tmp_path / "out").is_file()
+
+
+def test_a_port_already_in_use_is_refused_not_shared():
+    from kodoku.web import Server, handler_for
+    first = Server(("127.0.0.1", 0), handler_for(None, secure=False))
+    try:
+        with pytest.raises(OSError):
+            Server(("127.0.0.1", first.server_address[1]), handler_for(None, secure=False))
+    finally:
+        first.server_close()

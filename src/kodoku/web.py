@@ -35,6 +35,18 @@ from .fuse import Gateway, link_view, open_app, serve_gateway
 MAX_BODY = 256 * 1024
 SESSION_HOURS = 12
 LOOPBACK = ("127.0.0.1", "localhost")
+
+
+class Server(ThreadingHTTPServer):
+    """A port held by another program is refused, not shared. On Windows SO_REUSEADDR lets a second server bind
+    the same port, and requests then go to whichever one Windows picks."""
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        if os.name == "nt":
+            import socket
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 FILES = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript; charset=utf-8"),
          "/app.css": ("app.css", "text/css; charset=utf-8")}
 POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; "
@@ -352,7 +364,7 @@ def serve(run_dir: str | Path, host: str = "127.0.0.1", port: int = 8008, public
     app = App(run_dir, hosts, password, model)
     for t, why in app.gw.refused.items():
         print(f"refused {t}: {why}")
-    srv = ThreadingHTTPServer((host, port), handler_for(app, secure=not local))
+    srv = Server((host, port), handler_for(app, secure=not local))
     srv.daemon_threads = True
     print(f"the app is at http://{'127.0.0.1' if local else public_host}:{port}/ with "
           f"{len(app.gw.organs)} parts and {len(app.gw.links)} links; Ctrl+C stops it", flush=True)
