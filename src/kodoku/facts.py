@@ -116,8 +116,13 @@ def extract(path: str, data: bytes, facts: Facts) -> None:
             facts.interfaces += android_interfaces(path, text)
         elif kind == "python":
             python.read(src)
-            other = {e["line"] for e in src.found.entities}  # db.Model is also Flask-SQLAlchemy's base
-            facts.entities += [e for e in python_models(path, data) if e["line"] not in other]
+            # db.Model is also Flask-SQLAlchemy's base, so a class two readers claim goes to the surer one: a
+            # confirmed reading beats a guess (a ndb.Model class in a models.py that also imports Django).
+            sure = {e["line"] for e in src.found.entities if e.get("confirmed", True)}
+            ae = [e for e in python_models(path, data) if e["line"] not in sure]
+            taken = {e["line"] for e in ae}
+            src.found.entities[:] = [e for e in src.found.entities if e["line"] not in taken]
+            facts.entities += ae
         elif kind == "java":
             jvm.java(src)
             facts.interfaces += java_facts(path, data)[1]

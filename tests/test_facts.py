@@ -701,3 +701,17 @@ def test_secret_scan_returns_values_only_to_the_caller(tmp_path):
     out = F.secret_scan([sys.executable, str(tool)], tmp_path, "a" * 40, values=values)
     assert values == {"AKIAREALKEY1234567"}
     assert "AKIA" not in str(out)
+
+
+def test_an_app_engine_model_in_a_models_file_that_also_imports_django_keeps_its_fields():
+    """Rietveld's codereview/models.py: ndb models in a file named models.py that imports Django settings. The
+    Django reader only guessed at the classes (no fields), and the guess hid the App Engine reading."""
+    from kodoku.facts import Facts, extract
+    src = (b"# App Engine models for Rietveld\nfrom google.appengine.ext import ndb\n"
+           b"from django.conf import settings\n\n\n"
+           b"class Issue(ndb.Model):\n  subject = ndb.StringProperty(required=True)\n"
+           b"  closed = ndb.BooleanProperty(default=False)\n")
+    f = Facts()
+    extract("codereview/models.py", src, f)
+    (issue,) = [e for e in f.entities if e["name"] == "Issue"]
+    assert issue["source"] == "appengine" and [x["name"] for x in issue["fields"]] == ["subject", "closed"]
