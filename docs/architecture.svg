@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ece5d3"/></marker>
+    <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c0392b"/></marker>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16130f"/><stop offset="1" stop-color="#0c0a08"/></linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#bg)"/>
+  <text x="60" y="70" fill="#ece5d3" font-size="40" font-weight="700">Kodoku</text>
+  <text x="215" y="70" fill="#a79f8c" font-size="22">many dead projects in, one tested app out</text>
+
+  <g font-size="15" fill="#ece5d3">
+    <!-- jar -->
+    <rect x="60" y="130" width="190" height="330" rx="18" fill="#1f1b16" stroke="#6b6355" stroke-width="2"/>
+    <text x="155" y="165" text-anchor="middle" font-size="20" font-weight="700">The jar</text>
+    <text x="155" y="190" text-anchor="middle" fill="#a79f8c" font-size="13">dead repos, pinned commits</text>
+    <g fill="#2a251e" stroke="#6b6355"><rect x="85" y="210" width="140" height="34" rx="6"/><rect x="85" y="252" width="140" height="34" rx="6"/><rect x="85" y="294" width="140" height="34" rx="6"/><rect x="85" y="336" width="140" height="34" rx="6"/></g>
+    <g text-anchor="middle" font-size="14"><text x="155" y="232">Person Finder</text><text x="155" y="274">Ushahidi v2</text><text x="155" y="316">SMSSync</text><text x="155" y="358">Crisis Map ...</text></g>
+    <text x="155" y="405" text-anchor="middle" fill="#a79f8c" font-size="13">read only, never run</text>
+    <text x="155" y="425" text-anchor="middle" fill="#a79f8c" font-size="13">license + OSV checked</text>
+
+    <!-- stages -->
+    <g>
+      <rect x="300" y="130" width="230" height="330" rx="18" fill="#1f1b16" stroke="#b38b3f" stroke-width="2"/>
+      <text x="415" y="165" text-anchor="middle" font-size="22" font-weight="700" fill="#e0b35a">1 Drain</text>
+      <text x="320" y="200">assessor agent per project</text>
+      <text x="320" y="225">writes rules with file + lines</text>
+      <rect x="320" y="245" width="190" height="70" rx="8" fill="#2a251e" stroke="#e0b35a"/>
+      <text x="415" y="272" text-anchor="middle" font-weight="700">code verifies quotes</text>
+      <text x="415" y="295" text-anchor="middle" fill="#a79f8c" font-size="13">in the cited lines</text>
+      <text x="320" y="350" fill="#7fbf7f">795 rules kept</text>
+      <text x="320" y="375" fill="#d9776a">1,496 claims rejected</text>
+      <text x="320" y="420" fill="#a79f8c" font-size="13">Claude Haiku 4.5 via Kiro</text>
+    </g>
+    <g>
+      <rect x="580" y="130" width="230" height="330" rx="18" fill="#1f1b16" stroke="#b38b3f" stroke-width="2"/>
+      <text x="695" y="165" text-anchor="middle" font-size="22" font-weight="700" fill="#e0b35a">2 Judge</text>
+      <text x="600" y="200">orchestrator plans fusion</text>
+      <text x="600" y="225">critic objects, 3 rounds</text>
+      <text x="600" y="250">fuse / keep / drop</text>
+      <rect x="600" y="275" width="190" height="70" rx="8" fill="#2a1a18" stroke="#c0392b"/>
+      <text x="695" y="303" text-anchor="middle" font-weight="700">a person approves</text>
+      <text x="695" y="326" text-anchor="middle" fill="#a79f8c" font-size="13">plan locked by SHA-256</text>
+      <text x="600" y="380" fill="#a79f8c" font-size="13">refuses one-hub plans</text>
+      <text x="600" y="420" fill="#a79f8c" font-size="13">Claude Sonnet 4.5 via Kiro</text>
+    </g>
+    <g>
+      <rect x="860" y="130" width="230" height="330" rx="18" fill="#1f1b16" stroke="#b38b3f" stroke-width="2"/>
+      <text x="975" y="165" text-anchor="middle" font-size="22" font-weight="700" fill="#e0b35a">3 Raise</text>
+      <text x="880" y="200" fill="#a79f8c" font-size="13">three agents, walled off:</text>
+      <rect x="880" y="215" width="190" height="44" rx="8" fill="#2a251e" stroke="#6b6355"/><text x="975" y="242" text-anchor="middle">contract writer</text>
+      <rect x="880" y="269" width="190" height="44" rx="8" fill="#2a251e" stroke="#6b6355"/><text x="975" y="290" text-anchor="middle">test writer</text><text x="975" y="306" text-anchor="middle" fill="#a79f8c" font-size="12">never sees the code</text>
+      <rect x="880" y="323" width="190" height="44" rx="8" fill="#2a251e" stroke="#6b6355"/><text x="975" y="344" text-anchor="middle">implementer</text><text x="975" y="360" text-anchor="middle" fill="#a79f8c" font-size="12">cannot touch the tests</text>
+      <text x="880" y="400" fill="#a79f8c" font-size="13">today's security, MCP tools</text>
+      <text x="880" y="420" fill="#a79f8c" font-size="13">one branch per target</text>
+    </g>
+    <g>
+      <rect x="1140" y="130" width="190" height="330" rx="18" fill="#1f1b16" stroke="#c0392b" stroke-width="2"/>
+      <text x="1235" y="165" text-anchor="middle" font-size="22" font-weight="700" fill="#e86a5a">4 Burn</text>
+      <text x="1160" y="200">tests pass?</text>
+      <text x="1160" y="225">fail on empty code?</text>
+      <text x="1160" y="250">catch planted bugs?</text>
+      <text x="1160" y="285" fill="#a79f8c" font-size="13">3 mutants per function,</text>
+      <text x="1160" y="303" fill="#a79f8c" font-size="13">at least half caught</text>
+      <rect x="1160" y="325" width="150" height="54" rx="8" fill="#2a251e" stroke="#7fbf7f"/>
+      <text x="1235" y="348" text-anchor="middle" fill="#7fbf7f" font-weight="700">3 of 5 passed</text>
+      <text x="1235" y="368" text-anchor="middle" fill="#a79f8c" font-size="12">hash-locked</text>
+      <text x="1160" y="420" fill="#d9776a" font-size="13">fail = not served</text>
+    </g>
+    <!-- arrows across -->
+    <g stroke="#ece5d3" stroke-width="2.5" fill="none" marker-end="url(#a)">
+      <path d="M250 295H296"/><path d="M530 295H576"/><path d="M810 295H856"/><path d="M1090 295H1136"/>
+    </g>
+    <path d="M1235 128 C1235 108 975 108 975 126" stroke="#c0392b" stroke-width="2" fill="none" stroke-dasharray="6 5" marker-end="url(#r)"/>
+    <text x="1105" y="96" text-anchor="middle" fill="#e86a5a" font-size="13">weak tests: strengthen and retry</text>
+
+    <!-- fuse -->
+    <rect x="1380" y="130" width="170" height="330" rx="18" fill="#1d2218" stroke="#7fbf7f" stroke-width="2"/>
+    <text x="1465" y="165" text-anchor="middle" font-size="22" font-weight="700" fill="#9fd99f">5 Fuse</text>
+    <text x="1465" y="200" text-anchor="middle">one MCP gateway</text>
+    <text x="1465" y="225" text-anchor="middle" fill="#a79f8c" font-size="13">65 tools, found on demand</text>
+    <text x="1465" y="262" text-anchor="middle" font-weight="700">bridges</text>
+    <text x="1465" y="284" text-anchor="middle" fill="#a79f8c" font-size="13">texts become</text>
+    <text x="1465" y="302" text-anchor="middle" fill="#a79f8c" font-size="13">missing-person records</text>
+    <text x="1465" y="340" text-anchor="middle">person confirms</text>
+    <text x="1465" y="360" text-anchor="middle">every record change</text>
+    <text x="1465" y="400" text-anchor="middle" fill="#a79f8c" font-size="13">shared SQLite store</text>
+    <text x="1465" y="420" text-anchor="middle" fill="#a79f8c" font-size="13">hash-chained audit log</text>
+    <path d="M1330 295H1376" stroke="#ece5d3" stroke-width="2.5" fill="none" marker-end="url(#a)"/>
+
+    <!-- bottom row: who uses it -->
+    <text x="60" y="505" fill="#ece5d3" font-size="22" font-weight="700">Who uses the raised app</text>
+    <g>
+      <rect x="60" y="570" width="330" height="120" rx="14" fill="#1f1b16" stroke="#6b6355"/>
+      <text x="80" y="605" font-weight="700" font-size="17">Website hub</text>
+      <text x="80" y="632" fill="#a79f8c">gallery of raised apps, each working</text>
+      <text x="80" y="655" fill="#a79f8c">in a frame; raise a new one from links</text>
+      <rect x="420" y="570" width="330" height="120" rx="14" fill="#1f1b16" stroke="#6b6355"/>
+      <text x="440" y="605" font-weight="700" font-size="17">Kiro or any MCP client</text>
+      <text x="440" y="632" fill="#a79f8c">calls the gateway's tools directly;</text>
+      <text x="440" y="655" fill="#a79f8c">changes still need a person's yes</text>
+      <rect x="780" y="570" width="330" height="120" rx="14" fill="#1f1b16" stroke="#6b6355"/>
+      <text x="800" y="605" font-weight="700" font-size="17">Ask</text>
+      <text x="800" y="632" fill="#a79f8c">one question across every part,</text>
+      <text x="800" y="655" fill="#a79f8c">cites only the tools it called</text>
+      <rect x="1140" y="570" width="410" height="120" rx="14" fill="#1f1b16" stroke="#6b6355"/>
+      <text x="1160" y="605" font-weight="700" font-size="17">Automate</text>
+      <text x="1160" y="632" fill="#a79f8c">background jobs read and propose;</text>
+      <text x="1160" y="655" fill="#a79f8c">a person approves before anything changes</text>
+    </g>
+    <path d="M1465 460 V540 H225 V566" stroke="#7fbf7f" stroke-width="2" fill="none" stroke-dasharray="2 0"/>
+    <g stroke="#7fbf7f" stroke-width="2" fill="none" marker-end="url(#a)"><path d="M585 540V566"/><path d="M945 540V566"/><path d="M1345 540V566"/><path d="M225 540V566"/></g>
+
+    <!-- heartbeat -->
+    <rect x="60" y="730" width="1490" height="110" rx="14" fill="#1a1512" stroke="#c0392b" stroke-width="2" stroke-dasharray="8 6"/>
+    <text x="80" y="768" font-weight="700" font-size="20" fill="#e86a5a">6 Heartbeat</text>
+    <text x="80" y="800" fill="#a79f8c">so it does not die again: re-checks every lock and spec test, the MCP version, known vulnerabilities (OSV), and the audit hash chain;</text>
+    <text x="80" y="822" fill="#a79f8c">a part raised for a changed plan is refused, the same as at the gateway. Pinned CI and Renovate keep dependencies moving.</text>
+  </g>
+</svg>

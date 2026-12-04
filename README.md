@@ -105,6 +105,9 @@ Kodoku drains the rules and behavior of each project into specs. The agents that
 
 ## Architecture
 
+![Kodoku architecture: the jar of dead projects goes through Drain, Judge, Raise, Burn and Fuse into one MCP gateway used by the website, Kiro, Ask and Automate, with Heartbeat keeping it alive](docs/architecture.png)
+
+The detailed flow, stage by stage:
 
 ```mermaid
 flowchart TD
