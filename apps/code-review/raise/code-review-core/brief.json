@@ -1,0 +1,1205 @@
+{
+  "target": "code-review-core",
+  "organs": [
+    "critic",
+    "mainline"
+  ],
+  "workflows": [
+    {
+      "name": "Create and Publish Comment",
+      "trigger": "User calls modifyReview(review).createComment() with comment_type, author, and text",
+      "steps": [
+        "Create comment chain record in database",
+        "Create initial comment record with state='draft'",
+        "If location provided, create commentchainlines records",
+        "Return CreatedComment object"
+      ],
+      "outcome": "Comment is in draft state; published when submitChanges() is called"
+    },
+    {
+      "name": "Prepare Review Rebase",
+      "trigger": "User calls modifyReview(review).prepareRebase() with user and new_upstream",
+      "steps": [
+        "Check no rebase already pending",
+        "Get review branch commits",
+        "Determine head and tails",
+        "Insert reviewrebases record"
+      ],
+      "outcome": "Pending rebase created; can be cancelled or completed when branch updated"
+    },
+    {
+      "name": "Create Filter",
+      "trigger": "User calls modifyUser(user).createFilter(filter_type, repository, path, delegates)",
+      "steps": [
+        "Validate filter_type is reviewer, watcher, or ignore",
+        "Validate delegates are User objects",
+        "Insert filter record into database"
+      ],
+      "outcome": "Filter created for automatic user assignment in future reviews"
+    },
+    {
+      "name": "Create Access Token",
+      "trigger": "User calls modifyUser(user).createAccessToken(access_type, title)",
+      "steps": [
+        "If access_type != user, verify user is administrator",
+        "Generate part1 (12 bytes base64) and part2 (21 bytes base64)",
+        "Insert accesstokens record",
+        "Insert accesscontrolprofiles record"
+      ],
+      "outcome": "Access token created with authentication credentials"
+    },
+    {
+      "name": "Create Changeset from Commits",
+      "trigger": "New commit(s) are pushed to a review branch",
+      "steps": [
+        "Request changeset creation with repository name, changeset type, and commit SHA1",
+        "Check if changeset already exists in database",
+        "If not found, parse differences using appropriate parser based on type",
+        "Find or insert file IDs in database",
+        "Record fileversions with SHA1 hashes and modes",
+        "Record chunks with offsets, counts, analysis, and whitespace flags",
+        "Return changeset ID"
+      ],
+      "outcome": "Changeset is stored in database with all file changes indexed by chunk"
+    },
+    {
+      "name": "Detect Moved Code Blocks",
+      "trigger": "A changeset is processed for move detection",
+      "steps": [
+        "Iterate through target files in the changeset",
+        "For each inserted chunk with 5+ lines that is not whitespace-only",
+        "Load new lines for the target chunk",
+        "Compare lines from deleted chunks using whitespace-normalized matching",
+        "Identify best matching deleted chunk using SequenceMatcher",
+        "Create move records with source and target file/chunk information"
+      ],
+      "outcome": "Returns a moves changeset containing matched moved code block records, or None if no moves found"
+    },
+    {
+      "name": "Batch operations finish and generate notifications",
+      "trigger": "CriticBatch.finish() is called",
+      "steps": [
+        "Apply all filter operations",
+        "Process comment operations",
+        "Update file assignments",
+        "Increment review serial",
+        "Recalculate progress",
+        "Generate mail notifications",
+        "Signal maildelivery process"
+      ],
+      "outcome": "Batch committed and notifications queued"
+    },
+    {
+      "name": "Project Creation",
+      "trigger": "User invokes CreateProjectCommand.execute with project parameters",
+      "steps": [
+        "Validate project parameters with NewProjectParams",
+        "Build project with title, slug, description, license, home_url, mailinglist_url, bugtracker_url, wiki_enabled, tag_list",
+        "Set user as project creator",
+        "Save project",
+        "Create default merge request statuses for project",
+        "Add user as project watcher",
+        "Make project private if configured",
+        "Create CREATE_PROJECT event"
+      ],
+      "outcome": "Project is created, user watches it, and event is recorded"
+    },
+    {
+      "name": "Repository Creation for Project",
+      "trigger": "User invokes CreateProjectRepositoryCommand.execute with repository parameters",
+      "steps": [
+        "Build repository with name, description, merge_requests_enabled flag",
+        "Set repository as project repository",
+        "Set user and project owner as repository owner",
+        "Save repository with path",
+        "Initialize committership for repository owner",
+        "Initialize membership and privacy settings",
+        "Initialize user as repository favorite watcher",
+        "Schedule async repository creation on GitoriousProjectRepositoryCreation queue",
+        "Create ADD_PROJECT_REPOSITORY event"
+      ],
+      "outcome": "Repository is created with metadata, async backend job is scheduled, and event is recorded"
+    },
+    {
+      "name": "SSH Key Creation",
+      "trigger": "User invokes CreateSshKeyCommand.execute with SSH public key",
+      "steps": [
+        "Build SSH key from user and key params",
+        "Save SSH key",
+        "Publish creation message to GitoriousNewSshKey queue with key ID"
+      ],
+      "outcome": "SSH key is saved and async backend job is scheduled for key installation"
+    },
+    {
+      "name": "Wiki Repository Creation",
+      "trigger": "User invokes CreateWikiRepositoryCommand.execute with project",
+      "steps": [
+        "Build wiki repository with auto-generated name from project slug and wiki suffix",
+        "Set merge_requests_enabled to false",
+        "Set user and owner from project",
+        "Set kind to :wiki",
+        "Save repository with path",
+        "Initialize committership for repository owner",
+        "Schedule async creation on GitoriousWikiRepositoryCreation queue"
+      ],
+      "outcome": "Wiki repository is created with merged request disabled, async creation scheduled"
+    },
+    {
+      "name": "SSH Key Destruction",
+      "trigger": "User invokes DestroySshKeyCommand.execute with SSH key ID",
+      "steps": [
+        "Find SSH key by ID in user's SSH keys",
+        "Format SSH key data",
+        "Publish destruction message to GitoriousDestroySshKey queue",
+        "Destroy SSH key from database"
+      ],
+      "outcome": "SSH key destruction message is published to backend, key is removed from database"
+    },
+    {
+      "name": "Event and Notification Workflow",
+      "trigger": "Any action occurs on a project",
+      "steps": [
+        "Event created for action (commit, merge, comment)",
+        "Event stored with action type, target, project, user",
+        "FeedItems created for project watchers",
+        "Email notifications sent if enabled"
+      ],
+      "outcome": "Watchers receive email and feed notifications"
+    },
+    {
+      "name": "Merge Request Workflow",
+      "trigger": "User initiates merge from source repository branch to target branch",
+      "steps": [
+        "User initiates merge request with source/target repos",
+        "System creates tracking repository",
+        "Reviewers add inline and general comments",
+        "Merge request transitions through states",
+        "Events logged for all state transitions"
+      ],
+      "outcome": "Code changes merged or rejected"
+    },
+    {
+      "name": "Merge Request Versioning",
+      "trigger": "CreateNewMergeRequestVersion is called with a merge request",
+      "steps": [
+        "Calculate merge base SHA between target branch and merge request ref using git repository merger",
+        "Create new version record on merge request with the calculated merge base SHA",
+        "Push the version to tracking repository with version-specific refspec"
+      ],
+      "outcome": "New merge request version is created and pushed to tracking repository"
+    },
+    {
+      "name": "Event Subscription Email Notification",
+      "trigger": "EmailEventSubscribers.call is invoked with an event",
+      "steps": [
+        "Publish event ID to GitoriousEmailEventSubscribers queue",
+        "Message consumer retrieves event from database",
+        "EventMailer finds users who favorited the event resource with notify_by_email enabled",
+        "Excludes the user who triggered the event",
+        "Renders event notification content and delivers email to each user"
+      ],
+      "outcome": "Email notifications are sent to users who favorited the resource with notify_by_email enabled"
+    },
+    {
+      "name": "Message Delivery and Email Notification",
+      "trigger": "SendMessage.send_message is called with a message",
+      "steps": [
+        "Persist message to database using Message.persist",
+        "For each recipient in message.recipients: Create EmailNotification with message and recipient",
+        "If recipient wants email notifications and recipient is not the sender: Enqueue email job to GitoriousEmailNotifications queue with job parameters"
+      ],
+      "outcome": "Message is persisted and email notifications are queued to eligible recipients"
+    },
+    {
+      "name": "Membership Creation Workflow",
+      "trigger": "Team member invites user to group",
+      "steps": [
+        "Create new membership",
+        "Save membership",
+        "Send notification to invitee"
+      ],
+      "outcome": "Membership created and invitation sent"
+    },
+    {
+      "name": "Project Creation Workflow",
+      "trigger": "Authenticated user creates project",
+      "steps": [
+        "Check project proposal requirement",
+        "Check project rate limiting",
+        "Create project",
+        "Create wiki repository",
+        "Return project"
+      ],
+      "outcome": "New project with wiki repository created"
+    },
+    {
+      "name": "User Account Creation Workflow",
+      "trigger": "New user signs up",
+      "steps": [
+        "Generate activation code using SHA1 hash",
+        "Save user record",
+        "Send signup notification email if not OpenID",
+        "Accept terms of use"
+      ],
+      "outcome": "User account created but requires activation"
+    }
+  ],
+  "rules": [
+    {
+      "id": "CRITIC-R-001",
+      "ears": "WHEN a review branch receives new commits pushed to it, THE SYSTEM SHALL automatically create a new changeset and assign reviewers based on the modified files"
+    },
+    {
+      "id": "CRITIC-R-011",
+      "ears": "WHEN a user has a 'watcher' filter for a path pattern, THE SYSTEM SHALL add that user to the review watchers list when changes matching the pattern are reviewed"
+    },
+    {
+      "id": "MAINLINE-R-093",
+      "ears": "WHEN a user creates a merge request THE SYSTEM SHALL create an event of type REQUEST_MERGE"
+    },
+    {
+      "id": "MAINLINE-R-167",
+      "ears": "WHEN a merge request creation message is received THEN THE SYSTEM SHALL create tracking repository if not present"
+    },
+    {
+      "id": "MAINLINE-R-180",
+      "ears": "WHEN a merge request version is created THEN THE SYSTEM SHALL calculate merge base and create a new version with that SHA"
+    },
+    {
+      "id": "CRITIC-R-040",
+      "ears": "WHEN a ModifyUser transaction calls createFilter with filter_type, repository, path, and delegates, THE SYSTEM SHALL insert a filter record into the database"
+    },
+    {
+      "id": "CRITIC-R-124",
+      "ears": "WHEN a review filter is added or removed during a batch, THE SYSTEM SHALL automatically reassign files to affected users based on whether they became reviewers or stopped being reviewers"
+    },
+    {
+      "id": "CRITIC-R-125",
+      "ears": "WHEN a file is assigned to a user via filter changes, THE SYSTEM SHALL NOT assign the file if they are the commit author"
+    },
+    {
+      "id": "MAINLINE-R-038",
+      "ears": "WHEN a user attempts to add a committer THE SYSTEM SHALL require admin permissions"
+    },
+    {
+      "id": "MAINLINE-R-192",
+      "ears": "WHEN updating merge request tracking repository THEN THE SYSTEM SHALL push to tracking repository with version-specific refspec"
+    },
+    {
+      "id": "MAINLINE-R-231",
+      "ears": "WHEN committer added to repository THEN THE SYSTEM SHALL require that committer is unique unless super group is enabled"
+    },
+    {
+      "id": "CRITIC-R-030",
+      "ears": "WHEN a ModifyComment transaction calls setText on a draft comment, THE SYSTEM SHALL update the comment text in the database"
+    },
+    {
+      "id": "CRITIC-R-031",
+      "ears": "WHEN a ModifyComment transaction calls addReply with author and text, THE SYSTEM SHALL insert a draft reply comment into the database"
+    },
+    {
+      "id": "CRITIC-R-033",
+      "ears": "WHEN a ModifyReview transaction calls createComment with comment_type, author, text, and optional location, THE SYSTEM SHALL insert a comment chain and comment into the database with the author as uid"
+    },
+    {
+      "id": "CRITIC-R-002",
+      "ears": "WHEN a review branch is updated and old comments become invalid due to line changes, THE SYSTEM SHALL attempt to map the comment lines to the new file version; if mapping fails, mark the comment chain as 'addressed'"
+    },
+    {
+      "id": "MAINLINE-R-023",
+      "ears": "WHEN comment is created THE SYSTEM SHALL save comment and create event with polymorphic target"
+    },
+    {
+      "id": "MAINLINE-R-024",
+      "ears": "WHEN commit comment is created THE SYSTEM SHALL record sha1, context, path and optional line numbers on comment"
+    },
+    {
+      "id": "MAINLINE-R-025",
+      "ears": "WHEN a comment is created on a merge request with state change THE SYSTEM SHALL update merge request status to specified state and create status change event"
+    },
+    {
+      "id": "MAINLINE-R-026",
+      "ears": "WHEN merge request version comment is created THE SYSTEM SHALL create event, notify merge request owner, optionally add merge request to favorites"
+    },
+    {
+      "id": "CRITIC-R-003",
+      "ears": "WHEN an issue comment chain in a review is automatically marked 'addressed' due to file changes, THE SYSTEM SHALL notify all participants of the comment chain about the change"
+    },
+    {
+      "id": "CRITIC-R-032",
+      "ears": "WHEN a ModifyComment transaction calls resolveIssue on an open issue, THE SYSTEM SHALL insert a commentchainchange record with from_state='open' and to_state='closed'"
+    },
+    {
+      "id": "CRITIC-R-120",
+      "ears": "WHEN an issue comment chain is resolved in a batch, THE SYSTEM SHALL update it to 'closed' state and record who resolved it"
+    },
+    {
+      "id": "CRITIC-R-121",
+      "ears": "WHEN an issue comment chain is reopened, THE SYSTEM SHALL update state to 'open' and clear closed_by and addressed_by fields"
+    },
+    {
+      "id": "CRITIC-R-122",
+      "ears": "WHEN an issue comment chain is marked 'addressed' in a batch, THE SYSTEM SHALL update the comment chain state to 'addressed' and record the user who addressed it and the commit that addressed the issue"
+    },
+    {
+      "id": "MAINLINE-R-098",
+      "ears": "WHEN a merge request transitions state THE SYSTEM SHALL create an event of type UPDATE_MERGE_REQUEST"
+    },
+    {
+      "id": "MAINLINE-R-245",
+      "ears": "WHEN updating project THEN THE SYSTEM SHALL validate merge request statuses and require a default status"
+    },
+    {
+      "id": "CRITIC-R-036",
+      "ears": "WHEN a ModifyReview transaction calls submitChanges with batch_comment and callback, THE SYSTEM SHALL create a batch, update comment and reply states to 'current', and update reviewfile states"
+    },
+    {
+      "id": "MAINLINE-R-020",
+      "ears": "WHEN merge request comment is successfully created THEN THE SYSTEM SHALL reload the entire page"
+    },
+    {
+      "id": "CRITIC-R-037",
+      "ears": "WHEN a ModifyReview transaction calls markChangeAsReviewed with a filechange, THE SYSTEM SHALL insert a reviewfilechange record with from_state='pending' and to_state='reviewed'"
+    },
+    {
+      "id": "CRITIC-R-038",
+      "ears": "WHEN a ModifyReview transaction calls markChangeAsPending with a filechange, THE SYSTEM SHALL insert a reviewfilechange record with from_state='reviewed' and to_state='pending'"
+    },
+    {
+      "id": "CRITIC-R-069",
+      "ears": "WHEN a review is in state 'open' and all reviewfiles are in state 'reviewed' and all open issue comment chains are addressed or closed, THE SYSTEM SHALL allow the review to transition to 'accepted' state"
+    },
+    {
+      "id": "CRITIC-R-128",
+      "ears": "WHEN a file is reviewed in a changeset, THE SYSTEM SHALL track the reviewfile state as 'pending' or 'reviewed' and count them along with line counts"
+    },
+    {
+      "id": "CRITIC-R-129",
+      "ears": "WHEN a review is in state 'open' and all reviewfiles are reviewed and all issues are closed, THE SYSTEM SHALL report the review as 'accepted'"
+    },
+    {
+      "id": "CRITIC-R-130",
+      "ears": "WHEN a review is closed by a user calling close(), THE SYSTEM SHALL require the review to be in 'open' state and progress to be 'accepted'"
+    },
+    {
+      "id": "CRITIC-R-131",
+      "ears": "WHEN a review is dropped by a user calling drop(), THE SYSTEM SHALL require the review to be in 'open' state and NOT 'accepted'"
+    },
+    {
+      "id": "CRITIC-R-132",
+      "ears": "WHEN a review is reopened, THE SYSTEM SHALL require the review to NOT already be in 'open' state"
+    },
+    {
+      "id": "MAINLINE-R-265",
+      "ears": "WHEN merge request states transition THEN THE SYSTEM SHALL allow StateMachine to manage 'open' without conflicts"
+    },
+    {
+      "id": "CRITIC-R-034",
+      "ears": "WHEN a ModifyReview transaction calls prepareRebase with user and new_upstream or history_rewrite, THE SYSTEM SHALL insert a rebase record for the review branch"
+    },
+    {
+      "id": "CRITIC-R-035",
+      "ears": "WHEN a ModifyReview transaction calls cancelRebase with a rebase, THE SYSTEM SHALL delete the pending rebase record from the database"
+    },
+    {
+      "id": "MAINLINE-R-191",
+      "ears": "WHEN updating merge request target repository THEN THE SYSTEM SHALL push source commit to target with signed refspec including merged commit hash"
+    },
+    {
+      "id": "CRITIC-R-043",
+      "ears": "WHEN requesting changesets THE SYSTEM SHALL communicate with a background service via a Unix socket to process requests asynchronously or synchronously"
+    },
+    {
+      "id": "CRITIC-R-044",
+      "ears": "WHEN changesets are requested THE SYSTEM SHALL communicate with the background service via Unix socket with async flag"
+    },
+    {
+      "id": "CRITIC-R-045",
+      "ears": "WHEN changesets request processing returns errors THE SYSTEM SHALL raise ChangesetBackgroundServiceError with the error details"
+    },
+    {
+      "id": "CRITIC-R-046",
+      "ears": "WHEN a changeset must be created for a commit THE SYSTEM SHALL parse the differences between parent and child commits and store file changes in the database"
+    },
+    {
+      "id": "CRITIC-R-049",
+      "ears": "THE SYSTEM SHALL store each file change with old and new SHA1 hashes and chunk-level diffs with analysis flags"
+    },
+    {
+      "id": "CRITIC-R-050",
+      "ears": "WHEN a changeset is created THE SYSTEM SHALL analyze chunks to determine if they are whitespace-only changes"
+    },
+    {
+      "id": "CRITIC-R-053",
+      "ears": "WHEN lines are compared for moved code detection THE SYSTEM SHALL normalize whitespace and compare semantic line content"
+    },
+    {
+      "id": "CRITIC-R-054",
+      "ears": "WHEN detecting moved code THE SYSTEM SHALL skip whitespace-only changes and only consider inserted chunks with at least 5 lines to be targets"
+    },
+    {
+      "id": "MAINLINE-R-086",
+      "ears": "THE SYSTEM SHALL obfuscate email addresses from spam scrapers using JavaScript encoding and character replacement"
+    },
+    {
+      "id": "MAINLINE-R-087",
+      "ears": "THE SYSTEM SHALL index comments by body content and commenter user login"
+    },
+    {
+      "id": "MAINLINE-R-088",
+      "ears": "THE SYSTEM SHALL index merge requests by proposal, status tag, and proposed-by user, excluding inactive merge requests"
+    },
+    {
+      "id": "MAINLINE-R-090",
+      "ears": "THE SYSTEM SHALL index repositories by name, description, and project slug, limited to project, team, and user repositories"
+    },
+    {
+      "id": "MAINLINE-R-091",
+      "ears": "WHEN user creates account THE SYSTEM SHALL send signup notification email and require email activation"
+    },
+    {
+      "id": "MAINLINE-R-125",
+      "ears": "THE SYSTEM SHALL present commits with diffs, patch format, and parent information"
+    },
+    {
+      "id": "CRITIC-R-073",
+      "ears": "WHEN syntax highlighting is requested for a file, THE SYSTEM SHALL detect the programming language from file extension."
+    },
+    {
+      "id": "CRITIC-R-198",
+      "ears": "WHEN a code blob (identified by SHA1 and language) is requested for display, THE SYSTEM SHALL apply syntax highlighting by tokenizing and classifying tokens into semantic types"
+    },
+    {
+      "id": "CRITIC-R-199",
+      "ears": "WHEN highlighting output files are generated, THE SYSTEM SHALL cache them at path: cache_dir/sha1[:2]/sha1[2:].language in uncompressed or bz2-compressed form"
+    },
+    {
+      "id": "CRITIC-R-200",
+      "ears": "WHEN a highlight cache file is not found and request=True, THE SYSTEM SHALL asynchronously request generation from a background service via Unix socket, raising HighlightRequested on JSON mode"
+    },
+    {
+      "id": "CRITIC-R-206",
+      "ears": "WHEN syntax highlighting is generated in HTML mode, THE SYSTEM SHALL wrap each token in a <b> tag with a class name matching its token type"
+    },
+    {
+      "id": "CRITIC-R-207",
+      "ears": "WHEN syntax highlighting is generated in JSON mode, THE SYSTEM SHALL group consecutive tokens of the same type into [type, content] tuples, one per line"
+    },
+    {
+      "id": "CRITIC-R-208",
+      "ears": "WHEN generic language highlighting is requested with Pygments library available, THE SYSTEM SHALL use Pygments lexers for Python, Perl, Java, Ruby, PHP, Makefile, JavaScript, SQL, Objective-C, and XML"
+    },
+    {
+      "id": "MAINLINE-R-073",
+      "ears": "THE SYSTEM SHALL render markdown to HTML using Redcarpet with HTML filtering, automatic links and no intra emphasis"
+    },
+    {
+      "id": "MAINLINE-R-074",
+      "ears": "THE SYSTEM SHALL render markdown to HTML using Redcarpet with HTML filtering, automatic links, and hard line wraps enabled"
+    },
+    {
+      "id": "MAINLINE-R-075",
+      "ears": "WHILE rendering highlighted code THE SYSTEM SHALL html escape code and add line numbers as td elements"
+    },
+    {
+      "id": "MAINLINE-R-028",
+      "ears": "WHEN a repository is created for a project THE SYSTEM SHALL save repository, initialize committership, initialize membership, initialize favorite, schedule async creation, and create ADD_PROJECT_REPOSITORY event"
+    },
+    {
+      "id": "MAINLINE-R-030",
+      "ears": "WHEN a tracking repository is created THE SYSTEM SHALL create repository with kind tracking, merge_requests disabled, parent set, initialize committership and membership, clone or schedule async cloning"
+    },
+    {
+      "id": "MAINLINE-R-032",
+      "ears": "WHEN a wiki repository is created THE SYSTEM SHALL create repository with kind wiki, merge_requests disabled, save, initialize committership, and schedule async creation"
+    },
+    {
+      "id": "MAINLINE-R-171",
+      "ears": "WHEN a project repository creation message is received THEN THE SYSTEM SHALL create Git repository with hooks"
+    },
+    {
+      "id": "MAINLINE-R-174",
+      "ears": "WHEN a repository cloning message is received THEN THE SYSTEM SHALL clone repository and mark ready"
+    },
+    {
+      "id": "MAINLINE-R-175",
+      "ears": "WHEN a repository deletion message is received THEN THE SYSTEM SHALL delete Git repository from disk"
+    },
+    {
+      "id": "MAINLINE-R-178",
+      "ears": "WHEN tracking repository creation message is received THEN THE SYSTEM SHALL clone parent repository"
+    },
+    {
+      "id": "MAINLINE-R-179",
+      "ears": "WHEN wiki repository creation message is received THEN THE SYSTEM SHALL create wiki repository with hooks"
+    },
+    {
+      "id": "MAINLINE-R-272",
+      "ears": "WHEN repositories are migrated THE SYSTEM SHALL transfer ownership from Project to individual User owners"
+    },
+    {
+      "id": "MAINLINE-R-275",
+      "ears": "WHEN committerships are made polymorphic THE SYSTEM SHALL allow both User and Group to be committers with committer_type field"
+    },
+    {
+      "id": "MAINLINE-R-027",
+      "ears": "WHEN user creates project THE SYSTEM SHALL set project attributes, save project, create merge request statuses, make user watch project, make private if configured, create CREATE_PROJECT event"
+    },
+    {
+      "id": "MAINLINE-R-036",
+      "ears": "WHEN user modifies project THE SYSTEM SHALL update project attributes, save project and wiki repository, create UPDATE_PROJECT event"
+    },
+    {
+      "id": "MAINLINE-R-204",
+      "ears": "WHEN a user creates a project THEN THE SYSTEM SHALL require project proposal approval"
+    },
+    {
+      "id": "MAINLINE-R-205",
+      "ears": "WHEN a user creates a project THEN THE SYSTEM SHALL enforce project rate limiting"
+    },
+    {
+      "id": "MAINLINE-R-206",
+      "ears": "WHEN a user creates a project THEN THE SYSTEM SHALL create a wiki repository"
+    },
+    {
+      "id": "MAINLINE-R-222",
+      "ears": "WHEN a user transfers project ownership THEN THE SYSTEM SHALL update committerships for all mainline repositories"
+    },
+    {
+      "id": "MAINLINE-R-225",
+      "ears": "WHEN user updates project THEN THE SYSTEM SHALL accept title, description, wiki settings and other metadata"
+    },
+    {
+      "id": "MAINLINE-R-226",
+      "ears": "WHEN user updates project THEN THE SYSTEM SHALL validate using ProjectValidator"
+    },
+    {
+      "id": "MAINLINE-R-043",
+      "ears": "WHEN group is created THEN THE SYSTEM SHALL set creator user and add creator as admin member"
+    },
+    {
+      "id": "MAINLINE-R-044",
+      "ears": "WHEN groups are retrieved for user THEN THE SYSTEM SHALL query groups where user is admin verified by Team.group_admin"
+    },
+    {
+      "id": "MAINLINE-R-047",
+      "ears": "WHEN LDAP group count is requested THEN THE SYSTEM SHALL query LdapGroup count directly"
+    },
+    {
+      "id": "MAINLINE-R-048",
+      "ears": "WHEN LDAP group offset is requested THEN THE SYSTEM SHALL query LdapGroup with offset for pagination"
+    },
+    {
+      "id": "MAINLINE-R-049",
+      "ears": "WHEN LDAP group is requested by name THEN THE SYSTEM SHALL query LdapGroup with eager-loaded projects and repositories"
+    },
+    {
+      "id": "MAINLINE-R-050",
+      "ears": "WHEN LDAP group is created THEN THE SYSTEM SHALL set creator user and attempt to save in transaction"
+    },
+    {
+      "id": "MAINLINE-R-051",
+      "ears": "WHEN LDAP group admin lookup is performed THEN THE SYSTEM SHALL find all LdapGroups by user_id"
+    },
+    {
+      "id": "MAINLINE-R-052",
+      "ears": "WHEN LDAP group is searched by fuzzy query THEN THE SYSTEM SHALL delegate to LdapGroup.find_fuzzy"
+    },
+    {
+      "id": "MAINLINE-R-053",
+      "ears": "WHEN groups are retrieved for user in LDAP THEN THE SYSTEM SHALL query LdapGroup.groups_for_user"
+    },
+    {
+      "id": "MAINLINE-R-200",
+      "ears": "WHEN a user creates a membership in a group THEN THE SYSTEM SHALL send notification to the invited member"
+    },
+    {
+      "id": "MAINLINE-R-310",
+      "ears": "WHEN push is authorized THEN THE SYSTEM SHALL check committer in direct users or LDAP groups via GroupAuthorization"
+    },
+    {
+      "id": "MAINLINE-R-311",
+      "ears": "WHEN LDAP group authorization is used THEN THE SYSTEM SHALL check push against committers, groups and LDAP group memberships"
+    },
+    {
+      "id": "MAINLINE-R-308",
+      "ears": "WHEN user attempts push to repository THEN THE SYSTEM SHALL check push_granted? through group authorization strategy"
+    },
+    {
+      "id": "MAINLINE-R-309",
+      "ears": "WHEN user is committer? candidate of repository THEN THE SYSTEM SHALL check if candidate is in committers list"
+    },
+    {
+      "id": "MAINLINE-R-029",
+      "ears": "WHEN a user creates an SSH key THE SYSTEM SHALL save key and publish creation message to GitoriousNewSshKey queue"
+    },
+    {
+      "id": "MAINLINE-R-033",
+      "ears": "WHEN an SSH key is destroyed THE SYSTEM SHALL publish destruction message with formatted key data to GitoriousDestroySshKey queue and destroy key"
+    },
+    {
+      "id": "MAINLINE-R-164",
+      "ears": "WHEN a destroy SSH key message is received THEN THE SYSTEM SHALL delete SSH key from file"
+    },
+    {
+      "id": "MAINLINE-R-170",
+      "ears": "WHEN a new SSH key message is received THEN THE SYSTEM SHALL add SSH key to file and mark ready"
+    },
+    {
+      "id": "MAINLINE-R-210",
+      "ears": "WHEN user creates SSH key THEN THE SYSTEM SHALL require user authentication"
+    },
+    {
+      "id": "MAINLINE-R-214",
+      "ears": "WHEN user destroys SSH key THEN THE SYSTEM SHALL require user to exist"
+    },
+    {
+      "id": "MAINLINE-R-242",
+      "ears": "WHEN user adds SSH key THEN THE SYSTEM SHALL reject private keys"
+    },
+    {
+      "id": "MAINLINE-R-243",
+      "ears": "WHEN user adds SSH key THEN THE SYSTEM SHALL ensure SSH key is unique across the whole site"
+    },
+    {
+      "id": "MAINLINE-R-244",
+      "ears": "WHEN user adds SSH key THEN THE SYSTEM SHALL validate public key format using ssh-keygen utility"
+    },
+    {
+      "id": "MAINLINE-R-022",
+      "ears": "WHEN user is activated THE SYSTEM SHALL set activation timestamp, clear activation code, save user, send activation email"
+    },
+    {
+      "id": "MAINLINE-R-092",
+      "ears": "WHEN user attempts password reset THE SYSTEM SHALL send reset link to registered email"
+    },
+    {
+      "id": "MAINLINE-R-095",
+      "ears": "THE SYSTEM SHALL send email notifications to users when events occur in watched projects"
+    },
+    {
+      "id": "MAINLINE-R-169",
+      "ears": "WHEN message forwarding event is received THEN THE SYSTEM SHALL send notification email from sender to recipient"
+    },
+    {
+      "id": "MAINLINE-R-181",
+      "ears": "WHEN an event occurs on watched resources THEN THE SYSTEM SHALL queue email notification to users who favorited the resource with notify_by_email enabled"
+    },
+    {
+      "id": "MAINLINE-R-183",
+      "ears": "WHEN delivering event email notification THEN THE SYSTEM SHALL render event content and deliver email to users who have notify_by_email enabled"
+    },
+    {
+      "id": "MAINLINE-R-188",
+      "ears": "WHEN a recipient has disabled email notifications THEN THE SYSTEM SHALL NOT queue email notification"
+    },
+    {
+      "id": "MAINLINE-R-189",
+      "ears": "WHEN queueing email message notification THEN THE SYSTEM SHALL include sender ID, recipient ID, subject, body, created_at, message ID and optional notifiable details"
+    },
+    {
+      "id": "MAINLINE-R-212",
+      "ears": "WHEN user creates account THEN THE SYSTEM SHALL send signup notification email"
+    },
+    {
+      "id": "MAINLINE-R-215",
+      "ears": "WHEN user generates password reset token THEN THE SYSTEM SHALL send reset email and require user to be activated"
+    },
+    {
+      "id": "MAINLINE-R-264",
+      "ears": "THE SYSTEM SHALL send SMTP configuration from config/smtp.yml to ActionMailer if file exists"
+    },
+    {
+      "id": "CRITIC-R-022",
+      "ears": "WHEN users authenticate via external providers, THE SYSTEM SHALL store external user accounts with provider, account name, email, and optional access token"
+    },
+    {
+      "id": "CRITIC-R-027",
+      "ears": "THE SYSTEM SHALL enforce PermissionDenied when a user attempts to modify another user's data unless the user is an administrator"
+    },
+    {
+      "id": "CRITIC-R-039",
+      "ears": "WHEN a ModifyUser transaction calls setFullname with a value, THE SYSTEM SHALL update the users table fullname for that user"
+    },
+    {
+      "id": "CRITIC-R-041",
+      "ears": "WHEN a ModifyUser transaction calls createAccessToken with access_type and title, THE SYSTEM SHALL generate token parts and insert access token and profile records"
+    },
+    {
+      "id": "CRITIC-R-042",
+      "ears": "THE SYSTEM SHALL enforce that only administrators can create non-user access tokens"
+    },
+    {
+      "id": "CRITIC-R-154",
+      "ears": "WHEN criticctl listusers is executed THE SYSTEM SHALL display all users with id, name, email, full name, and status"
+    },
+    {
+      "id": "CRITIC-R-155",
+      "ears": "WHEN criticctl adduser is called THE SYSTEM SHALL create a new user with optional email, full name, and password"
+    },
+    {
+      "id": "CRITIC-R-156",
+      "ears": "WHEN criticctl deluser is executed THE SYSTEM SHALL retire a user from the system"
+    },
+    {
+      "id": "CRITIC-R-157",
+      "ears": "WHEN criticctl role command is called THE SYSTEM SHALL add or remove a role from a user"
+    },
+    {
+      "id": "CRITIC-R-158",
+      "ears": "WHEN criticctl passwd is executed THE SYSTEM SHALL set or delete a user's password"
+    },
+    {
+      "id": "CRITIC-R-159",
+      "ears": "WHEN criticctl connect is invoked THE SYSTEM SHALL link a user with an external authentication provider account"
+    },
+    {
+      "id": "CRITIC-R-163",
+      "ears": "WHEN criticctl is invoked THE SYSTEM SHALL provide user administration commands to manage users (list, add, retire, change roles, set passwords) and external authentication connections"
+    },
+    {
+      "id": "MAINLINE-R-193",
+      "ears": "WHEN a user changes password THEN THE SYSTEM SHALL require current password verification"
+    },
+    {
+      "id": "MAINLINE-R-196",
+      "ears": "WHEN user creates activated user THEN THE SYSTEM SHALL accept terms of use and auto-activate"
+    },
+    {
+      "id": "MAINLINE-R-197",
+      "ears": "WHEN a user creates an activated user THEN THE SYSTEM SHALL generate random password if not provided"
+    },
+    {
+      "id": "MAINLINE-R-211",
+      "ears": "WHEN a user creates an account THEN THE SYSTEM SHALL generate activation code using SHA1 hash"
+    },
+    {
+      "id": "MAINLINE-R-220",
+      "ears": "WHEN user resets password THEN THE SYSTEM SHALL accept new password and password confirmation"
+    },
+    {
+      "id": "MAINLINE-R-227",
+      "ears": "WHEN user updates user profile THEN THE SYSTEM SHALL expire avatar email caches on avatar update"
+    },
+    {
+      "id": "MAINLINE-R-089",
+      "ears": "THE SYSTEM SHALL index projects by title, description, slug, owner user login, and category tags"
+    },
+    {
+      "id": "CRITIC-R-009",
+      "ears": "WHEN Critic is installed with 'critic' authentication mode and HTTP authentication session type, THE SYSTEM SHALL disable anonymous user access and user self-registration"
+    },
+    {
+      "id": "CRITIC-R-010",
+      "ears": "WHEN Critic is installed, THE SYSTEM SHALL support web server integration with nginx+uWSGI (recommended), uWSGI only, Apache with mod_wsgi, or no integration"
+    },
+    {
+      "id": "MAINLINE-R-076",
+      "ears": "WHEN a user watches a resource (Repository, MergeRequest, or Project) THE SYSTEM SHALL create a favorite record and track if email notifications are enabled"
+    },
+    {
+      "id": "MAINLINE-R-077",
+      "ears": "WHEN a user watches or unwatches resources THE SYSTEM SHALL provide buttons to toggle watch status and email notifications"
+    },
+    {
+      "id": "MAINLINE-R-320",
+      "ears": "WHEN user watches repository THEN THE SYSTEM SHALL create favorite with optional email notification flag based on user default"
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "CAP-create-review",
+      "plain": "Create a code review by pushing commits to a branch; system assigns reviewers based on file path filters and creates review record",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "CRITIC-R-001",
+        "CRITIC-R-011",
+        "MAINLINE-R-093",
+        "MAINLINE-R-167",
+        "MAINLINE-R-180"
+      ]
+    },
+    {
+      "id": "CAP-assign-reviewers",
+      "plain": "Automatically assign reviewers and watchers to files based on path filters; users define filters (reviewer, watcher, ignore) with glob patterns",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "CRITIC-R-011",
+        "CRITIC-R-040",
+        "CRITIC-R-124",
+        "CRITIC-R-125",
+        "MAINLINE-R-038",
+        "MAINLINE-R-192",
+        "MAINLINE-R-231"
+      ]
+    },
+    {
+      "id": "CAP-comment-on-code",
+      "plain": "Comment on specific lines or ranges in code diffs; comments can be issues (must be addressed) or notes (informational); draft comments are saved and published in batches",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "CRITIC-R-030",
+        "CRITIC-R-031",
+        "CRITIC-R-033",
+        "CRITIC-R-002",
+        "MAINLINE-R-023",
+        "MAINLINE-R-024",
+        "MAINLINE-R-025",
+        "MAINLINE-R-026"
+      ]
+    },
+    {
+      "id": "CAP-track-issue-resolution",
+      "plain": "Track issue comments through states: open, addressed, closed; automatically mark issues as addressed when commented lines change; require explicit resolution",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "CRITIC-R-002",
+        "CRITIC-R-003",
+        "CRITIC-R-032",
+        "CRITIC-R-120",
+        "CRITIC-R-121",
+        "CRITIC-R-122",
+        "MAINLINE-R-025",
+        "MAINLINE-R-098",
+        "MAINLINE-R-245"
+      ]
+    },
+    {
+      "id": "CAP-batch-publish-drafts",
+      "plain": "Collect draft comments and file review marks, then publish them atomically as a batch with an optional message; triggers email notifications to reviewers",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "CRITIC-R-036",
+        "MAINLINE-R-020"
+      ]
+    },
+    {
+      "id": "CAP-mark-files-reviewed",
+      "plain": "Mark individual files as reviewed or pending; track review progress per file and per reviewer; reviews become 'accepted' when all files are reviewed and all issues are closed",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "CRITIC-R-037",
+        "CRITIC-R-038",
+        "CRITIC-R-069",
+        "CRITIC-R-128",
+        "CRITIC-R-129",
+        "CRITIC-R-130",
+        "CRITIC-R-131",
+        "MAINLINE-R-025",
+        "MAINLINE-R-098"
+      ]
+    },
+    {
+      "id": "CAP-close-or-drop-review",
+      "plain": "Close a review (mark as merged and accepted) or drop it (abandon without merging); closing requires all files reviewed and all issues resolved; both disable upstream tracking",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "CRITIC-R-130",
+        "CRITIC-R-131",
+        "CRITIC-R-132",
+        "MAINLINE-R-265"
+      ]
+    },
+    {
+      "id": "CAP-rebase-review",
+      "plain": "Rebase a review branch onto a new upstream commit; system validates preconditions (single head/tail), prepares rebase, and allows confirmation or cancellation",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "CRITIC-R-034",
+        "CRITIC-R-035",
+        "MAINLINE-R-191"
+      ]
+    },
+    {
+      "id": "CAP-compute-changesets",
+      "plain": "Parse git diffs between commits into changesets with per-file and per-chunk details; detect whitespace-only changes, moved code blocks, and merge conflicts; store for display",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "CRITIC-R-043",
+        "CRITIC-R-044",
+        "CRITIC-R-045",
+        "CRITIC-R-046",
+        "CRITIC-R-049",
+        "CRITIC-R-050",
+        "CRITIC-R-053",
+        "CRITIC-R-054",
+        "MAINLINE-R-086",
+        "MAINLINE-R-087",
+        "MAINLINE-R-088",
+        "MAINLINE-R-090",
+        "MAINLINE-R-091",
+        "MAINLINE-R-125"
+      ]
+    },
+    {
+      "id": "CAP-syntax-highlight-code",
+      "plain": "Apply syntax highlighting to source code files; detect language from file extension; cache highlighted output; support C++, Python, Java, JavaScript and others via Pygments",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "CRITIC-R-073",
+        "CRITIC-R-198",
+        "CRITIC-R-199",
+        "CRITIC-R-200",
+        "CRITIC-R-206",
+        "CRITIC-R-207",
+        "CRITIC-R-208",
+        "MAINLINE-R-073",
+        "MAINLINE-R-074",
+        "MAINLINE-R-075"
+      ]
+    },
+    {
+      "id": "CAP-manage-repositories",
+      "plain": "Create, configure, and delete git repositories; set merge request permissions, force-push protection, and ownership; create clones and tracking repositories; manage wiki repositories per project",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "MAINLINE-R-028",
+        "MAINLINE-R-030",
+        "MAINLINE-R-032",
+        "MAINLINE-R-171",
+        "MAINLINE-R-174",
+        "MAINLINE-R-175",
+        "MAINLINE-R-178",
+        "MAINLINE-R-179",
+        "MAINLINE-R-272",
+        "MAINLINE-R-275"
+      ]
+    },
+    {
+      "id": "CAP-manage-projects",
+      "plain": "Create and configure projects with title, description, slug, wiki settings; transfer ownership; track merge request statuses per project; create default repositories",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "MAINLINE-R-027",
+        "MAINLINE-R-036",
+        "MAINLINE-R-204",
+        "MAINLINE-R-205",
+        "MAINLINE-R-206",
+        "MAINLINE-R-222",
+        "MAINLINE-R-225",
+        "MAINLINE-R-226"
+      ]
+    },
+    {
+      "id": "CAP-manage-groups-teams",
+      "plain": "Create groups or teams for collaborative access control; add members with roles (admin, member); grant groups commit access to repositories; support both local groups and LDAP groups",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "MAINLINE-R-043",
+        "MAINLINE-R-044",
+        "MAINLINE-R-047",
+        "MAINLINE-R-048",
+        "MAINLINE-R-049",
+        "MAINLINE-R-050",
+        "MAINLINE-R-051",
+        "MAINLINE-R-052",
+        "MAINLINE-R-053",
+        "MAINLINE-R-200",
+        "MAINLINE-R-310",
+        "MAINLINE-R-311"
+      ]
+    },
+    {
+      "id": "CAP-grant-commit-access",
+      "plain": "Grant users or groups push access (committership) to repositories; creator tracked; validate committer uniqueness unless super group enabled; enforce access control via git hooks",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "MAINLINE-R-038",
+        "MAINLINE-R-231",
+        "MAINLINE-R-275",
+        "MAINLINE-R-308",
+        "MAINLINE-R-309",
+        "MAINLINE-R-310",
+        "MAINLINE-R-311"
+      ]
+    },
+    {
+      "id": "CAP-manage-ssh-keys",
+      "plain": "Add and remove SSH public keys for git authentication; validate key format with ssh-keygen; ensure uniqueness across system; async backend updates authorized_keys file",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "MAINLINE-R-029",
+        "MAINLINE-R-033",
+        "MAINLINE-R-164",
+        "MAINLINE-R-170",
+        "MAINLINE-R-210",
+        "MAINLINE-R-214",
+        "MAINLINE-R-242",
+        "MAINLINE-R-243",
+        "MAINLINE-R-244"
+      ]
+    },
+    {
+      "id": "CAP-send-email-notifications",
+      "plain": "Send email notifications when reviews are created, updated, comments are published, or issues are resolved; respect user preferences for email notifications; include review context and links",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "CRITIC-R-003",
+        "MAINLINE-R-022",
+        "MAINLINE-R-091",
+        "MAINLINE-R-092",
+        "MAINLINE-R-095",
+        "MAINLINE-R-169",
+        "MAINLINE-R-181",
+        "MAINLINE-R-183",
+        "MAINLINE-R-188",
+        "MAINLINE-R-189",
+        "MAINLINE-R-212",
+        "MAINLINE-R-215",
+        "MAINLINE-R-264"
+      ]
+    },
+    {
+      "id": "CAP-manage-user-accounts",
+      "plain": "Create, modify, and retire user accounts; set names, emails, admin status; activate/suspend accounts; manage passwords; administrators can create non-user access tokens",
+      "mode": "deterministic",
+      "touches_personal_records": true,
+      "rules": [
+        "CRITIC-R-022",
+        "CRITIC-R-027",
+        "CRITIC-R-039",
+        "CRITIC-R-041",
+        "CRITIC-R-042",
+        "CRITIC-R-154",
+        "CRITIC-R-155",
+        "CRITIC-R-156",
+        "CRITIC-R-157",
+        "CRITIC-R-158",
+        "CRITIC-R-159",
+        "CRITIC-R-163",
+        "MAINLINE-R-022",
+        "MAINLINE-R-091",
+        "MAINLINE-R-193",
+        "MAINLINE-R-196",
+        "MAINLINE-R-197",
+        "MAINLINE-R-211",
+        "MAINLINE-R-212",
+        "MAINLINE-R-215",
+        "MAINLINE-R-220",
+        "MAINLINE-R-227"
+      ]
+    },
+    {
+      "id": "CAP-search-reviews-code",
+      "plain": "Search across reviews, comments, repositories, and projects; filter by owner, reviewer, cc, state; full-text search on proposal text, comment bodies, repository descriptions",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "CRITIC-R-011",
+        "MAINLINE-R-087",
+        "MAINLINE-R-088",
+        "MAINLINE-R-089",
+        "MAINLINE-R-090"
+      ]
+    },
+    {
+      "id": "CAP-track-review-statistics",
+      "plain": "Track and display reviewer statistics: lines reviewed per user, review latency, LGTM percentage, most active reviewers; leaderboards and user-specific stats",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "MAINLINE-R-178",
+        "MAINLINE-R-180"
+      ]
+    },
+    {
+      "id": "CAP-watch-reviews-repos",
+      "plain": "Watch (star/favorite) reviews, repositories, or projects to receive notifications; configure email notification preferences per watched item",
+      "mode": "deterministic",
+      "touches_personal_records": false,
+      "rules": [
+        "CRITIC-R-009",
+        "CRITIC-R-010",
+        "MAINLINE-R-076",
+        "MAINLINE-R-077",
+        "MAINLINE-R-181",
+        "MAINLINE-R-320"
+      ]
+    }
+  ],
+  "entities": [],
+  "baseline_gaps": [
+    {
+      "baseline_rule": "BL-01",
+      "note": "Critic uses internal passwords or delegated auth (CRITIC-R-006-009). Mainline supports password, LDAP, Kerberos, SSL certs, OpenID (MAINLINE-R-301-305, MAINLINE-O-006). Both must be replaced.",
+      "fix": "Implement OAuth 2.1 / OpenID Connect; support multiple providers (Google, GitHub, GitLab, enterprise LDAP via OIDC bridge); add passkey support with WebAuthn"
+    },
+    {
+      "baseline_rule": "BL-02",
+      "note": "Critic enforces owner, reviewer, admin permissions (CRITIC-R-027, CRITIC-R-042). Mainline has roles but incomplete (MAINLINE-R-268). Need explicit public role and clear boundaries.",
+      "fix": "Define three roles: Administrator (full access), Reviewer (create/review/comment), Public (read-only on public reviews). Enforce least privilege: reviewers cannot modify others' accounts; only owner can close/drop their reviews."
+    },
+    {
+      "baseline_rule": "BL-10",
+      "note": "Critic uses PostgreSQL (CRITIC-R-012-015). Mainline database unspecified but has User.email, User.public_email. Must encrypt personal data.",
+      "fix": "Encrypt PostgreSQL data at rest using pg_tde or LUKS. Enforce TLS for database connections. User table contains personal data (email, name)."
+    },
+    {
+      "baseline_rule": "BL-11",
+      "note": "No consent or retention tracking in Critic or Mainline. User accounts and comments contain personal data.",
+      "fix": "Add consent_at timestamp to User; set retention_until based on policy; implement scheduled deletion job for expired accounts"
+    },
+    {
+      "baseline_rule": "BL-12",
+      "note": "Public views risk exposing contact details. Critic has public/private reviews. Mainline has repository.public flag.",
+      "fix": "Redact User.email and User.public_email in public review views; show only name and avatar. Never show exact file paths or line numbers to unauthenticated users on private reviews."
+    },
+    {
+      "baseline_rule": "BL-13",
+      "note": "Critic escapes HTML (CRITIC-R-109). Mainline has XSS vulnerabilities (MAINLINE-S-001-004, MAINLINE-S-012-013). Must validate all inputs.",
+      "fix": "Validate all HTTP inputs on server; treat comment text, commit messages, and file content as untrusted; escape HTML output to prevent XSS (CRITIC-R-109, MAINLINE-S-001)"
+    },
+    {
+      "baseline_rule": "BL-14",
+      "note": "No dependency scanning in Critic or Mainline. Both have vulnerable packages (MAINLINE-R-vulnerable_packages: 34).",
+      "fix": "Run OSV-Scanner on every pull request before merge; block merge if vulnerabilities found"
+    },
+    {
+      "baseline_rule": "BL-15",
+      "note": "No automated upgrade process in either organ.",
+      "fix": "Require OSV scan and all tests pass before agent-written upgrades merge; use dependabot or renovate with auto-merge gated on checks"
+    },
+    {
+      "baseline_rule": "BL-16",
+      "note": "No SBOM generation in Critic or Mainline. Modern supply chain requirement.",
+      "fix": "Generate SBOM for every build using cyclonedx or SPDX format; pin third-party CI actions by hash in GitHub Actions or GitLab CI"
+    },
+    {
+      "baseline_rule": "BL-17",
+      "note": "Critic polls branches (CRITIC-E-008). Mainline uses git hooks (MAINLINE-I-020-025, MAINLINE-R-172). Hooks meet sync requirement but no offline mode.",
+      "fix": "Implement git hook-based sync with conflict resolution UI; allow offline draft mode with local storage and sync when network returns"
+    },
+    {
+      "baseline_rule": "BL-18",
+      "note": "No accessibility testing evident in either organ. Modern web requirement.",
+      "fix": "Audit UI against WCAG 2.2 AA: keyboard navigation, screen reader support, color contrast, focus indicators"
+    },
+    {
+      "baseline_rule": "BL-19",
+      "note": "No i18n in Critic or Mainline. Modern global deployment requirement.",
+      "fix": "Implement i18n framework (e.g., i18next); extract all UI strings; support RTL layout with CSS logical properties; initially support English, add others as needed"
+    },
+    {
+      "baseline_rule": "BL-20",
+      "note": "No SMS support in either organ. Critic caches highlights (CRITIC-R-199-200). Mobile optimization and SMS needed for low-bandwidth users.",
+      "fix": "Optimize frontend bundle size; lazy-load syntax highlighting; support progressive web app for offline use; add SMS notification option via Twilio for regions with limited internet"
+    }
+  ],
+  "links": []
+}

@@ -15,7 +15,7 @@ from test_links import run  # noqa: F401 - the two-part fixture
 from test_web import served  # noqa: F401
 
 
-def _wait(builds, bid, state, seconds=10):
+def _wait(builds, bid, state, seconds=30):  # a busy machine (a Docker build beside the suite) once took over 10
     end = time.monotonic() + seconds
     while time.monotonic() < end:
         st = builds.get(bid)
@@ -201,5 +201,22 @@ def test_sample_records_load_once_through_the_real_tools(run):  # noqa: F811
         assert load_sample(a) == []  # once per store
         audit = (run / "live" / "audit.jsonl").read_text("utf-8")
         assert "sample data loaded by the server" in audit
+    finally:
+        hub.close()
+
+
+def test_a_sample_record_can_point_at_one_made_before_it(run):  # noqa: F811
+    """Tools make their own ids, so a sample comment can only name its review through the earlier result."""
+    (run / "sample.json").write_text(json.dumps({"calls": [
+        {"part": "hospital", "tool": "admit", "as": "first", "arguments": {"name": "Sample Person"}},
+        {"part": "hospital", "tool": "admit", "arguments": {"name": "${first.id}"}},
+        {"part": "hospital", "tool": "admit", "arguments": {"name": "${nobody.id}"}}]}), encoding="utf-8")
+    hub = Hub(run, set(), None, public_demo=True)
+    try:
+        recs = hub.app("test").gw.organs["hospital"].call("list_admissions")["records"]
+        names = sorted(r["name"] for r in recs)  # the store keeps no order
+        assert len(names) == 2 and "Sample Person" in names and "${first.id}" not in names and "" not in names
+        problems = json.loads((run / "live" / "sample-loaded").read_text("utf-8"))["problems"]
+        assert problems == ["hospital.admit: ${nobody.id} names no earlier result"]
     finally:
         hub.close()

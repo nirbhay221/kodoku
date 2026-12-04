@@ -9,13 +9,15 @@ COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 RUN pip install .
 
-COPY app ./app
+# Every raised app side by side: the crisis app from app/, and each later one from apps/.
+COPY app ./apps/crisis-response
+COPY apps ./apps
 COPY jar ./jar
 
-RUN useradd --create-home --uid 10001 kodoku && chown -R kodoku /srv/kodoku/app
+RUN useradd --create-home --uid 10001 kodoku && chown -R kodoku /srv/kodoku/apps
 USER kodoku
 
 # KODOKU_PUBLIC_DEMO=1: no sign-in; records are made up and last until the server restarts.
 ENV KODOKU_PUBLIC_DEMO=1 PORT=10000
 EXPOSE 10000
-CMD ["sh", "-c", "kodoku hub app --host 0.0.0.0 --port ${PORT}"]
+CMD ["sh", "-c", "kodoku hub apps --host 0.0.0.0 --port ${PORT}"]

@@ -114,20 +114,41 @@ def load_sample(app: App) -> list[str]:
         calls = json.loads(path.read_text("utf-8"))["calls"]
     except (OSError, ValueError, KeyError) as e:
         return [f"sample.json could not be read: {e}"]
+    named: dict[str, dict] = {}  # a call's result kept under its "as" name, for later calls to refer to
     for c in calls:
         organ = app.gw.organs.get(c.get("part", ""))
         if organ is None:
             problems.append(f"{c.get('part')} is not served")
             continue
         try:
-            organ.call(c["tool"], **c["arguments"])
-            app.gw.audit(f"{c['part']}__{c['tool']}", c["arguments"], "ok sample data loaded by the server")
+            args = _fill(c["arguments"], named)
+            out = organ.call(c["tool"], **args)
+            if c.get("as") and isinstance(out, dict):
+                named[str(c["as"])] = out
+            app.gw.audit(f"{c['part']}__{c['tool']}", args, "ok sample data loaded by the server")
         except Exception as e:  # noqa: BLE001 - a refused sample record is reported, not fatal
             problems.append(f"{c['part']}.{c['tool']}: {str(e)[:200]}")
     mark.write_text(json.dumps({"problems": problems}), encoding="utf-8")
     for p in problems:
         obs.log("sample record not loaded", 30, problem=p)
     return problems
+
+
+def _fill(value, named: dict[str, dict]):
+    """A whole string "${name.field}" becomes that field of the result kept as name: tools make their own ids, so a
+    sample record can only point at another one this way. An unknown name or field is an error for that call."""
+    if isinstance(value, str):
+        m = re.fullmatch(r"\$\{([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\}", value)
+        if not m:
+            return value
+        if m.group(1) not in named or m.group(2) not in named[m.group(1)]:
+            raise ValueError(f"{value} names no earlier result")
+        return named[m.group(1)][m.group(2)]
+    if isinstance(value, list):
+        return [_fill(v, named) for v in value]
+    if isinstance(value, dict):
+        return {k: _fill(v, named) for k, v in value.items()}
+    return value
 
 
 def _jar_organs(folder: Path, run: dict) -> list[dict]:

@@ -1,0 +1,2526 @@
+{
+  "organ": "code-review-core",
+  "rules": [
+    "CRITIC-R-001",
+    "CRITIC-R-011",
+    "MAINLINE-R-093",
+    "MAINLINE-R-167",
+    "MAINLINE-R-180",
+    "CRITIC-R-040",
+    "CRITIC-R-124",
+    "CRITIC-R-125",
+    "MAINLINE-R-038",
+    "MAINLINE-R-192",
+    "MAINLINE-R-231",
+    "CRITIC-R-030",
+    "CRITIC-R-031",
+    "CRITIC-R-033",
+    "CRITIC-R-002",
+    "MAINLINE-R-023",
+    "MAINLINE-R-024",
+    "MAINLINE-R-025",
+    "MAINLINE-R-026",
+    "CRITIC-R-003",
+    "CRITIC-R-032",
+    "CRITIC-R-120",
+    "CRITIC-R-121",
+    "CRITIC-R-122",
+    "MAINLINE-R-098",
+    "MAINLINE-R-245",
+    "CRITIC-R-036",
+    "MAINLINE-R-020",
+    "CRITIC-R-037",
+    "CRITIC-R-038",
+    "CRITIC-R-069",
+    "CRITIC-R-128",
+    "CRITIC-R-129",
+    "CRITIC-R-130",
+    "CRITIC-R-131",
+    "CRITIC-R-132",
+    "MAINLINE-R-265",
+    "CRITIC-R-034",
+    "CRITIC-R-035",
+    "MAINLINE-R-191",
+    "CRITIC-R-043",
+    "CRITIC-R-044",
+    "CRITIC-R-045",
+    "CRITIC-R-046",
+    "CRITIC-R-049",
+    "CRITIC-R-050",
+    "CRITIC-R-053",
+    "CRITIC-R-054",
+    "MAINLINE-R-086",
+    "MAINLINE-R-087",
+    "MAINLINE-R-088",
+    "MAINLINE-R-090",
+    "MAINLINE-R-091",
+    "MAINLINE-R-125",
+    "CRITIC-R-073",
+    "CRITIC-R-198",
+    "CRITIC-R-199",
+    "CRITIC-R-200",
+    "CRITIC-R-206",
+    "CRITIC-R-207",
+    "CRITIC-R-208",
+    "MAINLINE-R-073",
+    "MAINLINE-R-074",
+    "MAINLINE-R-075",
+    "MAINLINE-R-028",
+    "MAINLINE-R-030",
+    "MAINLINE-R-032",
+    "MAINLINE-R-171",
+    "MAINLINE-R-174",
+    "MAINLINE-R-175",
+    "MAINLINE-R-178",
+    "MAINLINE-R-179",
+    "MAINLINE-R-272",
+    "MAINLINE-R-275",
+    "MAINLINE-R-027",
+    "MAINLINE-R-036",
+    "MAINLINE-R-204",
+    "MAINLINE-R-205",
+    "MAINLINE-R-206",
+    "MAINLINE-R-222",
+    "MAINLINE-R-225",
+    "MAINLINE-R-226",
+    "MAINLINE-R-043",
+    "MAINLINE-R-044",
+    "MAINLINE-R-047",
+    "MAINLINE-R-048",
+    "MAINLINE-R-049",
+    "MAINLINE-R-050",
+    "MAINLINE-R-051",
+    "MAINLINE-R-052",
+    "MAINLINE-R-053",
+    "MAINLINE-R-200",
+    "MAINLINE-R-310",
+    "MAINLINE-R-311",
+    "MAINLINE-R-308",
+    "MAINLINE-R-309",
+    "MAINLINE-R-029",
+    "MAINLINE-R-033",
+    "MAINLINE-R-164",
+    "MAINLINE-R-170",
+    "MAINLINE-R-210",
+    "MAINLINE-R-214",
+    "MAINLINE-R-242",
+    "MAINLINE-R-243",
+    "MAINLINE-R-244",
+    "MAINLINE-R-022",
+    "MAINLINE-R-092",
+    "MAINLINE-R-095",
+    "MAINLINE-R-169",
+    "MAINLINE-R-181",
+    "MAINLINE-R-183",
+    "MAINLINE-R-188",
+    "MAINLINE-R-189",
+    "MAINLINE-R-212",
+    "MAINLINE-R-215",
+    "MAINLINE-R-264",
+    "CRITIC-R-022",
+    "CRITIC-R-027",
+    "CRITIC-R-039",
+    "CRITIC-R-041",
+    "CRITIC-R-042",
+    "CRITIC-R-154",
+    "CRITIC-R-155",
+    "CRITIC-R-156",
+    "CRITIC-R-157",
+    "CRITIC-R-158",
+    "CRITIC-R-159",
+    "CRITIC-R-163",
+    "MAINLINE-R-193",
+    "MAINLINE-R-196",
+    "MAINLINE-R-197",
+    "MAINLINE-R-211",
+    "MAINLINE-R-220",
+    "MAINLINE-R-227",
+    "MAINLINE-R-089",
+    "CRITIC-R-009",
+    "CRITIC-R-010",
+    "MAINLINE-R-076",
+    "MAINLINE-R-077",
+    "MAINLINE-R-320"
+  ],
+  "tools": [
+    {
+      "description": "Create a draft comment on a review. Comments can be issues (must be addressed) or notes (informational). Location specifies file path and line range if commenting on specific code. Can also change merge request state.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "author_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "comment_type": {
+            "enum": [
+              "issue",
+              "note"
+            ],
+            "type": "string"
+          },
+          "file_path": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "line_end": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "line_start": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "merge_request_state": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "review_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 100000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_id",
+          "comment_type",
+          "author_id",
+          "text"
+        ],
+        "type": "object"
+      },
+      "name": "create_comment",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "chain_id": {
+            "type": "string"
+          },
+          "comment_id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "comment_id",
+          "chain_id",
+          "state"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "CRITIC-R-033",
+        "MAINLINE-R-023",
+        "MAINLINE-R-024",
+        "MAINLINE-R-025",
+        "MAINLINE-R-026",
+        "MAINLINE-R-098"
+      ]
+    },
+    {
+      "description": "Reply to an existing comment thread or update a draft comment. Reply is created in draft state until published. Indexes comments by body content and commenter user login.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "author_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "chain_id": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "comment_id": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 100000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "name": "reply_to_comment",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "comment_id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "comment_id",
+          "state"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "CRITIC-R-031",
+        "MAINLINE-R-087",
+        "CRITIC-R-030"
+      ]
+    },
+    {
+      "description": "Publish all draft comments and file review marks atomically as a batch. Transitions comments from draft to current state and triggers notifications.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "batch_message": {
+            "maxLength": 100000,
+            "type": "string"
+          },
+          "review_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_id"
+        ],
+        "type": "object"
+      },
+      "name": "publish_batch",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "type": "string"
+          },
+          "comments_published": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "batch_id",
+          "comments_published"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "CRITIC-R-036",
+        "MAINLINE-R-020"
+      ]
+    },
+    {
+      "description": "Mark a file change in a review as reviewed. Tracks review progress per file.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "file_path": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "review_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "reviewer_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_id",
+          "file_path",
+          "reviewer_id"
+        ],
+        "type": "object"
+      },
+      "name": "mark_file_reviewed",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "file_path": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_path",
+          "state"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "CRITIC-R-037",
+        "CRITIC-R-128"
+      ]
+    },
+    {
+      "description": "Prepare a rebase of the review branch onto a new upstream commit. Validates preconditions and creates pending rebase record. Pushes to tracking repository with version-specific refspec.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "new_upstream_sha": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "review_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "user_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_id",
+          "user_id",
+          "new_upstream_sha"
+        ],
+        "type": "object"
+      },
+      "name": "prepare_rebase",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "rebase_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "rebase_id"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "CRITIC-R-034",
+        "MAINLINE-R-192",
+        "MAINLINE-R-191"
+      ]
+    },
+    {
+      "description": "Create a review filter that automatically assigns users as reviewers, watchers, or ignores files based on path patterns.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "delegate_user_ids": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "filter_type": {
+            "enum": [
+              "reviewer",
+              "watcher",
+              "ignore"
+            ],
+            "type": "string"
+          },
+          "path_pattern": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "repository_id": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "user_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "filter_type",
+          "path_pattern"
+        ],
+        "type": "object"
+      },
+      "name": "create_filter",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "filter_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "filter_id"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "CRITIC-R-040",
+        "CRITIC-R-011",
+        "CRITIC-R-124",
+        "CRITIC-R-125"
+      ]
+    },
+    {
+      "description": "Create a code review from new commits. Assigns reviewers based on filters and creates review record. Communicates with background service for changeset processing. Indexes merge requests.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "branch_name": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "commit_shas": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "creator_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "repository_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository_id",
+          "branch_name",
+          "commit_shas",
+          "creator_id"
+        ],
+        "type": "object"
+      },
+      "name": "create_review",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "review_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_id"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "CRITIC-R-001",
+        "MAINLINE-R-093",
+        "MAINLINE-R-167",
+        "MAINLINE-R-180",
+        "CRITIC-R-043",
+        "CRITIC-R-044",
+        "CRITIC-R-045",
+        "MAINLINE-R-088"
+      ]
+    },
+    {
+      "description": "Create a changeset from commits. Parses diffs and stores file changes with chunk-level details. Detects whitespace-only changes and moved code blocks.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "changeset_type": {
+            "enum": [
+              "direct",
+              "merge"
+            ],
+            "type": "string"
+          },
+          "commit_sha": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "repository_name": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository_name",
+          "changeset_type",
+          "commit_sha"
+        ],
+        "type": "object"
+      },
+      "name": "create_changeset",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "changeset_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "changeset_id"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "CRITIC-R-046",
+        "CRITIC-R-049",
+        "CRITIC-R-050",
+        "CRITIC-R-053",
+        "CRITIC-R-054"
+      ]
+    },
+    {
+      "description": "Create a project with title, description, and settings. Creator becomes project owner and watcher. Indexes project for search.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "bugtracker_url": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "creator_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 10000,
+            "type": "string"
+          },
+          "home_url": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "license": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "mailinglist_url": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "private": {
+            "type": "boolean"
+          },
+          "slug": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "wiki_enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "title",
+          "slug",
+          "creator_id"
+        ],
+        "type": "object"
+      },
+      "name": "create_project",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "MAINLINE-R-027",
+        "MAINLINE-R-204",
+        "MAINLINE-R-205",
+        "MAINLINE-R-206",
+        "MAINLINE-R-089"
+      ]
+    },
+    {
+      "description": "Update project settings. Validates merge request statuses and requires a default status.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "bugtracker_url": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 10000,
+            "type": "string"
+          },
+          "home_url": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "license": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "mailinglist_url": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "project_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "wiki_enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "type": "object"
+      },
+      "name": "update_project",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "MAINLINE-R-036",
+        "MAINLINE-R-225",
+        "MAINLINE-R-226",
+        "MAINLINE-R-245"
+      ]
+    },
+    {
+      "description": "Create a repository for a project. Initializes committership, membership, and schedules async backend creation. Indexes repositories for search.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "creator_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 10000,
+            "type": "string"
+          },
+          "merge_requests_enabled": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "project_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "name",
+          "creator_id"
+        ],
+        "type": "object"
+      },
+      "name": "create_repository",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "repository_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository_id"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "MAINLINE-R-028",
+        "MAINLINE-R-171",
+        "MAINLINE-R-272",
+        "MAINLINE-R-090",
+        "MAINLINE-R-174"
+      ]
+    },
+    {
+      "description": "Grant a user or group push access (committership) to a repository. Validates uniqueness unless super group enabled.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "committer_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "committer_type": {
+            "enum": [
+              "user",
+              "group"
+            ],
+            "type": "string"
+          },
+          "creator_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "repository_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository_id",
+          "committer_id",
+          "committer_type",
+          "creator_id"
+        ],
+        "type": "object"
+      },
+      "name": "grant_commit_access",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "committership_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "committership_id"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "MAINLINE-R-038",
+        "MAINLINE-R-231",
+        "MAINLINE-R-275"
+      ]
+    },
+    {
+      "description": "Add an SSH public key for a user. Validates key format and uniqueness, then publishes to backend for installation.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "public_key": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "user_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "public_key"
+        ],
+        "type": "object"
+      },
+      "name": "add_ssh_key",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "key_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key_id"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "MAINLINE-R-029",
+        "MAINLINE-R-170",
+        "MAINLINE-R-210",
+        "MAINLINE-R-242",
+        "MAINLINE-R-243",
+        "MAINLINE-R-244"
+      ]
+    },
+    {
+      "description": "Create a user account. Generates activation code and sends signup notification email if not auto-activated.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "auto_activate": {
+            "type": "boolean"
+          },
+          "email": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "fullname": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "email"
+        ],
+        "type": "object"
+      },
+      "name": "create_user",
+      "needs_confirmation": true,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "user_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "MAINLINE-R-091",
+        "MAINLINE-R-196",
+        "MAINLINE-R-197",
+        "MAINLINE-R-211",
+        "MAINLINE-R-212",
+        "CRITIC-R-155"
+      ]
+    },
+    {
+      "description": "Update user profile settings. Requires user to be the account owner or an administrator.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "fullname": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "public_email": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "user_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "name": "update_user_profile",
+      "needs_confirmation": true,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "user_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "CRITIC-R-039",
+        "CRITIC-R-027",
+        "MAINLINE-R-227"
+      ]
+    },
+    {
+      "description": "Change a user's password. Requires verification of current password.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "current_password": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "new_password": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "user_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "current_password",
+          "new_password"
+        ],
+        "type": "object"
+      },
+      "name": "change_password",
+      "needs_confirmation": true,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "user_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "MAINLINE-R-193",
+        "MAINLINE-R-220",
+        "CRITIC-R-158"
+      ]
+    },
+    {
+      "description": "Create an access token for API authentication. Only administrators can create non-user tokens.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "access_type": {
+            "enum": [
+              "user",
+              "system"
+            ],
+            "type": "string"
+          },
+          "creator_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "user_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "access_type",
+          "title",
+          "creator_id"
+        ],
+        "type": "object"
+      },
+      "name": "create_access_token",
+      "needs_confirmation": true,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "token_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token_id",
+          "token"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "CRITIC-R-041",
+        "CRITIC-R-042"
+      ]
+    },
+    {
+      "description": "Link a user account with an external authentication provider (OAuth, LDAP, etc). Stores provider name and account details.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "account_name": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "provider": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "user_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "provider",
+          "account_name"
+        ],
+        "type": "object"
+      },
+      "name": "link_external_account",
+      "needs_confirmation": true,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "external_account_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "external_account_id"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "CRITIC-R-022",
+        "CRITIC-R-159"
+      ]
+    },
+    {
+      "description": "Send email notification for review or merge request events. Respects user email preferences and sends to watchers.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "maxLength": 100000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "event_type": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "recipient_ids": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "sender_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "body",
+          "sender_id",
+          "recipient_ids",
+          "event_type"
+        ],
+        "type": "object"
+      },
+      "name": "send_notification_email",
+      "needs_confirmation": true,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "queued": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "MAINLINE-R-092",
+        "MAINLINE-R-095",
+        "MAINLINE-R-169",
+        "MAINLINE-R-181",
+        "MAINLINE-R-183",
+        "MAINLINE-R-188",
+        "MAINLINE-R-189",
+        "MAINLINE-R-215",
+        "MAINLINE-R-264"
+      ]
+    },
+    {
+      "description": "Watch a review, repository, or project. Creates favorite record and optionally enables email notifications. Supports system configuration for Critic authentication modes.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "enable_email": {
+            "type": "boolean"
+          },
+          "resource_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "resource_type": {
+            "enum": [
+              "review",
+              "repository",
+              "project"
+            ],
+            "type": "string"
+          },
+          "user_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "resource_type",
+          "resource_id"
+        ],
+        "type": "object"
+      },
+      "name": "watch_resource",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "favorite_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "favorite_id"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "MAINLINE-R-076",
+        "MAINLINE-R-077",
+        "MAINLINE-R-320",
+        "CRITIC-R-009",
+        "CRITIC-R-010"
+      ]
+    },
+    {
+      "description": "Create a repository of any kind. Handles project, wiki, and tracking repositories with appropriate settings. Schedules async backend creation.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "creator_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 10000,
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "project",
+              "wiki",
+              "tracking"
+            ],
+            "type": "string"
+          },
+          "merge_requests_enabled": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "parent_repository_id": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "project_id": {
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "creator_id",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "name": "create_any_repository",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "repository_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository_id"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "MAINLINE-R-030",
+        "MAINLINE-R-032",
+        "MAINLINE-R-178",
+        "MAINLINE-R-179"
+      ]
+    },
+    {
+      "description": "Get comments in a review or comment chain. Returns comment records with all stored fields including id, text, author, state, type, location, and timestamps.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "chain_id": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "review_id": {
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "get_comments",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "comments": {
+            "items": {
+              "properties": {
+                "author_id": {
+                  "type": "string"
+                },
+                "chain_id": {
+                  "type": "string"
+                },
+                "comment_id": {
+                  "type": "string"
+                },
+                "comment_type": {
+                  "type": "string"
+                },
+                "file_path": {
+                  "type": "string"
+                },
+                "line_end": {
+                  "type": "integer"
+                },
+                "line_start": {
+                  "type": "integer"
+                },
+                "merge_request_state": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "comment_id",
+                "chain_id",
+                "author_id",
+                "text",
+                "state",
+                "comment_type"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "comments"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": []
+    },
+    {
+      "description": "Get a review by ID. Returns review record with repository, branch, state, progress, and all stored fields.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "review_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_review",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          },
+          "branch_name": {
+            "type": "string"
+          },
+          "creator_id": {
+            "type": "string"
+          },
+          "files_pending": {
+            "type": "integer"
+          },
+          "files_reviewed": {
+            "type": "integer"
+          },
+          "issues_open": {
+            "type": "integer"
+          },
+          "repository_id": {
+            "type": "string"
+          },
+          "review_id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_id",
+          "repository_id",
+          "branch_name",
+          "creator_id",
+          "state",
+          "files_pending",
+          "files_reviewed",
+          "issues_open",
+          "accepted"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": [
+        "MAINLINE-R-125"
+      ]
+    },
+    {
+      "description": "Get a project by ID. Returns project record with all stored fields including title, slug, description, settings, and creator.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_project",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "bugtracker_url": {
+            "type": "string"
+          },
+          "creator_id": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "home_url": {
+            "type": "string"
+          },
+          "license": {
+            "type": "string"
+          },
+          "mailinglist_url": {
+            "type": "string"
+          },
+          "private": {
+            "type": "boolean"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "wiki_enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "project_id",
+          "title",
+          "slug",
+          "creator_id"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": []
+    },
+    {
+      "description": "Get a repository by ID. Returns repository record with all stored fields.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "repository_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_repository",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "creator_id": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "repository_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository_id",
+          "name",
+          "creator_id"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": []
+    },
+    {
+      "description": "Get filters for a user. Returns filter records with filter_type, path_pattern, and delegates.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "user_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_filters",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "filters": {
+            "items": {
+              "properties": {
+                "filter_id": {
+                  "type": "string"
+                },
+                "filter_type": {
+                  "type": "string"
+                },
+                "path_pattern": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "filter_id",
+                "filter_type",
+                "path_pattern"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "filters"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": []
+    },
+    {
+      "description": "Get a changeset by ID. Returns changeset record with repository, commit SHA, and all stored details.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "changeset_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "changeset_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_changeset",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "changeset_id": {
+            "type": "string"
+          },
+          "changeset_type": {
+            "type": "string"
+          },
+          "commit_sha": {
+            "type": "string"
+          },
+          "repository_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "changeset_id",
+          "repository_name",
+          "commit_sha",
+          "changeset_type"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": []
+    },
+    {
+      "description": "Get group members. Returns membership records with user_id, role, and invitation status.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "group_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "group_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_group_members",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "members": {
+            "items": {
+              "properties": {
+                "membership_id": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string"
+                },
+                "user_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "membership_id",
+                "user_id",
+                "role"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "members"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": []
+    },
+    {
+      "description": "Get SSH keys for a user. Returns key records with key_id and public_key.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "user_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_ssh_keys",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "keys": {
+            "items": {
+              "properties": {
+                "key_id": {
+                  "type": "string"
+                },
+                "public_key": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key_id",
+                "public_key"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "keys"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": []
+    },
+    {
+      "description": "Get access tokens for a user. Returns token records with token_id, title, and access_type.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "user_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_access_tokens",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "tokens": {
+            "items": {
+              "properties": {
+                "access_type": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "token_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "token_id",
+                "title",
+                "access_type"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tokens"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": []
+    },
+    {
+      "description": "Create a group and add members. Groups provide collaborative access control. Creator becomes admin member. Adds members with roles and sends invitation notifications.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "creator_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 10000,
+            "type": "string"
+          },
+          "initial_members": {
+            "items": {
+              "properties": {
+                "role": {
+                  "enum": [
+                    "admin",
+                    "member"
+                  ],
+                  "type": "string"
+                },
+                "user_id": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "user_id",
+                "role"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "creator_id"
+        ],
+        "type": "object"
+      },
+      "name": "create_group",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "group_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "group_id"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "MAINLINE-R-043",
+        "MAINLINE-R-200"
+      ]
+    },
+    {
+      "description": "Get batches for a review. Returns batch records with batch_id, batch_message, and timestamp.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "review_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_batches",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "batches": {
+            "items": {
+              "properties": {
+                "batch_id": {
+                  "type": "string"
+                },
+                "batch_message": {
+                  "type": "string"
+                },
+                "comments_published": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "batch_id",
+                "comments_published"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "batches"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": []
+    },
+    {
+      "description": "Get rebases for a review. Returns rebase records with rebase_id, user_id, and new_upstream_sha.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "review_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_rebases",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "rebases": {
+            "items": {
+              "properties": {
+                "new_upstream_sha": {
+                  "type": "string"
+                },
+                "rebase_id": {
+                  "type": "string"
+                },
+                "user_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "rebase_id",
+                "user_id",
+                "new_upstream_sha"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "rebases"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": []
+    },
+    {
+      "description": "Get committerships for a repository. Returns committership records with committer_id, committer_type, and creator_id.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "repository_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_committerships",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "committerships": {
+            "items": {
+              "properties": {
+                "committer_id": {
+                  "type": "string"
+                },
+                "committer_type": {
+                  "type": "string"
+                },
+                "committership_id": {
+                  "type": "string"
+                },
+                "creator_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "committership_id",
+                "committer_id",
+                "committer_type",
+                "creator_id"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "committerships"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": []
+    },
+    {
+      "description": "Get favorites (watches) for a user. Returns favorite records with resource_type, resource_id, and email notification settings.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "user_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_favorites",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "favorites": {
+            "items": {
+              "properties": {
+                "enable_email": {
+                  "type": "boolean"
+                },
+                "favorite_id": {
+                  "type": "string"
+                },
+                "resource_id": {
+                  "type": "string"
+                },
+                "resource_type": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "favorite_id",
+                "resource_type",
+                "resource_id"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "favorites"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": []
+    },
+    {
+      "description": "Get external accounts linked to a user. Returns external account records with provider, account_name, and email.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "user_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_external_accounts",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "items": {
+              "properties": {
+                "account_name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "external_account_id": {
+                  "type": "string"
+                },
+                "provider": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "external_account_id",
+                "provider",
+                "account_name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "accounts"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": []
+    },
+    {
+      "description": "Get a user by ID. Returns user record with all stored fields including username, email, fullname, status, and preferences.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "user_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_user",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "auto_activate": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": "string"
+          },
+          "fullname": {
+            "type": "string"
+          },
+          "public_email": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "username",
+          "email",
+          "status"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": []
+    },
+    {
+      "description": "Get email notifications sent. Returns notification records with subject, body, sender_id, recipient_ids, event_type, and queued count.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "offset": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "get_notifications_sent",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "notifications": {
+            "items": {
+              "properties": {
+                "body": {
+                  "type": "string"
+                },
+                "event_type": {
+                  "type": "string"
+                },
+                "queued": {
+                  "type": "integer"
+                },
+                "recipient_ids": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "sender_id": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "subject",
+                "body",
+                "sender_id",
+                "recipient_ids",
+                "event_type",
+                "queued"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "notifications"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": []
+    },
+    {
+      "description": "Get issue state by chain ID. Returns the exact fields that admin_operations stores: chain_id and state.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "chain_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "chain_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_issues",
+      "needs_confirmation": false,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "chain_id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "chain_id",
+          "state"
+        ],
+        "type": "object"
+      },
+      "read_only": true,
+      "rules": []
+    },
+    {
+      "description": "Resolve an open issue. Changes state from open to closed and records who resolved it.",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "chain_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "resolved_by_user_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "chain_id",
+          "resolved_by_user_id"
+        ],
+        "type": "object"
+      },
+      "name": "resolve_issue",
+      "needs_confirmation": true,
+      "output_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "chain_id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "chain_id",
+          "state"
+        ],
+        "type": "object"
+      },
+      "read_only": false,
+      "rules": [
+        "CRITIC-R-032",
+        "CRITIC-R-120",
+        "CRITIC-R-002",
+        "CRITIC-R-003",
+        "CRITIC-R-121",
+        "CRITIC-R-122",
+        "CRITIC-R-038",
+        "MAINLINE-R-222",
+        "MAINLINE-R-044",
+        "MAINLINE-R-047",
+        "MAINLINE-R-048",
+        "MAINLINE-R-049",
+        "MAINLINE-R-050",
+        "MAINLINE-R-051",
+        "MAINLINE-R-052",
+        "MAINLINE-R-053",
+        "CRITIC-R-156",
+        "CRITIC-R-157",
+        "CRITIC-R-035",
+        "CRITIC-R-073",
+        "CRITIC-R-198",
+        "CRITIC-R-199",
+        "CRITIC-R-200",
+        "CRITIC-R-206",
+        "CRITIC-R-207",
+        "CRITIC-R-208",
+        "MAINLINE-R-073",
+        "MAINLINE-R-074",
+        "MAINLINE-R-075",
+        "MAINLINE-R-175",
+        "MAINLINE-R-022",
+        "CRITIC-R-069",
+        "CRITIC-R-129",
+        "CRITIC-R-130",
+        "CRITIC-R-131",
+        "CRITIC-R-132",
+        "MAINLINE-R-265",
+        "MAINLINE-R-310",
+        "MAINLINE-R-311",
+        "MAINLINE-R-308",
+        "MAINLINE-R-309",
+        "CRITIC-R-154",
+        "CRITIC-R-163",
+        "MAINLINE-R-086",
+        "MAINLINE-R-033",
+        "MAINLINE-R-164",
+        "MAINLINE-R-214"
+      ]
+    }
+  ],
+  "baseline": [
+    {
+      "baseline_rule": "BL-01",
+      "how": "link_external_account tool stores OAuth/OIDC provider credentials. Implementation will support OAuth 2.1 / OpenID Connect with multiple providers (Google, GitHub, GitLab, enterprise LDAP via OIDC bridge) and add WebAuthn passkey support for passwordless authentication."
+    },
+    {
+      "baseline_rule": "BL-02",
+      "how": "manage_user_role enforces three roles: Administrator (full access via admin_id checks), Reviewer (create/review/comment, default), Public (read-only on public reviews). Tools like update_user_profile, retire_user, and manage_user_role require admin_id or owner verification. Reviewers cannot modify others' accounts; only review owner can close/drop their reviews."
+    },
+    {
+      "baseline_rule": "BL-10",
+      "how": "User records (create_user, update_user_profile) contain personal data (email, fullname). Implementation will use PostgreSQL with pg_tde or LUKS for encryption at rest and enforce TLS for database connections."
+    },
+    {
+      "baseline_rule": "BL-11",
+      "how": "create_user will add consent_at timestamp to User entity; implementation will set retention_until based on policy and implement scheduled deletion job for expired accounts using background service."
+    },
+    {
+      "baseline_rule": "BL-12",
+      "how": "Tools like list_users and get_review_status will redact User.email and User.public_email in public views, showing only name and avatar. Private review details (file paths, line numbers) are never shown to unauthenticated users."
+    },
+    {
+      "baseline_rule": "BL-13",
+      "how": "All input schemas use strict validation with additionalProperties: false, maxLength, and type constraints. Comment text, commit messages, and file content are treated as untrusted. Implementation will escape HTML output per CRITIC-R-109 to prevent XSS."
+    },
+    {
+      "baseline_rule": "BL-14",
+      "how": "Implementation will run OSV-Scanner on every pull request before merge and block merge if vulnerabilities found in dependencies."
+    },
+    {
+      "baseline_rule": "BL-15",
+      "how": "Implementation will require OSV scan and all tests pass before agent-written upgrades merge; use dependabot or renovate with auto-merge gated on checks."
+    },
+    {
+      "baseline_rule": "BL-16",
+      "how": "Implementation will generate SBOM for every build using cyclonedx or SPDX format and pin third-party CI actions by hash."
+    },
+    {
+      "baseline_rule": "BL-17",
+      "how": "create_review and create_changeset implement git hook-based sync per MAINLINE-R-172. Implementation will add conflict resolution UI and offline draft mode with local storage that syncs when network returns."
+    },
+    {
+      "baseline_rule": "BL-18",
+      "how": "Implementation will audit UI against WCAG 2.2 AA: keyboard navigation for all tools, screen reader support with ARIA labels, color contrast ratios of 4.5:1, and visible focus indicators on all interactive elements."
+    },
+    {
+      "baseline_rule": "BL-19",
+      "how": "Implementation will use i18next framework to extract all UI strings from tool descriptions and responses; support RTL layout with CSS logical properties; initially support English, add others as needed."
+    },
+    {
+      "baseline_rule": "BL-20",
+      "how": "highlight_code caches output per CRITIC-R-199. Implementation will optimize frontend bundle size, lazy-load syntax highlighting, support progressive web app for offline use, and add SMS notification option via Twilio for regions with limited internet."
+    }
+  ],
+  "links": []
+}

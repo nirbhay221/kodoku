@@ -505,7 +505,7 @@ function drawHome() {
   $("hero-eyebrow").textContent = field ? field + ", raised from the dead" : "Raised from the dead";
   $("lead").textContent = alive.length
     ? "Kodoku drained " + organs.length + " dead open-source projects, kept the rules worth keeping, rebuilt them as new tested code, "
-      + "and serves what came back to life as one app: " + served.length + " parts behind one gateway."
+      + "and serves what came back to life as one app: " + served.length + (served.length === 1 ? " part" : " parts") + " behind one gateway."
     : "No part has come back to life yet. Raise parts and they will appear here.";
   const reads = ST.tools.filter((t) => t.read_only).length;
   const stats = $("stats");
@@ -539,7 +539,8 @@ function drawHome() {
   let shown = 0;
   const generic = ST.served.map((target) => ({
     icon: "organ", title: sentence(target.replace(/-/g, " ")), text: "What this part can do. Tools that only read come first.",
-    tools: ST.tools.filter((t) => t.target === target).sort((a, b) => Number(b.read_only) - Number(a.read_only)).slice(0, 4),
+    tools: ST.tools.filter((t) => t.target === target).sort((a, b) => Number(b.read_only) - Number(a.read_only)  // reads first, and among them
+      || ((a.input_schema || {}).required || []).length - ((b.input_schema || {}).required || []).length).slice(0, 4),  // one click
   }));
   for (const task of TASKS.concat(generic)) {
     if (task.tools && shown) break;

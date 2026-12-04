@@ -10,7 +10,7 @@ Kodoku does that to dead software. Feed it several abandoned open-source project
 
 Other tools bring one dead project back. Kodoku makes one living app out of many.
 
-**Try it:** the website (link on the Devpost page) shows every app Kodoku raised, working inside the page, with the dead projects it came from. Its records are made up and reset when the server restarts. On the free host the first visit after a quiet spell can take about a minute to wake. To run it yourself: `pip install -e .` then `kodoku hub app`, and open http://127.0.0.1:8008/.
+**Try it:** the website (link on the Devpost page) shows every app Kodoku raised, working inside the page, with the dead projects it came from. Its records are made up and reset when the server restarts. On the free host the first visit after a quiet spell can take about a minute to wake. To run it yourself: `pip install -e .` then `kodoku hub app` (or put each app folder side by side and give `kodoku hub` that folder), and open http://127.0.0.1:8008/.
 
 ## Results on the first jar
 
@@ -46,6 +46,26 @@ The 5 planned links all passed through Ushahidi, so when Ushahidi failed Burn, n
 | crisismap to person-locator | Only incidents whose description reports a missing person add that person to the person locator, with where they were last seen. | 39 of 39 records taken; the same incident twice is held once |
 
 The Judge now also refuses a plan that puts one part on every link, the mistake that left the first plan with nothing served. A first try at these bridges handed every text on as a missing person and, in another try, dropped the text when no model ran; both are now code checks (`only_when`, and an AI bridge must keep the words it reads), and the Judge planned the bridges again.
+
+## The second jar: code review
+
+To check that nothing was built for one field, a second jar went in with no code changes aimed at it: three dead code-review tools, [Rietveld](https://github.com/rietveld-codereview/rietveld) (Google App Engine, Python 2), [Critic](https://github.com/jensl/critic) (Opera's review system) and [Gitorious](https://github.com/gitorious/mainline) (Ruby on Rails). It was started from the website's build form with only the three links and the field name.
+
+| Stage | What happened on the real run |
+|---|---|
+| **Drain** | **577 rules** kept from the 3 projects (44, 210, 323), **524 claims rejected** by code. |
+| **Judge** | 20 capabilities, 47 decision records. Critic and Gitorious **fused** into one `code-review-core`; Rietveld **dropped** (its App Engine Python 2.7 base "reached end-of-life in 2020"). |
+| **Raise + Burn** | `code-review-core` passed every gate: **40 tools, 140 rules, 150 blind tests, 93 of 120 planted bugs caught (78%)**, higher than any crisis part. |
+| **Fused app** | Served next to the crisis app on the website, with made-up users, a project, a review and comments loaded through its own tools (`apps/code-review/sample.json`). |
+
+The run found four general problems, each fixed in code with a test and then rerun, not patched for this jar:
+
+- **A plan written for the wrong field.** The first plan spoke of incidents and field reports: the default security baseline and the Judge's examples named crisis roles. They are now field-neutral, the Judge is told the jar's field, and a test fails if any agent's instructions assume one field.
+- **A Judge stuck on its own mistake.** It mapped fields onto a project with no entities and had no way to take the mapping out. Its refusals now say how to undo an item; if it still gives up, code removes the provably broken items and it gets one more try.
+- **A model hidden by a guess.** Rietveld's models file imports Django but defines App Engine models; a confirmed reading now wins over a guess.
+- **Agents sized for small parts.** A 40-tool contract ran its test writer out of turns; turns now grow with the number of tools.
+
+**A wider check, with no model:** Drain's readers were run on 13 dead projects (Rietveld among them) across 9 frameworks (Django, Flask, App Engine, Rails, Laravel, CodeIgniter, Spring, ASP.NET, MEAN), and compared with a simple independent regex count of their models. Apart from abstract base classes, they found every model the regex found, except two known gaps: models declared in an external NuGet package (IdentityServer4.Admin) and Mongoose models in JavaScript (MEAN.js).
 
 ## The first jar: crisis response
 
@@ -91,7 +111,7 @@ Kodoku drains the rules and behavior of each project into specs. The agents that
 
 ## How Kodoku is tested
 
-- **The pipeline itself:** 734 tests with scripted models, all passing, cover every stage, including the failure paths found on real runs (a model that quits, a test the schema refuses, a contract that cannot be met, code bent to one random seed). No network calls except one marked test.
+- **The pipeline itself:** 744 tests with scripted models, all passing, cover every stage, including the failure paths found on real runs (a model that quits, a test the schema refuses, a contract that cannot be met, code bent to one random seed). No network calls except one marked test.
 - **The raised code:** tests written blind to the code, a do-nothing check, mutation testing, contract checks, held-out seeds, then a lock.
 - **A hand-written bar:** `reference/raise/pfif` is a PFIF 1.4 part written by hand from the spec. It passes the same gates as a raised one (78 of 80 mutants caught) and is the bar raised parts are measured against.
 - **Against the old apps:** the old Ushahidi v2 was booted for real, offline, and its answers recorded on two fresh copies so noise can be told from behavior (33 cases; a third copy matched all 33). See `docs/golden-master.md`.
@@ -102,6 +122,7 @@ Kodoku drains the rules and behavior of each project into specs. The agents that
 - 3 of 5 raised parts pass the 50% mutation bar, with room to go higher (52% to 72%).
 - The fusion plan was approved by an automated operator on the owner's instruction for this end-to-end run, not by a domain expert. It still has open critic objections.
 - No raised part has been compared against the golden master of its old app yet; Burn does not require it.
+- In the code-review jar only one target was planned, and Rietveld was dropped. Its plan was approved by the same automated operator with 31 critic objections left open.
 - Review was run, but had no proposal to decide on in this run.
 
 ## Architecture
@@ -238,7 +259,7 @@ kodoku hub apps --builds builds --cap 300 --provider kiro --model claude-sonnet-
 
 ### Deploy
 
-`render.yaml` and the `Dockerfile` serve the front page on Render's free plan with builds off: New, Blueprint, then this repository. It runs as an open demo of made-up records (`KODOKU_PUBLIC_DEMO=1`); the sample records are in `app/sample.json` and are loaded through the parts' own tools.
+`render.yaml` and the `Dockerfile` serve the front page on Render's free plan with builds off: New, Blueprint, then this repository. It runs as an open demo of made-up records (`KODOKU_PUBLIC_DEMO=1`); each app's sample records (`app/sample.json`, `apps/code-review/sample.json`) are loaded through its parts' own tools; a sample record can point at one made before it as `${name.field}`.
 
 ## License
 

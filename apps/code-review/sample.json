@@ -1,0 +1,21 @@
+{
+  "about": "Made-up records for the public demo. No real person or project. Loaded through the app's own tools when the demo starts with an empty store, and written to the audit log as sample data.",
+  "calls": [
+    {"part": "code-review-core", "tool": "create_user", "as": "ada", "arguments": {"username": "ada", "email": "ada@example.org", "fullname": "Ada Sample", "auto_activate": true}},
+    {"part": "code-review-core", "tool": "create_user", "as": "ben", "arguments": {"username": "ben", "email": "ben@example.org", "fullname": "Ben Sample", "auto_activate": true}},
+    {"part": "code-review-core", "tool": "create_user", "as": "chen", "arguments": {"username": "chen", "email": "chen@example.org", "fullname": "Chen Sample", "auto_activate": true}},
+    {"part": "code-review-core", "tool": "create_project", "as": "proj", "arguments": {"title": "Tiny Parser", "slug": "tiny-parser", "creator_id": "${ada.user_id}", "description": "A small expression parser, made up for this demo.", "license": "MIT"}},
+    {"part": "code-review-core", "tool": "create_repository", "as": "repo", "arguments": {"project_id": "${proj.project_id}", "name": "tiny-parser", "creator_id": "${ada.user_id}", "merge_requests_enabled": true}},
+    {"part": "code-review-core", "tool": "grant_commit_access", "arguments": {"repository_id": "${repo.repository_id}", "committer_id": "${ben.user_id}", "committer_type": "user", "creator_id": "${ada.user_id}"}},
+    {"part": "code-review-core", "tool": "create_group", "as": "team", "arguments": {"name": "parser-maintainers", "creator_id": "${ada.user_id}", "description": "People who review parser changes.", "initial_members": [{"user_id": "${ben.user_id}", "role": "member"}, {"user_id": "${chen.user_id}", "role": "member"}]}},
+    {"part": "code-review-core", "tool": "create_filter", "arguments": {"user_id": "${chen.user_id}", "filter_type": "reviewer", "path_pattern": "src/lexer/", "repository_id": "${repo.repository_id}"}},
+    {"part": "code-review-core", "tool": "create_filter", "arguments": {"user_id": "${ada.user_id}", "filter_type": "watcher", "path_pattern": "docs/", "repository_id": "${repo.repository_id}"}},
+    {"part": "code-review-core", "tool": "create_review", "as": "rev", "arguments": {"repository_id": "${repo.repository_id}", "branch_name": "fix-unary-minus", "commit_shas": ["3f9a1c2e7b4d5a6f8091a2b3c4d5e6f708192a3b", "8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d"], "creator_id": "${ben.user_id}"}},
+    {"part": "code-review-core", "tool": "create_comment", "as": "issue1", "arguments": {"review_id": "${rev.review_id}", "comment_type": "issue", "author_id": "${chen.user_id}", "text": "This parses -2^2 as (-2)^2. Most languages give -(2^2). Can we bind unary minus looser than ^?", "file_path": "src/lexer/unary.py", "line_start": 41, "line_end": 44}},
+    {"part": "code-review-core", "tool": "create_comment", "arguments": {"review_id": "${rev.review_id}", "comment_type": "note", "author_id": "${ada.user_id}", "text": "Nice test coverage on the new cases.", "file_path": "tests/test_unary.py", "line_start": 12, "line_end": 12}},
+    {"part": "code-review-core", "tool": "reply_to_comment", "arguments": {"chain_id": "${issue1.chain_id}", "author_id": "${ben.user_id}", "text": "Good catch. Changed the precedence table in the second commit."}},
+    {"part": "code-review-core", "tool": "mark_file_reviewed", "arguments": {"review_id": "${rev.review_id}", "file_path": "tests/test_unary.py", "reviewer_id": "${ada.user_id}"}},
+    {"part": "code-review-core", "tool": "publish_batch", "arguments": {"review_id": "${rev.review_id}", "batch_message": "One issue on precedence, otherwise looks good."}},
+    {"part": "code-review-core", "tool": "create_review", "arguments": {"repository_id": "${repo.repository_id}", "branch_name": "docs-grammar", "commit_shas": ["a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"], "creator_id": "${ada.user_id}"}}
+  ]
+}

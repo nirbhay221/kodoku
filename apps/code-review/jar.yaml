@@ -1,0 +1,8 @@
+field: code-review
+organs:
+- id: rietveld
+  repo: https://github.com/rietveld-codereview/rietveld
+- id: critic
+  repo: https://github.com/jensl/critic
+- id: mainline
+  repo: https://github.com/gitorious/mainline

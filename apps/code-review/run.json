@@ -1,0 +1,44 @@
+{
+  "field": "code-review",
+  "finished": "2026-12-04T05:34:44.616451+00:00",
+  "jar": "hub-builds/b-20261204t032046-d7c654/jar.yaml",
+  "jar_sha256": "05d5b16b49f2e069fe051e9b953b0be3b2b1cd1a9f0adccc95c91e3ffd73058d",
+  "organs": [
+    {
+      "commit": "a6ef0a7022b42d66d4b0a8bce32e0e835c17443b",
+      "id": "rietveld",
+      "rejected": 56,
+      "rules": 44,
+      "status": "complete"
+    },
+    {
+      "commit": "c2d962b909ff7ef2f09bccbeb636333920b3659e",
+      "id": "critic",
+      "rejected": 228,
+      "rules": 210,
+      "status": "complete"
+    },
+    {
+      "commit": "f80b2edfe136597079a4bf0185df950f0d307057",
+      "id": "mainline",
+      "rejected": 240,
+      "rules": 323,
+      "status": "complete"
+    }
+  ],
+  "run_id": "20261204T052647Z",
+  "started": "2026-12-04T05:26:47.935642+00:00",
+  "tools": {
+    "git": "git version 2.51.0.windows.1",
+    "kodoku": "0.1.0",
+    "langgraph": "1.2.24",
+    "model": "kiro:claude-haiku-4.5",
+    "osv-scanner": "2.7.0",
+    "tree-sitter": "0.25.2",
+    "tree-sitter-java": "0.23.5",
+    "tree-sitter-javascript": "0.25.0",
+    "tree-sitter-php": "0.25.2",
+    "tree-sitter-python": "0.25.0",
+    "tree-sitter-ruby": "0.23.1"
+  }
+}

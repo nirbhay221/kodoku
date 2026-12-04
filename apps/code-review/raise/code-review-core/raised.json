@@ -1,0 +1,10 @@
+{
+  "target": "code-review-core",
+  "prompt_version": "raise-3",
+  "plan_sha256": "f34555cd753afde184a001bb00ffcaaadef54d9a6ef2fdebf48fb0cf14410cb4",
+  "contract_sha256": "835eda9535a2170bf25455c41bacf9744d7eb211fdd51ef5edb8403805e8c2ae",
+  "impl_sha256": "e8ae4facf2dde4225397dda2b250808189c2c2a30528cc492935de4d76f2e65e",
+  "tests_sha256": "5431f940690c5c02d492c21b8244ee060a6654e2ccc0223992166c29546734b0",
+  "mutation_score": 0.775,
+  "mcp_protocol": "2026-07-28"
+}
