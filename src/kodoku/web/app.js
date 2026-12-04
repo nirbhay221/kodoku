@@ -45,6 +45,7 @@ function button(text, cls, onClick) {
 const PROJECTS = {
   personfinder: "Google Person Finder", vesuvius: "Sahana Vesuvius", smssync: "SMSSync", crisismap: "Google Crisis Map",
   "ushahidi-v2": "Ushahidi v2", ushahidi: "Ushahidi", swiftriver: "SwiftRiver", aidr: "AIDR",
+  rietveld: "Rietveld", critic: "Critic", mainline: "Gitorious",
 };
 const CODES = { ali: "alive", mis: "missing", inj: "injured", dec: "deceased", fnd: "found", unk: "unknown" };
 const BAD = new Set(["mis", "dec", "inj", "failed", "error", "refused"]);
@@ -533,9 +534,18 @@ function drawHome() {
 
   const box = $("tasks");
   box.replaceChildren();
-  for (const task of TASKS) {
-    const tools = taskTools(task);
+  // The tasks above name crisis tools. For any other field each live part gets a card of its own tools, the ones
+  // that only read first, so a raised app from any jar opens with something to do.
+  let shown = 0;
+  const generic = ST.served.map((target) => ({
+    icon: "organ", title: sentence(target.replace(/-/g, " ")), text: "What this part can do. Tools that only read come first.",
+    tools: ST.tools.filter((t) => t.target === target).sort((a, b) => Number(b.read_only) - Number(a.read_only)).slice(0, 4),
+  }));
+  for (const task of TASKS.concat(generic)) {
+    if (task.tools && shown) break;
+    const tools = task.tools || taskTools(task);
     if (!tools.length) continue;
+    shown += 1;
     const card = el("article", undefined, "task"), head = el("div", undefined, "task-head"), ic = el("span", undefined, "task-icon");
     ic.append(icon(task.icon));
     head.append(ic, el("h3", task.title));

@@ -8,7 +8,8 @@ from kodoku.jar import Organ
 from kodoku.judge import (
     JudgeError, answer_judge, check_plan, load_run, parse_baseline, require_approved, run_judge,
 )
-from kodoku.llm import ScriptedModel, tool_turn
+from kodoku.llm import ScriptedModel, text_turn, tool_turn
+from kodoku.judge import _tool_name
 
 SHA = "a" * 40
 
@@ -719,3 +720,37 @@ def test_a_mapping_for_an_organ_with_no_entities_says_how_to_take_it_out(baselin
     rm.handler({"section": "shared_model.mappings", "keys": ["bare|BARE-E-001|title"]})
     assert wrong not in d.body["shared_model"]["mappings"]
     assert not [e for e in check_plan(d.body, dossiers, baseline, []) if "BARE-E-001" in e]
+
+
+def test_a_stuck_judge_gets_one_retry_from_a_draft_code_repaired(run_dir, tmp_path):
+    """The code-review run: a mapping of an entity the organ does not have, an agent that gave up. Code removes
+    what points at nothing, the agent gets one more try from the repaired draft, and the history says so."""
+    (tmp_path / "security.md").write_text(BASELINE_MD, encoding="utf-8")
+    g = good_plan()
+    bogus = {"organ": "hospital", "entity": "HOSPITAL-E-009", "field": "title", "to": "Person.name"}
+    puts = [tool_turn((_tool_name(s), {"items": items})) for s, items in (
+        ("capabilities", g["capabilities"]), ("organs", g["organs"]), ("shared_model.entities", g["shared_model"]["entities"]),
+        ("shared_model.mappings", g["shared_model"]["mappings"] + [bogus]),
+        ("shared_model.conflicts", g["shared_model"]["conflicts"]), ("baseline_checks", g["baseline_checks"]),
+        ("decision_records", g["decision_records"]))]
+    from kodoku.agent import Budget
+    gave_up = [text_turn("I cannot remove that entry.")] * (Budget().max_nudges + 1)
+    model = ScriptedModel(puts + [tool_turn(("submit_plan", {}))] + gave_up
+                          + [tool_turn(("submit_plan", {})), tool_turn(("submit_objections", {"objections": []}))])
+    s = run_judge(run_dir, model, tmp_path / "security.md")
+    assert s["waiting_for_human"] and s["check_errors"] == []
+    retry = model.calls[len(puts) + 1 + len(gave_up)]["messages"][0]["content"]
+    assert "Code removed 1 items" in retry and "hospital|HOSPITAL-E-009|title" in retry
+    plan = json.loads((run_dir / "judge" / "plan.json").read_text(encoding="utf-8"))
+    assert bogus not in plan["shared_model"]["mappings"] and len(plan["shared_model"]["mappings"]) == 3
+    assert any(h["action"] == "repaired the draft" for h in plan.get("history", []) + s.get("history", []))
+
+
+def test_a_judge_that_fails_twice_still_ends_the_run(run_dir, tmp_path):
+    (tmp_path / "security.md").write_text(BASELINE_MD, encoding="utf-8")
+    g = good_plan()
+    from kodoku.agent import Budget
+    stuck = [text_turn("stuck")] * (Budget().max_nudges + 1)
+    model = ScriptedModel([tool_turn(("put_organs", {"items": g["organs"]}))] + stuck + stuck)
+    s = run_judge(run_dir, model, tmp_path / "security.md")
+    assert "did not produce an accepted plan" in s["failure"]

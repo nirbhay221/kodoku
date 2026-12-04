@@ -11,6 +11,7 @@ function el(tag, text, cls) {
 const NAMES = {
   personfinder: "Google Person Finder", "ushahidi-v2": "Ushahidi v2", smssync: "SMSSync", crisismap: "Google Crisis Map",
   swiftriver: "SwiftRiver", aidr: "AIDR", vesuvius: "Sahana Vesuvius",
+  rietveld: "Rietveld", critic: "Critic", mainline: "Gitorious",
 };
 const projectName = (id) => NAMES[id] || id;
 const titleOf = (field) => String(field || "app").replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());

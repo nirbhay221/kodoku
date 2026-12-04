@@ -810,6 +810,32 @@ def empty_plan() -> dict:
             "shared_model": {"entities": [], "mappings": [], "unmapped": [], "conflicts": []}}
 
 
+def repair_draft(body: dict, dossiers: dict[str, dict]) -> list[str]:
+    """Take out of a draft what code can prove points at nothing: a mapping of an entity or field the organ's
+    dossier does not have, a baseline check of a target the plan does not raise, a conflict naming an organ that
+    is not in the run. Judgement calls stay with the agent. Returns what was removed, for the record."""
+    items = item_index(dossiers)
+    targets = targets_of([o for o in body["organs"] if o["organ"] in dossiers])
+    gone: list[str] = []
+    for kind in ("mappings", "unmapped"):
+        keep = []
+        for m in body["shared_model"][kind]:
+            where = items.get(m["entity"])
+            ok = (where is not None and where[1] == "entities" and where[0] == m["organ"]
+                  and m["field"] in {f["name"] for f in where[2]["fields"]})
+            (keep.append(m) if ok else gone.append(f"{kind} {m['organ']}|{m['entity']}|{m['field']}"))
+        body["shared_model"][kind] = keep
+    keep = []
+    for b in body["baseline_checks"]:
+        (keep.append(b) if b["target"] in targets else gone.append(f"baseline check {b['target']}/{b['baseline_rule']}"))
+    body["baseline_checks"] = keep
+    keep = []
+    for c in body["shared_model"]["conflicts"]:
+        (keep.append(c) if all(o in dossiers for o in c["versions"]) else gone.append(f"conflict {c['what']}"))
+    body["shared_model"]["conflicts"] = keep
+    return gone
+
+
 def _remove_hint(kind: str, m: dict) -> str:
     """How to take a wrong mapping out of the draft: an agent that cannot find the way stalls on it for good."""
     key = "|".join(str(m.get(k, "")) for k in DRAFT_SECTIONS[f"shared_model.{kind}"])
@@ -1143,9 +1169,27 @@ def build_judge_graph(model: Model | None, dossiers: dict[str, dict], baseline: 
                       SUBMIT_DRAFT_SCHEMA, lambda _: "")
         r = run_agent(model, JUDGE_SYSTEM, user, [get_item, *draft_tools(d)], submit, check_submit=check,
                       budget=replace(budget, max_turns=max(budget.max_turns, 90)), name="judge orchestrator")
+        repaired: list[str] = []
+        if r.submitted is None and state.get("plan") is None and any(d.items(s) for s in DRAFT_SECTIONS):
+            # A stuck agent must not end the run. Code removes what provably points at nothing, and the agent
+            # gets one more bounded try from the repaired draft; a second failure ends the run as before.
+            repaired = repair_draft(d.body, dossiers)
+            left = check_plan(d.body, dossiers, baseline, pending)
+            again = (f"Evidence (dossiers and baseline):\n{pack}\n\nAn earlier attempt stopped before its plan "
+                     f"was accepted. The draft holds what it made ({d.summary()}). Code removed "
+                     f"{len(repaired)} items that point at nothing in the dossiers: {'; '.join(repaired[:30]) or 'none'}. "
+                     "These problems are left:\n- " + "\n- ".join(left[:40] or ["none; submit"])
+                     + "\n\nFix only these with the put_ tools and remove_items, then call submit_plan with no "
+                     "arguments.")
+            obs.log("judge retried from a repaired draft", 30, removed=len(repaired), left=len(left))
+            r = run_agent(model, JUDGE_SYSTEM, again, [get_item, *draft_tools(d)], submit, check_submit=check,
+                          budget=replace(budget, max_turns=max(budget.max_turns, 60)), name="judge orchestrator retry")
         if r.submitted is not None:
             r.submitted = d.body
         hist = list(state.get("history", []))
+        if repaired:
+            hist.append({"at": _now(), "by": "code", "action": "repaired the draft",
+                         "note": f"removed {len(repaired)} items that point at nothing: {'; '.join(repaired[:20])}"})
         if r.submitted is None:
             hist.append({"at": _now(), "by": "judge", "action": "failed", "note": f"{r.outcome}: {r.detail}"})
             if state.get("plan") is not None:
